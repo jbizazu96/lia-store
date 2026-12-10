@@ -146,7 +146,7 @@ function applyDelta(
   output.productSales = merged;
   const customerOrderCounts = Object.fromEntries(
     Object.entries(record(current.customerOrderCounts))
-      .map(([id, value]) => [id, cents(value)])
+      .map(([id, value]): [string, number] => [id, cents(value)])
       .filter(([, value]) => value > 0),
   ) as Record<string, number>;
   if (previous.customerId && previous.paidOrders) {
