@@ -12,10 +12,33 @@
   --font-mono: "Courier New", Courier, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/*
+|--------------------------------------------------------------------------
+| Light-only color scheme
+|--------------------------------------------------------------------------
+|
+| The LIA design has no dark-mode styles. Previously a dark-mode media query
+| switched the default text to near-white, so form fields with light
+| backgrounds (and no explicit text color) rendered unreadable text on
+| devices set to dark mode, including the iOS/Android WebViews. Pin the page
+| to light so browsers also keep native controls, autofill and scrollbars
+| light.
+|
+*/
+:root {
+  color-scheme: light;
+}
+
+@layer base {
+  input,
+  textarea,
+  select {
+    color: #111827;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: #9ca3af;
   }
 }
 
