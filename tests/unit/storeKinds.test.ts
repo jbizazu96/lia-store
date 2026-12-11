@@ -24,11 +24,13 @@ describe("store kinds", () => {
     expect(functions.isBusinessTypeAllowed("grocery", "african_restaurant")).toBe(false);
     expect(functions.isBusinessTypeAllowed("grocery", "grocery")).toBe(true);
     expect(functions.isBusinessTypeAllowed("restaurant", "grocery")).toBe(false);
+    expect(functions.isBusinessTypeAllowed("restaurant", "mexican_restaurant")).toBe(true);
+    expect(functions.isBusinessTypeAllowed("grocery", "mexican_restaurant")).toBe(false);
   });
 
   it("keeps every business type the settings page accepted before kinds", () => {
     const previous = ["grocery", "market", "specialty_food", "international_grocery", "asian_market", "latin_market", "convenience_store", "specialty_retail", "restaurant", "bakery", "pharmacy_health", "african_grocery", "african_restaurant", "home_based", "african_market", "other"];
-    expect([...functions.ALL_BUSINESS_TYPES].sort()).toEqual([...previous].sort());
+    expect(functions.ALL_BUSINESS_TYPES).toEqual(expect.arrayContaining(previous));
   });
 
   it("accepts whole-minute prep times between 5 and 120", () => {
