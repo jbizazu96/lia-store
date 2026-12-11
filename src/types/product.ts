@@ -342,6 +342,12 @@ export interface Product {
    */
   promotion?: Promotion | null;
 
+  /** Restaurant menu items: saved option groups, in display order. */
+  optionGroupIds?: string[];
+
+  /** Restaurant menu items: let customers add a short note. */
+  allowSpecialInstructions?: boolean;
+
   /**
    * Audit timestamps stored as ISO strings.
    */

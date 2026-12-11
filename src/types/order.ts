@@ -17,6 +17,8 @@
 |
 */
 
+import type {OrderItemChoice} from "./optionGroup";
+
 /* ==========================================================================
    CUSTOMER
    ========================================================================== */
@@ -97,6 +99,11 @@ export interface OrderItem {
       value: number;
       unit: string;
     } | null;
+
+  /* Restaurant choices copied at purchase time, e.g. Beef, Plantain. */
+  choices?: OrderItemChoice[];
+
+  specialInstructions?: string;
 }
 
 /* ==========================================================================

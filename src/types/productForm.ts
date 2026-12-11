@@ -62,6 +62,11 @@ export interface ProductFormData {
   size: ProductSize | null;
 
   promotion: Promotion | null;
+
+  /* Restaurant menu items only. */
+  optionGroupIds: string[];
+
+  allowSpecialInstructions: boolean;
 }
 
 /*

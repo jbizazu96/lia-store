@@ -304,6 +304,16 @@ export default function OrderDetailsPage({params}: OrderDetailsPageProps) {
                             item.name || "Unnamed Item"
                           )}
                         </p>
+                        {item.choices && item.choices.length > 0 && (
+                          <p className="text-sm text-gray-700">
+                            {item.choices.map((choice) => `${choice.name}${choice.price > 0 ? ` (+$${choice.price.toFixed(2)})` : ""}`).join(", ")}
+                          </p>
+                        )}
+                        {item.specialInstructions && (
+                          <p className="mt-0.5 rounded-md bg-amber-50 px-2 py-0.5 text-sm font-medium text-amber-800">
+                            Note: {item.specialInstructions}
+                          </p>
+                        )}
                         <p className="text-sm text-gray-500">${(item.price || 0).toFixed(2)} each</p>
                       </div>
                     </div>

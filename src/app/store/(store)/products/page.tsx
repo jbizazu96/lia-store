@@ -29,6 +29,7 @@ import {
 
 import {
   AlertCircle,
+  ListChecks,
   Package,
   Plus,
 } from "lucide-react";
@@ -278,6 +279,14 @@ export default function ProductsPage() {
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+        {wording.kind === "restaurant" && <Link
+          href="/store/products/options"
+          className="flex items-center gap-2 rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-semibold text-orange-700 transition hover:bg-orange-50"
+        >
+          <ListChecks className="h-4 w-4" />
+          Option groups
+        </Link>}
         {!readOnly && <Link
           href="/store/products/add"
           className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:from-orange-600 hover:to-orange-700 hover:shadow-lg"
@@ -285,6 +294,7 @@ export default function ProductsPage() {
           <Plus className="h-4 w-4" />
           Add {wording.ItemTitle}
         </Link>}
+        </div>
       </div>
 
       <ProductStats {...stats} />

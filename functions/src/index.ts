@@ -270,6 +270,7 @@ export {
   getStoreInventoryAudit,
   mutateStoreProduct,
 } from "./callable/storeProducts";
+export {getStoreOptionGroups, mutateStoreOptionGroup} from "./callable/storeOptionGroups";
 export {storeProductCategorySummarySync} from "./triggers/storeProductCategorySummary";
 export {
   failStoreProductGalleryImageUpload,

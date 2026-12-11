@@ -11,6 +11,7 @@ describe("store kinds", () => {
     expect(web.MAX_PREP_TIME_MINUTES).toBe(functions.MAX_PREP_TIME_MINUTES);
     expect(web.ALL_BUSINESS_TYPES).toEqual(functions.ALL_BUSINESS_TYPES);
     expect(web.RESTAURANT_AVAILABLE_STOCK).toBe(functions.RESTAURANT_AVAILABLE_STOCK);
+    expect(web.MENU_OPTION_LIMITS).toEqual(functions.MENU_OPTION_LIMITS);
   });
 
   it("treats categories without a kind as grocery categories", () => {

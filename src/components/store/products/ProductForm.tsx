@@ -33,6 +33,7 @@ import type {
 import Link from "next/link";
 import {useStoreWording} from "@/hooks/useStoreWording";
 import {RESTAURANT_AVAILABLE_STOCK, categoryStoreKinds, restaurantStock} from "@/config/storeKinds";
+import {MenuItemOptionsField} from "@/components/store/products/options/MenuItemOptionsField";
 
 import {
   DollarSign,
@@ -148,6 +149,10 @@ ProductFormData = {
   size: null,
 
   promotion: null,
+
+  optionGroupIds: [],
+
+  allowSpecialInstructions: true,
 };
 
 /*
@@ -1286,6 +1291,17 @@ export function ProductForm({
           }
         />
       </div>
+
+      {/* Restaurant options: proteins, sides, extras */}
+      {wording.kind === "restaurant" && (
+        <MenuItemOptionsField
+          groupIds={formData.optionGroupIds}
+          onGroupIdsChange={(ids) => updateField("optionGroupIds", ids)}
+          allowSpecialInstructions={formData.allowSpecialInstructions}
+          onAllowSpecialInstructionsChange={(allowed) => updateField("allowSpecialInstructions", allowed)}
+          disabled={loading}
+        />
+      )}
 
       {/* Success */}
       {successMessage && (

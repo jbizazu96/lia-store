@@ -188,3 +188,16 @@ export const RESTAURANT_AVAILABLE_STOCK = 9999;
 export function restaurantStock(availableToOrder: boolean): number {
   return availableToOrder ? RESTAURANT_AVAILABLE_STOCK : 0;
 }
+
+/*
+ * Menu item options (restaurants). An option group is a saved list of
+ * choices such as "Choose your protein"; menu items attach groups by ID.
+ */
+export const MENU_OPTION_LIMITS = {
+  groupsPerItem: 8,
+  choicesPerGroup: 20,
+  groupsPerStore: 100,
+  nameLength: 60,
+  maxChoicePrice: 100,
+  specialInstructionsLength: 200,
+} as const;

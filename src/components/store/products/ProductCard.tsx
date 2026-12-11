@@ -240,7 +240,7 @@ export function ProductCard({
           <h3 className="font-semibold text-gray-800 text-xs truncate">
             {formatProductName(product.name)}
           </h3>
-          <p className="text-[10px] text-gray-500 truncate">{categoryName || product.category}</p>
+          <p className="text-[10px] text-gray-500 truncate">{categoryName || product.category}{!wording.countsStock && (product.optionGroupIds?.length ?? 0) > 0 ? ` · ${product.optionGroupIds?.length} option group${product.optionGroupIds?.length === 1 ? "" : "s"}` : ""}</p>
         </div>
 
         {/* Price & Size */}

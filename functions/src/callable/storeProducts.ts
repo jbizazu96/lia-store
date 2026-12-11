@@ -26,7 +26,8 @@ import {enforceCallableAbuseProtection} from "../security/callableAbuseProtectio
 import {isConfiguredLowStock, normalizeStoreSku, retailInventoryValue} from "../services/store/storeInventoryPolicy";
 import {requireStoreWorkspaceAccess} from "../services/store/storeAccessService";
 import {synchronizeProductPublicProfile} from "../triggers/productPublicProfileSync";
-import {categoryStoreKinds, resolveStoreKind, restaurantStock, type StoreKind} from "../common/storeKinds";
+import {MENU_OPTION_LIMITS, categoryStoreKinds, resolveStoreKind, restaurantStock, type StoreKind} from "../common/storeKinds";
+import {existingStoreOptionGroupIds} from "./storeOptionGroups";
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
@@ -155,6 +156,19 @@ function optionalPromotion(value: unknown): Record<string, unknown> | null {
   };
 }
 
+/* Ordered, unique saved-group IDs attached to a menu item. */
+function optionGroupIds(value: unknown): string[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.some((id) => typeof id !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(id))) {
+    throw new HttpsError("invalid-argument", "The option groups on this item are invalid.");
+  }
+  const ids = [...new Set(value as string[])];
+  if (ids.length > MENU_OPTION_LIMITS.groupsPerItem) {
+    throw new HttpsError("invalid-argument", `A menu item can have up to ${MENU_OPTION_LIMITS.groupsPerItem} option groups.`);
+  }
+  return ids;
+}
+
 /* Only store-editable catalog fields may cross the callable boundary. */
 function editableProductData(
   value: unknown,
@@ -192,6 +206,8 @@ function editableProductData(
   if (requireCompleteProduct || product.featured !== undefined) data.featured = product.featured === true;
   if (requireCompleteProduct || product.size !== undefined) data.size = optionalSize(product.size);
   if (requireCompleteProduct || product.promotion !== undefined) data.promotion = optionalPromotion(product.promotion);
+  if (requireCompleteProduct || product.optionGroupIds !== undefined) data.optionGroupIds = optionGroupIds(product.optionGroupIds);
+  if (requireCompleteProduct || product.allowSpecialInstructions !== undefined) data.allowSpecialInstructions = product.allowSpecialInstructions !== false;
 
   if (!requireCompleteProduct && Object.keys(data).length === 0) {
     throw new HttpsError("invalid-argument", "Provide at least one editable product field.");
@@ -422,6 +438,15 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
   const storeKind = resolveStoreKind(store.data()?.storeKind);
   /* Restaurants answer yes/no; keep stock at the yes value or 0. */
   const kindStock = (stock: number) => storeKind === "restaurant" ? restaurantStock(stock > 0) : stock;
+  /* Option groups are restaurant-only; grocery saves never carry them. */
+  const checkOptions = async (data: Record<string, unknown>) => {
+    if (storeKind !== "restaurant") {
+      delete data.optionGroupIds;
+      delete data.allowSpecialInstructions;
+      return;
+    }
+    if (Array.isArray(data.optionGroupIds)) data.optionGroupIds = await existingStoreOptionGroupIds(store.id, data.optionGroupIds as string[]);
+  };
   if (action === "create" || action === "duplicate") {
     await enforceCallableAbuseProtection({
       operation: `store-product-${action}`,
@@ -436,6 +461,7 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
     data.lowStockThreshold = lowStockThreshold;
     data.sku = normalizedSku(data.sku);
     data.stock = kindStock(Number(data.stock));
+    await checkOptions(data);
     await requireConfiguredCategory(data.category, storeKind);
     await requireConfiguredSizeUnit(data.size);
     Object.assign(data, await resolvedProductTaxClassification({
@@ -557,6 +583,7 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
     const data = editableProductData(existing.data());
     data.lowStockThreshold = lowStockThreshold;
     data.sku = "";
+    await checkOptions(data);
     await requireConfiguredCategory(data.category);
     const created = await db.collection("products").add({
       ...data,
@@ -590,6 +617,7 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
     updates.lowStockThreshold = lowStockThreshold;
     if (updates.sku !== undefined) updates.sku = normalizedSku(updates.sku);
     if (updates.stock !== undefined) updates.stock = kindStock(Number(updates.stock));
+    await checkOptions(updates);
     if (updates.category !== undefined) {
       const categoryChanged = text(updates.category, 100) !== text(existing.data()?.category, 100);
       await requireConfiguredCategory(updates.category, categoryChanged ? storeKind : undefined);
