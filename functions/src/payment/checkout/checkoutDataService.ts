@@ -47,6 +47,8 @@ import {resolveStoreKind, type StoreKind} from "../../common/storeKinds";
 import {attachedOptionGroupIds} from "../../services/store/menuOptionService";
 import {
   MenuChoiceError,
+  applyItemOptionSettings,
+  storedItemOptionSettings,
   menuChoiceSelections,
   menuSpecialInstructions,
   resolveMenuChoices,
@@ -589,12 +591,16 @@ function mapTrustedItem(
   */
   let choices: NonNullable<TrustedCheckoutItem["choices"]> = [];
   let extraAmount = 0;
+  /* The groups as this item offers them: its own choices and limits. */
   const groups = menu.storeKind === "restaurant"
-    ? attachedOptionGroupIds(product.optionGroupIds)
-      .flatMap((groupId) => {
-        const group = menu.groupsById.get(groupId);
-        return group ? [group] : [];
-      })
+    ? applyItemOptionSettings(
+      attachedOptionGroupIds(product.optionGroupIds)
+        .flatMap((groupId) => {
+          const group = menu.groupsById.get(groupId);
+          return group ? [group] : [];
+        }),
+      storedItemOptionSettings(product.optionGroupSettings)
+    )
     : [];
 
   if (menu.storeKind !== "restaurant" && (input.choices.length > 0 || input.specialInstructions)) {

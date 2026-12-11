@@ -28,6 +28,7 @@ import {requireStoreWorkspaceAccess} from "../services/store/storeAccessService"
 import {synchronizeProductPublicProfile} from "../triggers/productPublicProfileSync";
 import {MENU_OPTION_LIMITS, categoryStoreKinds, resolveStoreKind, restaurantStock, type StoreKind} from "../common/storeKinds";
 import {existingStoreOptionGroupIds} from "./storeOptionGroups";
+import {itemOptionSettings} from "../services/store/optionGroupPolicy";
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
@@ -208,6 +209,8 @@ function editableProductData(
   if (requireCompleteProduct || product.promotion !== undefined) data.promotion = optionalPromotion(product.promotion);
   if (requireCompleteProduct || product.optionGroupIds !== undefined) data.optionGroupIds = optionGroupIds(product.optionGroupIds);
   if (requireCompleteProduct || product.allowSpecialInstructions !== undefined) data.allowSpecialInstructions = product.allowSpecialInstructions !== false;
+  /* Per-item choices and limits for each attached group (checked in checkOptions). */
+  if (requireCompleteProduct || product.optionGroupSettings !== undefined) data.optionGroupSettings = product.optionGroupSettings ?? {};
 
   if (!requireCompleteProduct && Object.keys(data).length === 0) {
     throw new HttpsError("invalid-argument", "Provide at least one editable product field.");
@@ -439,13 +442,24 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
   /* Restaurants answer yes/no; keep stock at the yes value or 0. */
   const kindStock = (stock: number) => storeKind === "restaurant" ? restaurantStock(stock > 0) : stock;
   /* Option groups are restaurant-only; grocery saves never carry them. */
-  const checkOptions = async (data: Record<string, unknown>) => {
+  const checkOptions = async (data: Record<string, unknown>, existingOptionGroupIds?: unknown) => {
     if (storeKind !== "restaurant") {
       delete data.optionGroupIds;
       delete data.allowSpecialInstructions;
+      delete data.optionGroupSettings;
       return;
     }
     if (Array.isArray(data.optionGroupIds)) data.optionGroupIds = await existingStoreOptionGroupIds(store.id, data.optionGroupIds as string[]);
+    if (data.optionGroupSettings !== undefined) {
+      /*
+       * Settings only for groups on the item. When an update leaves the
+       * groups unchanged, check against the groups already saved.
+       */
+      const attached = Array.isArray(data.optionGroupIds)
+        ? data.optionGroupIds as string[]
+        : Array.isArray(existingOptionGroupIds) ? existingOptionGroupIds : [];
+      data.optionGroupSettings = itemOptionSettings(data.optionGroupSettings, attached);
+    }
   };
   if (action === "create" || action === "duplicate") {
     await enforceCallableAbuseProtection({
@@ -617,7 +631,7 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
     updates.lowStockThreshold = lowStockThreshold;
     if (updates.sku !== undefined) updates.sku = normalizedSku(updates.sku);
     if (updates.stock !== undefined) updates.stock = kindStock(Number(updates.stock));
-    await checkOptions(updates);
+    await checkOptions(updates, existing.data()?.optionGroupIds);
     if (updates.category !== undefined) {
       const categoryChanged = text(updates.category, 100) !== text(existing.data()?.category, 100);
       await requireConfiguredCategory(updates.category, categoryChanged ? storeKind : undefined);

@@ -12,6 +12,7 @@
 |
 */
 
+import type {ItemOptionSettings} from "./optionGroup";
 import type {
   Promotion,
 } from "@/types/promotion";
@@ -65,6 +66,9 @@ export interface ProductFormData {
 
   /* Restaurant menu items only. */
   optionGroupIds: string[];
+
+  /* This item's choices and limits for each attached group. */
+  optionGroupSettings: ItemOptionSettings;
 
   allowSpecialInstructions: boolean;
 }

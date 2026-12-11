@@ -64,7 +64,7 @@ function publicStoreSearchSummary(
  */
 async function itemOptionGroups(data: Data, store: Data): Promise<StoreOptionGroup[]> {
   if (resolveStoreKind(store.storeKind) !== "restaurant") return [];
-  return loadItemOptionGroups(text(data.storeId), attachedOptionGroupIds(data.optionGroupIds));
+  return loadItemOptionGroups(text(data.storeId), attachedOptionGroupIds(data.optionGroupIds), data.optionGroupSettings);
 }
 
 function publicProduct(

@@ -35,7 +35,7 @@ import type {
   ProductImageVariants,
 } from "@/types/product";
 import type {Category} from "@/types/category";
-import { mapMenuOptionGroups } from "@/types/optionGroup";
+import { mapItemOptionSettings, mapMenuOptionGroups } from "@/types/optionGroup";
 
 function isCustomerVisibleProduct(product: Product): boolean {
   return product.isAvailable && (
@@ -420,6 +420,8 @@ primaryImageId:
   optionGroupIds: Array.isArray(data.optionGroupIds)
     ? data.optionGroupIds.filter((id: unknown): id is string => typeof id === "string")
     : [],
+
+  optionGroupSettings: mapItemOptionSettings(data.optionGroupSettings),
 
   /**
    * Creation timestamp.

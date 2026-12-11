@@ -152,6 +152,8 @@ ProductFormData = {
 
   optionGroupIds: [],
 
+  optionGroupSettings: {},
+
   allowSpecialInstructions: true,
 };
 
@@ -1297,6 +1299,8 @@ export function ProductForm({
         <MenuItemOptionsField
           groupIds={formData.optionGroupIds}
           onGroupIdsChange={(ids) => updateField("optionGroupIds", ids)}
+          settings={formData.optionGroupSettings}
+          onSettingsChange={(settings) => updateField("optionGroupSettings", settings)}
           allowSpecialInstructions={formData.allowSpecialInstructions}
           onAllowSpecialInstructionsChange={(allowed) => updateField("allowSpecialInstructions", allowed)}
           disabled={loading}

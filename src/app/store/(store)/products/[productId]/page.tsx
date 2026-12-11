@@ -391,6 +391,7 @@ async ({
         promotion:
           data.promotion,
         optionGroupIds: data.optionGroupIds,
+        optionGroupSettings: data.optionGroupSettings,
         allowSpecialInstructions: data.allowSpecialInstructions,
       },
       product.stock,

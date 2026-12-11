@@ -89,7 +89,7 @@ export function OptionGroupEditor({group, onSaved, onClose}: OptionGroupEditorPr
     <div role="dialog" aria-modal="true" aria-labelledby="option-group-title" onClick={(event) => event.stopPropagation()} className="relative max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl">
       <button type="button" onClick={onClose} disabled={saving} className="absolute right-4 top-4 rounded-full p-2 text-gray-500 hover:bg-gray-100" aria-label="Close"><X className="h-5 w-5" /></button>
       <h2 id="option-group-title" className="pr-10 text-xl font-bold text-gray-900">{group ? "Edit option group" : "New option group"}</h2>
-      <p className="mt-1 text-sm text-gray-500">{group?.usedByCount ? `Changes apply to all ${group.usedByCount} menu item${group.usedByCount === 1 ? "" : "s"} using this group.` : "Save it once, then attach it to any menu item."}</p>
+      <p className="mt-1 text-sm text-gray-500">{group?.usedByCount ? `Names, prices, and sold-out apply to all ${group.usedByCount} menu item${group.usedByCount === 1 ? "" : "s"} using this group. Each item keeps its own ticked choices and required setting.` : "List every choice once, like all your proteins. Each menu item then ticks the ones it offers."}</p>
 
       {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
 
@@ -98,7 +98,7 @@ export function OptionGroupEditor({group, onSaved, onClose}: OptionGroupEditorPr
 
       <div className="mt-5 rounded-xl border border-gray-200 p-4">
         <label className="flex cursor-pointer items-center justify-between gap-3">
-          <span><span className="block text-sm font-semibold text-gray-800">Customers must choose</span><span className="block text-xs text-gray-500">Turn off for optional extras.</span></span>
+          <span><span className="block text-sm font-semibold text-gray-800">Customers must choose</span><span className="block text-xs text-gray-500">Starting setting when you add this group to an item. Each item can change it.</span></span>
           <input type="checkbox" checked={required} onChange={(event) => setRequired(event.target.checked)} className="h-5 w-5 accent-orange-600" />
         </label>
         <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-gray-700">
@@ -125,7 +125,7 @@ export function OptionGroupEditor({group, onSaved, onClose}: OptionGroupEditorPr
           </div>)}
         </div>
         {rows.length < MENU_OPTION_LIMITS.choicesPerGroup && <button type="button" onClick={() => setRows((current) => [...current, newRow()])} className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-dashed border-orange-300 px-3 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-50"><Plus className="h-4 w-4" />Add choice</button>}
-        <p className="mt-2 text-xs text-gray-500">Leave the price empty for no extra charge. Untick Available when a choice is sold out.</p>
+        <p className="mt-2 text-xs text-gray-500">Leave the price empty for no extra charge. Untick Available when a choice is sold out for every item.</p>
       </div>
 
       <div className="mt-6 flex gap-3 border-t border-gray-100 pt-4">

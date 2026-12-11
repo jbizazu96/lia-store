@@ -231,3 +231,100 @@ export function cartLineId(productId: string, choices: Pick<MenuChoiceSelection,
   };
   return `${productId}--${hash(2166136261)}${hash(374761393)}`;
 }
+
+/*
+|--------------------------------------------------------------------------
+| Per-Item Settings
+|--------------------------------------------------------------------------
+|
+| A saved group is the shared list of choices and prices ("Choose your
+| protein": goat, beef, lamb, fish, chicken). Each menu item picks which
+| of those choices it offers and whether the group is required there, so
+| egusi soup can offer goat, beef, and lamb while potatoes offer fish and
+| chicken. Sold-out stays on the group: beef that runs out is out for
+| every dish.
+|
+*/
+
+export interface ItemOptionSetting {
+  /* Choices this item offers, by ID. */
+  choiceIds: string[];
+  minSelections: number;
+  maxSelections: number;
+}
+
+export type ItemOptionSettings = Record<string, ItemOptionSetting>;
+
+/* Checks the settings a store sends with a menu item. Only attached groups are kept. */
+export function itemOptionSettings(value: unknown, attachedGroupIds: string[]): ItemOptionSettings {
+  if (value === undefined || value === null) return {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new HttpsError("invalid-argument", "The option settings on this item are invalid.");
+  }
+  const settings: ItemOptionSettings = {};
+  for (const [groupId, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (!attachedGroupIds.includes(groupId)) continue;
+    const setting = record(raw);
+    const choiceIds = Array.isArray(setting.choiceIds) ? setting.choiceIds : null;
+    if (
+      !choiceIds ||
+      choiceIds.length > MENU_OPTION_LIMITS.choicesPerGroup ||
+      choiceIds.some((id) => typeof id !== "string" || !OPTION_ID_PATTERN.test(id))
+    ) {
+      throw new HttpsError("invalid-argument", "The option settings on this item are invalid.");
+    }
+    const unique = [...new Set(choiceIds as string[])];
+    if (unique.length === 0) {
+      throw new HttpsError("invalid-argument", "Each option group on this item needs at least one choice ticked.");
+    }
+    const minSelections = wholeNumber(setting.minSelections ?? 0);
+    const maxSelections = wholeNumber(setting.maxSelections ?? 1);
+    if (!(minSelections >= 0) || !(maxSelections >= 1) || minSelections > maxSelections) {
+      throw new HttpsError("invalid-argument", "\"At least\" can't be more than \"up to\" on this item's options.");
+    }
+    if (maxSelections > unique.length) {
+      throw new HttpsError("invalid-argument", "\"Up to\" can't be more than the choices this item offers.");
+    }
+    settings[groupId] = {choiceIds: unique, minSelections, maxSelections};
+  }
+  return settings;
+}
+
+/* Reads saved settings defensively; anything odd is ignored. */
+export function storedItemOptionSettings(value: unknown): ItemOptionSettings {
+  const settings: ItemOptionSettings = {};
+  Object.entries(record(value)).forEach(([groupId, raw]) => {
+    const setting = record(raw);
+    if (!OPTION_ID_PATTERN.test(groupId) || !Array.isArray(setting.choiceIds)) return;
+    settings[groupId] = {
+      choiceIds: setting.choiceIds.filter((id): id is string => typeof id === "string"),
+      minSelections: wholeNumber(setting.minSelections),
+      maxSelections: wholeNumber(setting.maxSelections),
+    };
+  });
+  return settings;
+}
+
+/*
+ * The group as one item shows it: only that item's choices, with that
+ * item's limits. Without settings the whole group applies as saved.
+ * Returns null when the item offers none of the group's current choices.
+ */
+export function applyItemOptionSetting(group: StoreOptionGroup, setting?: ItemOptionSetting): StoreOptionGroup | null {
+  const choices = setting
+    ? group.choices.filter((choice) => setting.choiceIds.includes(choice.id))
+    : group.choices;
+  if (choices.length === 0) return null;
+  const wantedMax = setting && Number.isInteger(setting.maxSelections) ? setting.maxSelections : group.maxSelections;
+  const wantedMin = setting && Number.isInteger(setting.minSelections) ? setting.minSelections : group.minSelections;
+  const maxSelections = Math.min(Math.max(1, wantedMax), choices.length);
+  const minSelections = Math.min(Math.max(0, wantedMin), maxSelections);
+  return {...group, minSelections, maxSelections, choices};
+}
+
+export function applyItemOptionSettings(groups: StoreOptionGroup[], settings: ItemOptionSettings): StoreOptionGroup[] {
+  return groups.flatMap((group) => {
+    const applied = applyItemOptionSetting(group, settings[group.id]);
+    return applied ? [applied] : [];
+  });
+}

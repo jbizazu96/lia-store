@@ -150,3 +150,65 @@ export function cartLineId(productId: string, choices: Pick<CartItemChoice, "gro
   };
   return `${productId}--${hash(2166136261)}${hash(374761393)}`;
 }
+
+/*
+|--------------------------------------------------------------------------
+| Per-Item Settings
+|--------------------------------------------------------------------------
+|
+| A group is the shared list of choices and prices. Each menu item picks
+| which choices it offers and whether the group is required there. Must
+| match applyItemOptionSetting in functions/src/services/store/
+| optionGroupPolicy.ts.
+|
+*/
+
+export interface ItemOptionSetting {
+  choiceIds: string[];
+  minSelections: number;
+  maxSelections: number;
+}
+
+export type ItemOptionSettings = Record<string, ItemOptionSetting>;
+
+/* A new item starts with every choice and the group's own limits. */
+export function defaultItemOptionSetting(group: Pick<OptionGroup, "choices" | "minSelections" | "maxSelections">): ItemOptionSetting {
+  return {
+    choiceIds: group.choices.flatMap((choice) => choice.id ? [choice.id] : []),
+    minSelections: group.minSelections,
+    maxSelections: group.maxSelections,
+  };
+}
+
+/* The group as one item shows it; null when the item offers none of its choices. */
+export function applyItemOptionSetting<T extends Pick<OptionGroup, "choices" | "minSelections" | "maxSelections">>(
+  group: T,
+  setting?: ItemOptionSetting,
+): T | null {
+  const choices = setting
+    ? group.choices.filter((choice) => choice.id !== undefined && setting.choiceIds.includes(choice.id))
+    : group.choices;
+  if (choices.length === 0) return null;
+  const wantedMax = setting && Number.isInteger(setting.maxSelections) ? setting.maxSelections : group.maxSelections;
+  const wantedMin = setting && Number.isInteger(setting.minSelections) ? setting.minSelections : group.minSelections;
+  const maxSelections = Math.min(Math.max(1, wantedMax), choices.length);
+  const minSelections = Math.min(Math.max(0, wantedMin), maxSelections);
+  return {...group, minSelections, maxSelections, choices};
+}
+
+/* Reads saved settings defensively. */
+export function mapItemOptionSettings(value: unknown): ItemOptionSettings {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const settings: ItemOptionSettings = {};
+  Object.entries(value as Record<string, unknown>).forEach(([groupId, raw]) => {
+    if (!raw || typeof raw !== "object") return;
+    const setting = raw as Record<string, unknown>;
+    if (!Array.isArray(setting.choiceIds)) return;
+    settings[groupId] = {
+      choiceIds: setting.choiceIds.filter((id): id is string => typeof id === "string"),
+      minSelections: typeof setting.minSelections === "number" ? setting.minSelections : 0,
+      maxSelections: typeof setting.maxSelections === "number" ? setting.maxSelections : 1,
+    };
+  });
+  return settings;
+}
