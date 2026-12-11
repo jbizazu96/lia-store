@@ -11,7 +11,7 @@ import {
   downloadOriginalImage,
 } from "./imageStorage";
 
-type StoreImageField = "logo" | "banner" | "owner-photo-id" | "front" | "inside";
+type StoreImageField = "logo" | "banner" | "owner-photo-id" | "front" | "inside" | "food-permit";
 type PublicStoreImageField = "logo" | "banner";
 
 const STORE_IMAGE_VARIANTS = {
@@ -81,7 +81,7 @@ function getMetadata(metadata: Record<string, string> | undefined) {
     metadata?.processingType !== "store-image-original" ||
     !metadata.storeId ||
     !metadata.imageId ||
-    (metadata.imageField !== "logo" && metadata.imageField !== "banner" && metadata.imageField !== "owner-photo-id" && metadata.imageField !== "front" && metadata.imageField !== "inside")
+    (metadata.imageField !== "logo" && metadata.imageField !== "banner" && metadata.imageField !== "owner-photo-id" && metadata.imageField !== "front" && metadata.imageField !== "inside" && metadata.imageField !== "food-permit")
   ) {
     return null;
   }
@@ -115,6 +115,7 @@ export const processStoreImage = onObjectFinalized(
       logo: "logoImageStatus", banner: "bannerImageStatus",
       front: "storeFrontImageStatus", inside: "storeInsideImageStatus",
       "owner-photo-id": "ownerPhotoIdImageStatus",
+      "food-permit": "foodPermitImageStatus",
     };
     const imageIdFieldName = `${metadata.imageField}ImageId`;
 
@@ -158,10 +159,12 @@ export const processStoreImage = onObjectFinalized(
       const fieldName = {
         logo: "logoUrl", banner: "bannerUrl", front: "storeFrontUrl",
         inside: "storeInsideUrl", "owner-photo-id": "owner.photoIdUrl",
+        "food-permit": "foodPermitUrl",
       }[metadata.imageField];
       const pathFieldName = {
         logo: "logoImagePath", banner: "bannerImagePath", front: "storeFrontImagePath",
         inside: "storeInsideImagePath", "owner-photo-id": "ownerPhotoIdImagePath",
+        "food-permit": "foodPermitImagePath",
       }[metadata.imageField];
       const imageUrl = publicVariants ? publicVariants.urls[
         metadata.imageField === "logo" ? "medium" : "large"

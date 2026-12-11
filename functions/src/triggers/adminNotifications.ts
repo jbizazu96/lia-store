@@ -68,6 +68,7 @@ function hasPendingStoreDocuments(data: Data): boolean {
     [text(data.logoUrl), reviewStatus(data.logoReview)],
     [text(data.storeFrontUrl), reviewStatus(data.storeFrontReview)],
     [text(data.storeInsideUrl), reviewStatus(data.storeInsideReview)],
+    [text(data.foodPermitUrl), reviewStatus(data.foodPermitReview)],
   ];
 
   return documents.some(([url, review]) => Boolean(url) && review === "pending");

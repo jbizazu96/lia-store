@@ -25,6 +25,8 @@ import {
   Store,
   User as UserIcon,
   CarFront,
+  ShoppingBasket,
+  UtensilsCrossed,
 } from "lucide-react";
 
 /*
@@ -38,6 +40,7 @@ import {LegalReviewModal} from "@/components/legal/LegalReviewModal";
 import {getPasswordPolicyError, PASSWORD_POLICY_DESCRIPTION} from "@/utils/passwordPolicy";
 import {Capacitor} from "@capacitor/core";
 import {BrandedLoader} from "@/components/ui/BrandedLoader";
+import {STORE_KIND_CONFIG, type StoreKind} from "@/config/storeKinds";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -45,8 +48,10 @@ export default function RegisterPage() {
   /*
     Step 1: Account Type Selection
   */
-  const [step, setStep] = useState<"select" | "form">("select");
+  const [step, setStep] = useState<"select" | "business-kind" | "form">("select");
   const [accountType, setAccountType] = useState<RegistrationAccountType | null>(null);
+  /* Business accounts choose what they sell before the form. */
+  const [storeKind, setStoreKind] = useState<StoreKind | null>(null);
   const [nativeCustomerRegistration, setNativeCustomerRegistration] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -124,6 +129,10 @@ export default function RegisterPage() {
       setError("Passwords do not match");
       return false;
     }
+    if (accountType === "store_owner" && !storeKind) {
+      setError("Choose whether your business is a grocery store or a restaurant.");
+      return false;
+    }
     if (accountType === "customer" && (!customerTermsAccepted || !customerPrivacyAcknowledged)) {
       setError("Review the Customer Terms and Privacy Policy to continue.");
       return false;
@@ -155,6 +164,7 @@ export default function RegisterPage() {
         phone,
         password,
         accountType: selectedAccountType,
+        ...(selectedAccountType === "store_owner" && storeKind ? {storeKind} : {}),
         customerTermsAccepted,
         customerPrivacyAcknowledged,
       });
@@ -263,12 +273,12 @@ export default function RegisterPage() {
               </div>
             </motion.button>
 
-            {/* Store Owner Option */}
+            {/* Business Option: grocery stores and restaurants */}
             <motion.button
               whileTap={{scale: 0.97}}
               onClick={() => {
                 setAccountType("store_owner");
-                setStep("form");
+                setStep("business-kind");
               }}
               className="w-full p-6 border-2 border-gray-200 rounded-2xl hover:border-orange-500 hover:bg-orange-50 transition-all group text-left"
             >
@@ -277,9 +287,9 @@ export default function RegisterPage() {
                   <Store className="w-6 h-6 text-orange-600" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-gray-800">Store Owner</h3>
+                  <h3 className="font-semibold text-gray-800">Business</h3>
                   <p className="text-sm text-gray-500">
-                    Reach local customers without big-platform commissions
+                    Grocery stores and restaurants: reach local customers without big-platform commissions
                   </p>
                 </div>
               </div>
@@ -291,6 +301,67 @@ export default function RegisterPage() {
                 Back to Login
               </a>
             </p>
+          </div>
+        </motion.div>
+      </main>
+    );
+  }
+
+  /*
+    Step 1b: What does the business sell?
+  */
+  if (step === "business-kind") {
+    const options: Array<{kind: StoreKind; icon: typeof Store; tone: string}> = [
+      {kind: "grocery", icon: ShoppingBasket, tone: "hover:border-green-500 hover:bg-green-50"},
+      {kind: "restaurant", icon: UtensilsCrossed, tone: "hover:border-orange-500 hover:bg-orange-50"},
+    ];
+    return (
+      <main className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-orange-50 to-green-50">
+        <motion.div
+          initial={{opacity: 0, y: 20}}
+          animate={{opacity: 1, y: 0}}
+          transition={{duration: 0.5}}
+          className="w-full max-w-md bg-white rounded-3xl shadow-2xl p-8"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setStoreKind(null);
+              setStep("select");
+            }}
+            className="mb-4 text-gray-500 hover:text-gray-700 transition"
+          >
+            ← Back
+          </button>
+          <h1 className="text-2xl font-bold text-center text-gray-800 mb-2">
+            What do you sell?
+          </h1>
+          <p className="text-center text-gray-500 mb-8">
+            This sets up your onboarding and dashboard. Contact LIA support if you need to change it later.
+          </p>
+          <div className="space-y-4">
+            {options.map(({kind, icon: Icon, tone}) => (
+              <motion.button
+                key={kind}
+                type="button"
+                whileTap={{scale: 0.97}}
+                onClick={() => {
+                  setStoreKind(kind);
+                  setStep("form");
+                }}
+                className={`w-full p-6 border-2 border-gray-200 rounded-2xl transition-all group text-left ${tone}`}
+              >
+                <div className="flex items-center gap-4">
+                  <div className={`w-12 h-12 rounded-full flex items-center justify-center ${kind === "grocery" ? "bg-green-100" : "bg-orange-100"}`}>
+                    <Icon className={`w-6 h-6 ${kind === "grocery" ? "text-green-600" : "text-orange-600"}`} />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-gray-800">{STORE_KIND_CONFIG[kind].label}</h3>
+                    <p className="text-sm text-gray-500">{STORE_KIND_CONFIG[kind].signupDescription}</p>
+                  </div>
+                </div>
+              </motion.button>
+            ))}
           </div>
         </motion.div>
       </main>
@@ -310,7 +381,7 @@ export default function RegisterPage() {
       >
         {/* Back Button */}
         <button
-          onClick={() => nativeCustomerRegistration ? router.replace("/login") : setStep("select")}
+          onClick={() => nativeCustomerRegistration ? router.replace("/login") : setStep(accountType === "store_owner" ? "business-kind" : "select")}
           className="mb-4 text-gray-500 hover:text-gray-700 transition"
         >
           ← {nativeCustomerRegistration ? "Back to sign in" : "Back"}
@@ -332,14 +403,14 @@ export default function RegisterPage() {
           {accountType === "customer"
             ? "Customer Registration"
             : accountType === "store_owner"
-              ? "Store Owner Registration"
+              ? storeKind === "restaurant" ? "Restaurant Registration" : "Store Registration"
               : "Driver Registration"}
         </h1>
         <p className="text-center text-gray-500 mb-8">
           Create your {accountType === "customer"
             ? "shopping"
             : accountType === "store_owner"
-              ? "store"
+              ? storeKind === "restaurant" ? "restaurant" : "store"
               : "driver"} account
         </p>
 

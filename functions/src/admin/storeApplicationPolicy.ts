@@ -19,6 +19,8 @@ export interface StoreApplicationPolicy {
     banner: boolean;
     storeFront: boolean;
     storeInside: boolean;
+    /* Food service or health permit. Applies to restaurants only. */
+    foodPermit: boolean;
   };
   requireStripeAccount: boolean;
   allowWorkspaceApprovalBeforeDocumentReview: boolean;
@@ -39,6 +41,7 @@ const DEFAULT_STORE_APPLICATION_POLICY: StoreApplicationPolicy = {
     banner: false,
     storeFront: true,
     storeInside: true,
+    foodPermit: true,
   },
   requireStripeAccount: true,
   allowWorkspaceApprovalBeforeDocumentReview: true,
@@ -85,6 +88,10 @@ export function parseStoreApplicationPolicy(
       storeInside: booleanValue(
         documents.storeInside,
         DEFAULT_STORE_APPLICATION_POLICY.requiredDocuments.storeInside,
+      ),
+      foodPermit: booleanValue(
+        documents.foodPermit,
+        DEFAULT_STORE_APPLICATION_POLICY.requiredDocuments.foodPermit,
       ),
     },
     requireStripeAccount: booleanValue(

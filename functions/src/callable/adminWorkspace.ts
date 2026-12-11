@@ -35,6 +35,11 @@ import {
 } from "../admin/driverApplicationPolicy";
 import {isDriverPayoutReady} from "../admin/driverApprovalReadiness";
 import {isStoreReadyForActivation} from "../services/store/storeApprovalPolicy";
+import {
+  isStoreKind,
+  resolveStoreKind,
+  STORE_KIND_CONFIG,
+} from "../common/storeKinds";
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
@@ -121,12 +126,18 @@ function reviewFieldsForStore(
   policy: StoreApplicationPolicy,
 ) {
   const owner = record(data.owner);
+  const kind = STORE_KIND_CONFIG[resolveStoreKind(data.storeKind)];
+  const foodPermitUrl = text(data.foodPermitUrl) || null;
   return [
     {key: "owner-photo-id", label: "Owner photo ID", required: policy.requiredDocuments.ownerPhotoId, url: text(owner.photoIdUrl) || null, review: review(owner.photoIdReview)},
     {key: "logo", label: "Store logo", required: policy.requiredDocuments.logo, url: text(data.logoUrl) || null, review: review(data.logoReview)},
     {key: "banner", label: "Store banner", required: policy.requiredDocuments.banner, url: text(data.bannerUrl) || null, review: review(data.bannerReview)},
     {key: "store-front", label: "Store front", required: policy.requiredDocuments.storeFront, url: text(data.storeFrontUrl) || null, review: review(data.storeFrontReview)},
     {key: "store-inside", label: "Store inside", required: policy.requiredDocuments.storeInside, url: text(data.storeInsideUrl) || null, review: review(data.storeInsideReview)},
+    /* Shown for restaurants, and for any store that already uploaded one. */
+    ...(kind.requiresFoodPermit || foodPermitUrl ? [
+      {key: "food-permit", label: "Food service or health permit", required: kind.requiresFoodPermit && policy.requiredDocuments.foodPermit, url: foodPermitUrl, review: review(data.foodPermitReview)},
+    ] : []),
   ];
 }
 
@@ -208,6 +219,7 @@ function storeListItem(
     ownerName: [text(owner.firstName), text(owner.lastName)].filter(Boolean).join(" ") || "Owner information incomplete",
     city: text(data.city),
     state: text(data.state),
+    storeKind: resolveStoreKind(data.storeKind),
     status: storeReviewStatus(data, policy),
     submittedAt: timestamp(data.submittedAt),
   };
@@ -317,6 +329,7 @@ async function applicationPage<T extends {status: string; submittedAt: string | 
   status: string;
   cursor: string;
   map: (document: FirebaseFirestore.QueryDocumentSnapshot) => T;
+  include?: (item: T) => boolean;
 }) {
   const items: T[] = [];
   let cursor = input.cursor;
@@ -333,7 +346,7 @@ async function applicationPage<T extends {status: string; submittedAt: string | 
       consumed += 1;
       cursor = document.id;
       const item = input.map(document);
-      if (item.status === input.status) items.push(item);
+      if (item.status === input.status && (!input.include || input.include(item))) items.push(item);
       if (items.length >= ADMIN_APPLICATION_PAGE_SIZE) break;
     }
     exhausted = consumed === snapshot.size && snapshot.size < ADMIN_APPLICATION_SCAN_SIZE;
@@ -353,13 +366,23 @@ export const getAdminStoreApplications = onCall(
     const input = record(request.data);
     const status = text(input.status) || "pending_review";
     const cursor = text(input.cursor);
+    const storeKind = text(input.storeKind);
 
     if (!["draft", "pending_review", "approved", "rejected", "suspended"].includes(status)) {
       throw new HttpsError("invalid-argument", "A valid application status is required.");
     }
+    if (storeKind && !isStoreKind(storeKind)) {
+      throw new HttpsError("invalid-argument", "A valid store kind is required.");
+    }
 
     const [page, counts] = await Promise.all([
-      applicationPage({collection: "stores", status, cursor, map: (document) => storeListItem(document, policy)}),
+      applicationPage({
+        collection: "stores",
+        status,
+        cursor,
+        map: (document) => storeListItem(document, policy),
+        include: storeKind ? (item) => item.storeKind === storeKind : undefined,
+      }),
       applicationCounts("stores"),
     ]);
     return {
@@ -413,6 +436,7 @@ export const getAdminStoreApplication = onCall(
       submittedAt: timestamp(data.submittedAt),
       isApproved: data.isApproved === true,
       isActive: data.isActive === true,
+      storeKind: resolveStoreKind(data.storeKind),
       zoneAssignment: {
         homeZoneId: text(data.homeZoneId) || null,
         serviceZoneIds: Array.isArray(data.serviceZoneIds) ? data.serviceZoneIds.filter((value): value is string => typeof value === "string") : [],
@@ -426,6 +450,8 @@ export const getAdminStoreApplication = onCall(
         name: text(data.name), email: text(data.email), phone: text(data.phone), description: text(data.description),
         address: text(data.formattedAddress) || [text(data.address), text(data.city), text(data.state), text(data.zip)].filter(Boolean).join(", "),
         businessType: text(data.businessType), registeredName: text(data.registeredName), ein: text(data.ein), businessStructure: text(data.businessStructure),
+        cuisineType: text(data.cuisineType),
+        defaultPrepTimeMinutes: typeof data.defaultPrepTimeMinutes === "number" ? data.defaultPrepTimeMinutes : null,
         schedule: Array.isArray(data.schedule) ? data.schedule : [],
       },
       merchantAgreement: {
@@ -515,7 +541,7 @@ export const decideAdminApplicationDocument = onCall(
     }
 
     const reviewPath = type === "store"
-      ? ({"owner-photo-id": "owner.photoIdReview", logo: "logoReview", banner: "bannerReview", "store-front": "storeFrontReview", "store-inside": "storeInsideReview"} as Record<string, string>)[documentKey]
+      ? ({"owner-photo-id": "owner.photoIdReview", logo: "logoReview", banner: "bannerReview", "store-front": "storeFrontReview", "store-inside": "storeInsideReview", "food-permit": "foodPermitReview"} as Record<string, string>)[documentKey]
       : ({"drivers-license": "driversLicense", "vehicle-insurance": "vehicleInsurance", "vehicle-registration": "vehicleRegistration"} as Record<string, string>)[documentKey];
 
     if (!reviewPath) throw new HttpsError("invalid-argument", "This document cannot be reviewed.");
@@ -969,5 +995,96 @@ export const setAdminDriverApprovedRadius = onCall(
     });
 
     return {success: true};
+  }
+);
+
+/*
+ * A store's kind decides its onboarding requirements, tax treatment, and how
+ * its items work, so after sign-up only an administrator can change it. Every
+ * change needs a reason and is written to the admin audit log.
+ */
+export const setAdminStoreKind = onCall(
+  {region: "us-central1"},
+  async (request) => {
+    const administrator = await requireAdminPermission(request, "stores", "write");
+    const input = record(request.data);
+    const storeId = text(input.storeId);
+    const storeKind = text(input.storeKind);
+    const reason = text(input.reason).trim();
+    if (!storeId || storeId.includes("/")) throw new HttpsError("invalid-argument", "A valid store is required.");
+    if (!isStoreKind(storeKind)) throw new HttpsError("invalid-argument", "Choose grocery or restaurant.");
+    if (reason.length < 5 || reason.length > 500) throw new HttpsError("invalid-argument", "Give a reason of 5 to 500 characters for changing the store kind.");
+
+    const storeReference = db.collection("stores").doc(storeId);
+    const previousKind = await db.runTransaction(async (transaction) => {
+      const store = await transaction.get(storeReference);
+      if (!store.exists) throw new HttpsError("not-found", "Store not found.");
+      const data = store.data() ?? {};
+      const currentKind = resolveStoreKind(data.storeKind);
+      if (currentKind === storeKind && data.storeKind === storeKind) {
+        throw new HttpsError("failed-precondition", `This store is already a ${STORE_KIND_CONFIG[storeKind].shortLabel.toLowerCase()}.`);
+      }
+      const nextConfig = STORE_KIND_CONFIG[storeKind];
+      transaction.update(storeReference, {
+        storeKind,
+        ...(nextConfig.usesPrepTime && typeof data.defaultPrepTimeMinutes !== "number" ?
+          {defaultPrepTimeMinutes: nextConfig.defaultPrepTimeMinutes} : {}),
+        storeKindUpdatedAt: FieldValue.serverTimestamp(),
+        storeKindUpdatedBy: administrator.uid,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      return currentKind;
+    });
+
+    await writeAdminAuditLog(administrator, {
+      action: "store_kind_changed",
+      targetType: "store",
+      targetId: storeId,
+      reason,
+      details: {previousKind, newKind: storeKind},
+    });
+
+    return {success: true, storeKind};
+  }
+);
+
+/*
+ * One-time, repeatable backfill: every store saved before kinds existed is a
+ * grocery store. Stores that already have a kind are never changed. The
+ * storePublicProfileSync trigger copies the kind to the public profile.
+ */
+export const backfillAdminStoreKinds = onCall(
+  {region: "us-central1", timeoutSeconds: 540},
+  async (request) => {
+    const administrator = await requireAdminPermission(request, "stores", "write");
+    const cursor = text(record(request.data).cursor);
+    if (cursor.includes("/")) throw new HttpsError("invalid-argument", "A valid cursor is required.");
+    let query = db.collection("stores")
+      .orderBy(admin.firestore.FieldPath.documentId())
+      .limit(300);
+    if (cursor) query = query.startAfter(cursor);
+    const stores = await query.get();
+    const writer = db.bulkWriter();
+    let updated = 0;
+    let unchanged = 0;
+    stores.docs.forEach((store) => {
+      if (isStoreKind(store.data().storeKind)) {
+        unchanged += 1;
+        return;
+      }
+      writer.update(store.ref, {storeKind: "grocery", updatedAt: FieldValue.serverTimestamp()});
+      updated += 1;
+    });
+    await writer.close();
+    const nextCursor = stores.size === 300 ? stores.docs[stores.size - 1].id : null;
+
+    await writeAdminAuditLog(administrator, {
+      action: "store_kinds_backfilled",
+      targetType: "stores",
+      targetId: "storeKind",
+      details: {updated, unchanged, cursor: cursor || null, complete: nextCursor === null},
+    });
+
+    return {updated, unchanged, nextCursor};
   }
 );

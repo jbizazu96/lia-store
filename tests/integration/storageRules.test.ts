@@ -155,6 +155,33 @@ describe("store onboarding image rules", () => {
   });
 });
 
+describe("restaurant food permit rules", () => {
+  const permitPath = `stores/store-1/images/originals/food-permit/${IMAGE_ID}.jpg`;
+
+  it("accepts a claimed permit original and rejects other owners", async () => {
+    const owner = testEnv.authenticatedContext("owner-1", {storeUploadStoreId: "store-1"}).storage();
+    await assertSucceeds(owner.ref(permitPath).put(SMALL_IMAGE, storeMetadata({imageField: "food-permit"})));
+    const otherOwner = testEnv.authenticatedContext("owner-2", {storeUploadStoreId: "store-2"}).storage();
+    await assertFails(otherOwner.ref(permitPath).put(SMALL_IMAGE, storeMetadata({imageField: "food-permit"})));
+    await assertFails(owner.ref(permitPath).put(SMALL_IMAGE, storeMetadata({imageField: "logo"})));
+  });
+
+  it("keeps the processed permit private to the store owner", async () => {
+    const optimizedPath = `stores/store-1/images/optimized/food-permit/${IMAGE_ID}.webp`;
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.storage().ref(optimizedPath).put(SMALL_IMAGE, {contentType: "image/webp"});
+    });
+    await assertFails(testEnv.unauthenticatedContext().storage().ref(optimizedPath).getDownloadURL());
+    await assertFails(testEnv.authenticatedContext("customer-1").storage().ref(optimizedPath).getDownloadURL());
+    await assertSucceeds(
+      testEnv.authenticatedContext("owner-1", {storeUploadStoreId: "store-1"}).storage().ref(optimizedPath).getDownloadURL(),
+    );
+    await assertFails(
+      testEnv.authenticatedContext("owner-1", {storeUploadStoreId: "store-1"}).storage().ref(optimizedPath).put(SMALL_IMAGE, {contentType: "image/webp"}),
+    );
+  });
+});
+
 describe("customer profile image rules", () => {
   it("accepts the callable-reserved original with matching metadata", async () => {
     const storage = testEnv.authenticatedContext("customer-1").storage();

@@ -100,6 +100,8 @@ export {
   setAdminStoreSuspension,
   setAdminDriverSuspension,
   activateAdminStore,
+  setAdminStoreKind,
+  backfillAdminStoreKinds,
 } from "./callable/adminWorkspace";
 export {
   addAdminDeliveryZoneCity,
