@@ -5,6 +5,7 @@
 */
 
 import type {AdminAccessProfile} from "@/types/adminAccess";
+import type {StoreKind} from "@/config/storeKinds";
 
 export interface AdminWorkspaceEntry {
   administrator: AdminAccessProfile;
@@ -50,6 +51,8 @@ export interface AdminApplicationListItem {
   status: AdminApplicationStatus;
   submittedAt: string | null;
   ownerName?: string;
+  /* Store applications only. */
+  storeKind?: StoreKind;
 }
 
 export interface AdminApplicationCounts {
@@ -79,9 +82,11 @@ export interface AdminStoreApplicationDetail {
   submittedAt: string | null;
   isApproved: boolean;
   isActive: boolean;
+  /* Missing when the Functions predate store kinds; treat as grocery. */
+  storeKind?: StoreKind;
   zoneAssignment: {homeZoneId: string | null; serviceZoneIds: string[]};
   owner: {name: string; email: string; phone: string; address: string};
-  store: {name: string; email: string; phone: string; description: string; address: string; businessType: string; registeredName: string; ein: string; businessStructure: string; schedule: Array<{day: string; open: string; close: string; isClosed: boolean}>};
+  store: {name: string; email: string; phone: string; description: string; address: string; businessType: string; registeredName: string; ein: string; businessStructure: string; cuisineType?: string; defaultPrepTimeMinutes?: number | null; schedule: Array<{day: string; open: string; close: string; isClosed: boolean}>};
   merchantAgreement: {accepted: boolean; version: string | null; representativeName: string | null; acceptedByEmail: string | null; acceptedAt: string | null; manualSignatureRequired: boolean};
   stripe: {accountStatus: string; detailsSubmitted: boolean; transfersEnabled: boolean; payoutsEnabled: boolean; requiresAction: boolean};
   documents: AdminReviewDocument[];
@@ -205,6 +210,8 @@ export interface AdminStoreApplicationPolicy {
     banner: boolean;
     storeFront: boolean;
     storeInside: boolean;
+    /* Restaurants only. */
+    foodPermit: boolean;
   };
   requireStripeAccount: boolean;
   allowWorkspaceApprovalBeforeDocumentReview: boolean;

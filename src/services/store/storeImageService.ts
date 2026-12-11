@@ -16,7 +16,7 @@ import {
   uploadBytesResumable,
 } from "firebase/storage";
 
-export type StoreImageField = "logo" | "banner" | "owner-photo-id" | "front" | "inside";
+export type StoreImageField = "logo" | "banner" | "owner-photo-id" | "front" | "inside" | "food-permit";
 
 interface UploadStoreImageParams {
   storeId: string;

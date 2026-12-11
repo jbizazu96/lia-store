@@ -43,6 +43,12 @@ import {
 } from "../reporting/storeAnalyticsPeriod";
 import {backfillStorePerformanceSummaries} from "../reporting/storePerformanceSummaryService";
 import {syncStorePublicProfile} from "../services/store/storePublicProfileService";
+import {
+  isBusinessTypeAllowed,
+  normalizePrepTimeMinutes,
+  resolveStoreKind,
+  STORE_KIND_CONFIG,
+} from "../common/storeKinds";
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
@@ -54,24 +60,7 @@ const stripeSecretKey = defineSecret("STRIPE_SECRET_KEY");
 const scheduleDays = [
   "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
 ] as const;
-const businessTypes = new Set([
-  "grocery",
-  "market",
-  "specialty_food",
-  "international_grocery",
-  "asian_market",
-  "latin_market",
-  "convenience_store",
-  "specialty_retail",
-  "restaurant",
-  "bakery",
-  "pharmacy_health",
-  "african_grocery",
-  "african_restaurant",
-  "home_based",
-  "african_market",
-  "other",
-]);
+/* Business types come from the store kind (functions/src/common/storeKinds.ts). */
 const businessStructures = new Set([
   "sole_proprietorship",
   "dba",
@@ -525,6 +514,12 @@ function settingsStore(data: Record<string, unknown>, id: string) {
     scheduledDeliveryEnabled: data.scheduledDeliveryEnabled === true,
     scheduledOrdersPerSlot: Math.min(100, Math.max(1, Math.round(Number(data.scheduledOrdersPerSlot) || 5))),
     fulfillmentTimezone: text(data.fulfillmentTimezone) || "America/Chicago",
+    storeKind: resolveStoreKind(data.storeKind),
+    cuisineType: text(data.cuisineType),
+    defaultPrepTimeMinutes: STORE_KIND_CONFIG[resolveStoreKind(data.storeKind)].usesPrepTime
+      ? normalizePrepTimeMinutes(data.defaultPrepTimeMinutes) ?? STORE_KIND_CONFIG[resolveStoreKind(data.storeKind)].defaultPrepTimeMinutes
+      : null,
+    foodPermitUrl: text(data.foodPermitUrl),
     businessType: text(data.businessType),
     registeredName: text(data.registeredName),
     ein: text(data.ein),
@@ -1300,7 +1295,10 @@ export const saveStoreWorkspaceSettings = onCall({ region: "us-central1", secret
     const registeredName = requiredText(storeInput.registeredName, "Registered business name", 160);
     const businessStructure = text(storeInput.businessStructure);
     const ein = normalizeEin(text(storeInput.ein));
-    if (!businessTypes.has(businessType) || !registeredName || !businessStructures.has(businessStructure) || ein === null) {
+    /* A type saved before kinds existed stays valid until the owner changes it. */
+    const businessTypeAllowed = businessType === text(existing.businessType) ||
+      isBusinessTypeAllowed(resolveStoreKind(existing.storeKind), businessType);
+    if (!businessType || !businessTypeAllowed || !registeredName || !businessStructures.has(businessStructure) || ein === null) {
       throw new HttpsError("invalid-argument", "Complete valid business information. An EIN must use the format 00-0000000.");
     }
     Object.assign(updates, {businessType, registeredName, ein, businessStructure});

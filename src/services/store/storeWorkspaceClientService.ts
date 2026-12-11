@@ -9,6 +9,7 @@
 |
 */
 
+import type {StoreKind} from "@/config/storeKinds";
 import {
   httpsCallable,
 } from "firebase/functions";
@@ -63,6 +64,11 @@ export interface StoreWorkspaceStore {
   scheduledDeliveryEnabled: boolean;
   scheduledOrdersPerSlot: number;
   fulfillmentTimezone: string;
+  /* Server-decided; missing means grocery. */
+  storeKind?: StoreKind;
+  cuisineType?: string;
+  defaultPrepTimeMinutes?: number | null;
+  foodPermitUrl?: string;
   businessType: string;
   registeredName: string;
   ein: string;

@@ -1,4 +1,8 @@
 
+import type {StoreKind} from "@/config/storeKinds";
+
+export type {StoreKind};
+
 export interface StoreScheduleDay {
   day: string;
   open: string;
@@ -45,6 +49,11 @@ export interface Store {
   logoImageVariants?: StoreImageVariants;
   bannerImageVariants?: StoreImageVariants;
   category?: string;
+  /* What the business sells. Missing means grocery (stores created before kinds). */
+  storeKind?: StoreKind;
+  /* Restaurant only. */
+  cuisineType?: string;
+  defaultPrepTimeMinutes?: number;
   rating?: number;
   reviewCount?: number;
   distance?: number;
@@ -78,6 +87,7 @@ export interface Store {
   photoIdUrl?: string;
   storeFrontUrl?: string;
   storeInsideUrl?: string;
+  foodPermitUrl?: string;
   // Stripe Connect
   stripeEmail?: string;
   stripePhone?: string;

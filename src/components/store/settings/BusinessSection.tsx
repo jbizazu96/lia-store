@@ -8,6 +8,7 @@ import {Building, FileText, Briefcase, Badge, Eye, LoaderCircle, X} from "lucide
 import {useCallback, useEffect, useState, type Dispatch, type SetStateAction} from "react";
 import {storeWorkspaceClientService, type StoreWorkspaceStore} from "@/services/store/storeWorkspaceClientService";
 import type {StoreContractWorkspace} from "@/types/storeContract";
+import {storeKindConfig} from "@/config/storeKinds";
 
 interface BusinessSectionProps {
   storeData: StoreWorkspaceStore;
@@ -53,24 +54,14 @@ export function BusinessSection({storeData, setStoreData}: BusinessSectionProps)
       setContractError(reason instanceof Error ? reason.message : "The contract could not be opened.");
     } finally { setOpeningContract(null); }
   };
-  const businessTypes = [
-    {value: "grocery", label: "Grocery Store"},
-    {value: "market", label: "Market"},
-    {value: "specialty_food", label: "Specialty Food Store"},
-    {value: "international_grocery", label: "International Grocery"},
-    {value: "asian_market", label: "Asian Market"},
-    {value: "latin_market", label: "Latin or Mexican Market"},
-    {value: "convenience_store", label: "Convenience Store"},
-    {value: "specialty_retail", label: "Specialty Retail"},
-    {value: "restaurant", label: "Restaurant"},
-    {value: "bakery", label: "Bakery"},
-    {value: "pharmacy_health", label: "Pharmacy or Health Store"},
-    {value: "african_grocery", label: "African Grocery Store"},
-    {value: "african_restaurant", label: "African Restaurant"},
-    {value: "home_based", label: "Home-Based Business"},
-    {value: "african_market", label: "African Market"},
-    {value: "other", label: "Other"},
-  ];
+  /*
+    The list follows the store kind. A type saved before kinds existed stays
+    selectable so the form never silently changes it.
+  */
+  const kindBusinessTypes = storeKindConfig(storeData.storeKind).businessTypes;
+  const businessTypes = storeData.businessType && !kindBusinessTypes.some((type) => type.value === storeData.businessType)
+    ? [...kindBusinessTypes, {value: storeData.businessType, label: storeData.businessType.replaceAll("_", " ")}]
+    : kindBusinessTypes;
 
   const businessStructures = [
     {value: "llc", label: "LLC"},

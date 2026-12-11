@@ -31,6 +31,8 @@ function record(value: unknown): Record<string, unknown> {
 
 function hasEveryPolicyField(value: Record<string, unknown>): boolean {
   const documents = record(value.requiredDocuments);
+  /* Older admin pages do not send foodPermit; the saved or default value stays. */
+  if (documents.foodPermit !== undefined && typeof documents.foodPermit !== "boolean") return false;
   return [
     documents.ownerPhotoId,
     documents.logo,
@@ -65,7 +67,14 @@ export const saveAdminStoreApplicationPolicy = onCall(
       );
     }
 
-    const policy = parseStoreApplicationPolicy(policyInput);
+    const current = await getStoreApplicationPolicy();
+    const policy = parseStoreApplicationPolicy({
+      ...policyInput,
+      requiredDocuments: {
+        foodPermit: current.requiredDocuments.foodPermit,
+        ...record(policyInput.requiredDocuments),
+      },
+    });
     await db.collection("settings").doc(STORE_APPLICATION_POLICY_DOCUMENT)
       .set({
         ...policy,
@@ -83,6 +92,7 @@ export const saveAdminStoreApplicationPolicy = onCall(
         bannerRequired: policy.requiredDocuments.banner,
         storeFrontRequired: policy.requiredDocuments.storeFront,
         storeInsideRequired: policy.requiredDocuments.storeInside,
+        foodPermitRequired: policy.requiredDocuments.foodPermit,
         requireStripeAccount: policy.requireStripeAccount,
         allowWorkspaceApprovalBeforeDocumentReview:
           policy.allowWorkspaceApprovalBeforeDocumentReview,

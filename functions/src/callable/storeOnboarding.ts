@@ -39,6 +39,15 @@ import {
 } from "../admin/storeApplicationPolicy";
 import {enforceCallableAbuseProtection} from "../security/callableAbuseProtection";
 import {canEditStoreApplication} from "../services/store/storeApprovalPolicy";
+import {
+  isBusinessTypeAllowed,
+  isCuisineTypeAllowed,
+  isStoreKind,
+  normalizePrepTimeMinutes,
+  resolveStoreKind,
+  STORE_KIND_CONFIG,
+  type StoreKind,
+} from "../common/storeKinds";
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
@@ -53,7 +62,8 @@ type StoreImageField =
   | "banner"
   | "owner-photo-id"
   | "front"
-  | "inside";
+  | "inside"
+  | "food-permit";
 type StoreOnboardingStep =
   | "owner"
   | "store-information"
@@ -231,9 +241,13 @@ function mapDraft(storeId: string | null, ownerId: string, value?: Record<string
     agreementAcceptance.version !== storeMerchantAgreementVersion
   ) ? "agreement" : savedStep;
 
+  const storeKind = resolveStoreKind(data.storeKind);
+  const prepTime = normalizePrepTimeMinutes(data.defaultPrepTimeMinutes);
+
   return {
     storeId,
     ownerId,
+    storeKind,
     isApproved: data.isApproved === true,
     isActive: data.isActive === true,
     onboardingCompleted: data.onboardingCompleted === true,
@@ -259,6 +273,10 @@ function mapDraft(storeId: string | null, ownerId: string, value?: Record<string
     storeFrontReview: review(data.storeFrontReview), storeFrontSubmissionVersion: typeof data.storeFrontSubmissionVersion === "number" ? data.storeFrontSubmissionVersion : 0,
     storeInsideUrl: text(data.storeInsideUrl) || undefined,
     storeInsideReview: review(data.storeInsideReview), storeInsideSubmissionVersion: typeof data.storeInsideSubmissionVersion === "number" ? data.storeInsideSubmissionVersion : 0,
+    foodPermitUrl: text(data.foodPermitUrl) || undefined,
+    foodPermitReview: review(data.foodPermitReview), foodPermitSubmissionVersion: typeof data.foodPermitSubmissionVersion === "number" ? data.foodPermitSubmissionVersion : 0,
+    cuisineType: text(data.cuisineType),
+    defaultPrepTimeMinutes: prepTime ?? (STORE_KIND_CONFIG[storeKind].usesPrepTime ? STORE_KIND_CONFIG[storeKind].defaultPrepTimeMinutes : null),
     businessType: text(data.businessType), registeredName: text(data.registeredName), ein: text(data.ein), businessStructure: text(data.businessStructure),
     schedule,
     merchantAgreementAcceptance: agreementAcceptance,
@@ -331,8 +349,11 @@ function requireCompleteApplication(
 ) {
   const missing: string[] = [];
   if (!draft.owner.firstName || !draft.owner.lastName || !draft.owner.email || !draft.owner.phone || !draft.owner.address || !draft.owner.city || !draft.owner.state || !draft.owner.zip || !draft.owner.formattedAddress || (policy.requiredDocuments.ownerPhotoId && !draft.owner.photoIdUrl)) missing.push("owner information");
-  if (!draft.name || !draft.email || !draft.phone || !draft.description || !draft.address || !draft.city || !draft.state || !draft.zip || !draft.formattedAddress || (policy.requiredDocuments.logo && !draft.logoUrl) || (policy.requiredDocuments.banner && !draft.bannerUrl)) missing.push("store information");
-  if (!draft.businessType || !draft.registeredName || !draft.businessStructure || (policy.requiredDocuments.storeFront && !draft.storeFrontUrl) || (policy.requiredDocuments.storeInside && !draft.storeInsideUrl)) missing.push("business information");
+  const kind = STORE_KIND_CONFIG[draft.storeKind];
+  const missingRestaurantInformation = kind.usesPrepTime && (!isCuisineTypeAllowed(draft.storeKind, draft.cuisineType) || draft.defaultPrepTimeMinutes === null);
+  if (!draft.name || !draft.email || !draft.phone || !draft.description || !draft.address || !draft.city || !draft.state || !draft.zip || !draft.formattedAddress || (policy.requiredDocuments.logo && !draft.logoUrl) || (policy.requiredDocuments.banner && !draft.bannerUrl) || missingRestaurantInformation) missing.push(`${kind.businessNoun} information`);
+  const missingFoodPermit = kind.requiresFoodPermit && policy.requiredDocuments.foodPermit && !draft.foodPermitUrl;
+  if (!draft.businessType || !isBusinessTypeAllowed(draft.storeKind, draft.businessType) || !draft.registeredName || !draft.businessStructure || (policy.requiredDocuments.storeFront && !draft.storeFrontUrl) || (policy.requiredDocuments.storeInside && !draft.storeInsideUrl) || missingFoodPermit) missing.push("business information");
   if (scheduleError(draft.schedule)) missing.push("business schedule");
   if (
     draft.merchantAgreementAcceptance?.accepted !== true ||
@@ -346,7 +367,7 @@ function requireCompleteApplication(
    * remain separate administrative decisions.
    */
   if (policy.requireStripeAccount && !draft.stripeAccountId) missing.push("Stripe payment setup");
-  if (missing.length > 0) throw new HttpsError("failed-precondition", `Complete the following before submitting your store: ${missing.join(", ")}.`);
+  if (missing.length > 0) throw new HttpsError("failed-precondition", `Complete the following before submitting your ${kind.businessNoun}: ${missing.join(", ")}.`);
 }
 
 function lifecycleFor(existing: Record<string, unknown>) {
@@ -383,9 +404,20 @@ export const ensureStoreOnboardingDraft = onCall({ region: "us-central1" }, asyn
     return mapDraft(existing.id, request.auth.uid, existing.data());
   }
 
+  /*
+   * The kind was chosen at sign-up and validated by initializeUserProfile.
+   * Owners who registered before kinds existed start as grocery stores.
+   * After this point only an administrator can change it.
+   */
+  const ownerProfile = await db.collection("users").doc(request.auth.uid).get();
+  const requestedKind = ownerProfile.data()?.requestedStoreKind;
+  const storeKind: StoreKind = isStoreKind(requestedKind) ? requestedKind : "grocery";
+  const kindConfig = STORE_KIND_CONFIG[storeKind];
   const storeReference = db.collection("stores").doc();
   await storeReference.set({
     ownerId: request.auth.uid,
+    storeKind,
+    ...(kindConfig.usesPrepTime ? {defaultPrepTimeMinutes: kindConfig.defaultPrepTimeMinutes} : {}),
     owner: { photoIdReview: pendingReview(), photoIdSubmissionVersion: 0 },
     isApproved: false,
     isActive: false,
@@ -397,7 +429,7 @@ export const ensureStoreOnboardingDraft = onCall({ region: "us-central1" }, asyn
   });
   await db.collection("users").doc(request.auth.uid).set({ storeId: storeReference.id, onboardingCompleted: false, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   await grantStoreUploadClaim(request.auth.uid, storeReference.id);
-  return mapDraft(storeReference.id, request.auth.uid, { ownerId: request.auth.uid });
+  return mapDraft(storeReference.id, request.auth.uid, { ownerId: request.auth.uid, storeKind, defaultPrepTimeMinutes: kindConfig.defaultPrepTimeMinutes });
 });
 
 export const saveStoreOnboardingOwner = onCall({ region: "us-central1", secrets: [googleMapsApiKey] }, async (request) => {
@@ -451,9 +483,15 @@ export const saveStoreOnboardingStoreInformation = onCall({ region: "us-central1
   const store = await requireOwnedStore(request.auth.uid);
   requireApplicationEditable(store);
   const data = store.data() ?? {};
+  const storeKind = resolveStoreKind(data.storeKind);
+  const kindConfig = STORE_KIND_CONFIG[storeKind];
+  const cuisineType = text(input.cuisineType);
+  const defaultPrepTimeMinutes = normalizePrepTimeMinutes(input.defaultPrepTimeMinutes);
+  if (kindConfig.usesPrepTime && !isCuisineTypeAllowed(storeKind, cuisineType)) throw new HttpsError("invalid-argument", "Choose the type of food your restaurant serves.");
+  if (kindConfig.usesPrepTime && defaultPrepTimeMinutes === null) throw new HttpsError("invalid-argument", "Enter a usual preparation time between 5 and 120 minutes.");
   const policy = await getStoreApplicationPolicy();
-  if (policy.requiredDocuments.logo && !(await hasUploadedImage(store.id, "logo")) && !text(data.logoUrl)) throw new HttpsError("failed-precondition", "Upload a store logo.");
-  if (policy.requiredDocuments.banner && !(await hasUploadedImage(store.id, "banner")) && !text(data.bannerUrl)) throw new HttpsError("failed-precondition", "Upload a store banner.");
+  if (policy.requiredDocuments.logo && !(await hasUploadedImage(store.id, "logo")) && !text(data.logoUrl)) throw new HttpsError("failed-precondition", `Upload a ${kindConfig.businessNoun} logo.`);
+  if (policy.requiredDocuments.banner && !(await hasUploadedImage(store.id, "banner")) && !text(data.bannerUrl)) throw new HttpsError("failed-precondition", `Upload a ${kindConfig.businessNoun} banner.`);
   const location = await geocodeAddress(fullAddress({ ...input, state }));
   if (!location) throw new HttpsError("invalid-argument", "We couldn't verify the store address. Check the street, city, state, and ZIP code.");
   const zone = await resolveDeliveryZoneForAddress(input.city, state, input.zip, location.placeId);
@@ -465,6 +503,7 @@ export const saveStoreOnboardingStoreInformation = onCall({ region: "us-central1
     latitude: location.latitude, longitude: location.longitude, placeId: location.placeId, formattedAddress: upper(location.formattedAddress),
     homeZoneId: zone?.id ?? null, homeZoneName: zone?.name ?? null, zoneAssignmentSource: "automatic",
     serviceZoneIds: Array.isArray(data.serviceZoneIds) ? data.serviceZoneIds : [],
+    ...(kindConfig.usesPrepTime ? {cuisineType, defaultPrepTimeMinutes} : {}),
     ...(logoChanged ? { logoReview: pendingReview(), logoSubmissionVersion: (typeof data.logoSubmissionVersion === "number" ? data.logoSubmissionVersion : 0) + 1 } : {}),
     ...(bannerChanged ? { bannerReview: pendingReview(), bannerSubmissionVersion: (typeof data.bannerSubmissionVersion === "number" ? data.bannerSubmissionVersion : 0) + 1 } : {}),
     onboardingStep: data.onboardingCompleted === true ? text(data.onboardingStep) || "stripe" : "business-information",
@@ -482,12 +521,17 @@ export const saveStoreOnboardingBusinessInformation = onCall({ region: "us-centr
   const store = await requireOwnedStore(request.auth.uid);
   requireApplicationEditable(store);
   const data = store.data() ?? {};
+  const storeKind = resolveStoreKind(data.storeKind);
+  if (!isBusinessTypeAllowed(storeKind, text(input.businessType))) throw new HttpsError("invalid-argument", "Choose a business type from the list.");
   const policy = await getStoreApplicationPolicy();
+  const foodPermitRequired = STORE_KIND_CONFIG[storeKind].requiresFoodPermit && policy.requiredDocuments.foodPermit;
+  if (foodPermitRequired && !(await hasUploadedImage(store.id, "food-permit")) && !text(data.foodPermitUrl)) throw new HttpsError("failed-precondition", "Upload a photo of your food service or health permit.");
   const missingStoreFront = policy.requiredDocuments.storeFront && !(await hasUploadedImage(store.id, "front")) && !text(data.storeFrontUrl);
   const missingStoreInside = policy.requiredDocuments.storeInside && !(await hasUploadedImage(store.id, "inside")) && !text(data.storeInsideUrl);
   if (missingStoreFront || missingStoreInside) throw new HttpsError("failed-precondition", "Upload every required store photo.");
   const frontChanged = input.storeFrontUploaded === true;
   const insideChanged = input.storeInsideUploaded === true;
+  const permitChanged = STORE_KIND_CONFIG[storeKind].requiresFoodPermit && input.foodPermitUploaded === true;
   const structure = text(input.businessStructure);
   const registeredNameChanged = text(data.registeredName).trim().toLocaleLowerCase() !== text(input.registeredName).trim().toLocaleLowerCase();
   await store.ref.update({
@@ -495,6 +539,7 @@ export const saveStoreOnboardingBusinessInformation = onCall({ region: "us-centr
     stripeBusinessType: text(input.businessType), stripeAccountType: structure === "sole_proprietorship" || structure === "dba" ? "individual" : "company",
     ...(frontChanged ? { storeFrontReview: pendingReview(), storeFrontSubmissionVersion: (typeof data.storeFrontSubmissionVersion === "number" ? data.storeFrontSubmissionVersion : 0) + 1 } : {}),
     ...(insideChanged ? { storeInsideReview: pendingReview(), storeInsideSubmissionVersion: (typeof data.storeInsideSubmissionVersion === "number" ? data.storeInsideSubmissionVersion : 0) + 1 } : {}),
+    ...(permitChanged ? { foodPermitReview: pendingReview(), foodPermitSubmissionVersion: (typeof data.foodPermitSubmissionVersion === "number" ? data.foodPermitSubmissionVersion : 0) + 1 } : {}),
     ...(registeredNameChanged && data.merchantAgreementAcceptance ? {merchantAgreementAcceptance: FieldValue.delete()} : {}),
     onboardingStep: data.onboardingCompleted === true ? text(data.onboardingStep) || "stripe" : "schedule",
     updatedAt: FieldValue.serverTimestamp(),

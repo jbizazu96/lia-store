@@ -16,6 +16,12 @@ import {
 import {
   createCatalogSearchTokens,
 } from "../catalog/catalogSearchTokens";
+import {
+  normalizePrepTimeMinutes,
+  optionLabel,
+  resolveStoreKind,
+  STORE_KIND_CONFIG,
+} from "../../common/storeKinds";
 
 export interface StorePublicProfileSource {
   name?: unknown;
@@ -36,6 +42,9 @@ export interface StorePublicProfileSource {
   logoImageVariants?: unknown;
   bannerImageVariants?: unknown;
   category?: unknown;
+  storeKind?: unknown;
+  cuisineType?: unknown;
+  defaultPrepTimeMinutes?: unknown;
   rating?: unknown;
   reviewCount?: unknown;
   minimumOrder?: unknown;
@@ -99,6 +108,11 @@ export async function syncStorePublicProfile(
     return;
   }
 
+  const storeKind = resolveStoreKind(store.storeKind);
+  const kindConfig = STORE_KIND_CONFIG[storeKind];
+  const cuisineType = kindConfig.cuisineTypes.length > 0 ? publicText(store.cuisineType) : "";
+  const cuisineLabel = cuisineType ? optionLabel(kindConfig.cuisineTypes, cuisineType) : "";
+
   await profileReference.set(
     {
       name: publicText(store.name),
@@ -121,12 +135,18 @@ export async function syncStorePublicProfile(
       logoImageVariants: publicImageVariants(store.logoImageVariants),
       bannerImageVariants: publicImageVariants(store.bannerImageVariants),
       category: publicText(store.category),
+      storeKind,
+      cuisineType,
+      defaultPrepTimeMinutes: kindConfig.usesPrepTime
+        ? normalizePrepTimeMinutes(store.defaultPrepTimeMinutes) ?? kindConfig.defaultPrepTimeMinutes
+        : null,
       searchTokens: createCatalogSearchTokens([
         store.name,
         store.description,
         store.city,
         store.state,
         store.category,
+        ...(storeKind === "restaurant" ? [kindConfig.shortLabel, cuisineLabel] : []),
       ]),
       rating: publicNumber(store.rating),
       reviewCount: Math.max(0, Math.floor(publicNumber(store.reviewCount))),

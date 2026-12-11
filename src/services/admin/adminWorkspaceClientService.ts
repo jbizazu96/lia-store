@@ -8,6 +8,7 @@
 |
 */
 
+import type {StoreKind} from "@/config/storeKinds";
 import {
   httpsCallable,
 } from "firebase/functions";
@@ -187,10 +188,10 @@ export const adminWorkspaceClientService = {
     {ttlMs: 15_000}
   ),
 
-  getStoreApplications: (status: AdminApplicationStatus = "pending_review", cursor?: string) =>
+  getStoreApplications: (status: AdminApplicationStatus = "pending_review", cursor?: string, storeKind?: StoreKind) =>
     call<{applications: AdminApplicationListItem[]; counts: AdminApplicationCounts; nextCursor: string | null}>(
       "getAdminStoreApplications",
-      {status, ...(cursor ? {cursor} : {})}
+      {status, ...(cursor ? {cursor} : {}), ...(storeKind ? {storeKind} : {})}
     ),
 
   getDriverApplications: (status: AdminApplicationStatus = "pending_review", cursor?: string) =>
@@ -269,6 +270,15 @@ export const adminWorkspaceClientService = {
 
   setStoreApproval: (storeId: string, isApproved: boolean) =>
     call<{success: boolean}>("setAdminStoreApproval", {storeId, isApproved}),
+
+  setStoreKind: (storeId: string, storeKind: StoreKind, reason: string) =>
+    call<{success: boolean; storeKind: StoreKind}>("setAdminStoreKind", {storeId, storeKind, reason}),
+
+  backfillStoreKinds: (cursor?: string) =>
+    call<{updated: number; unchanged: number; nextCursor: string | null}>(
+      "backfillAdminStoreKinds",
+      cursor ? {cursor} : undefined,
+    ),
 
   setDriverApproval: (driverId: string, isApproved: boolean) =>
     call<{success: boolean}>("setAdminDriverApproval", {driverId, isApproved}),

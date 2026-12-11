@@ -102,6 +102,9 @@ export const storeOnboardingService = {
       city: string;
       state: string;
       zip: string;
+      /* Restaurants only. */
+      cuisineType?: string;
+      defaultPrepTimeMinutes?: number | null;
       logo: File | null;
       banner?: File | null;
     },
@@ -147,6 +150,8 @@ export const storeOnboardingService = {
       businessStructure: string;
       storeFront: File | null;
       storeInside: File | null;
+      /* Restaurants only. */
+      foodPermit?: File | null;
     },
   ): Promise<StoreOnboardingDraft> {
     const draft = await ensureDraft(ownerId);
@@ -170,14 +175,23 @@ export const storeOnboardingService = {
           file: input.storeInside,
         })
         : Promise.resolve(),
+      input.foodPermit
+        ? storeImageService.uploadOriginalImage({
+          storeId: draft.storeId,
+          field: "food-permit",
+          file: input.foodPermit,
+        })
+        : Promise.resolve(),
     ]);
 
     return call<StoreOnboardingDraft>("saveStoreOnboardingBusinessInformation", {
       ...input,
       storeFront: undefined,
       storeInside: undefined,
+      foodPermit: undefined,
       storeFrontUploaded: Boolean(input.storeFront),
       storeInsideUploaded: Boolean(input.storeInside),
+      foodPermitUploaded: Boolean(input.foodPermit),
     });
   },
 

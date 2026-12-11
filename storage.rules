@@ -116,7 +116,8 @@ service firebase.storage {
         imageField == "banner" ||
         imageField == "owner-photo-id" ||
         imageField == "front" ||
-        imageField == "inside";
+        imageField == "inside" ||
+        imageField == "food-permit";
     }
 
     function isSupportedClaimEvidence() {
@@ -203,6 +204,12 @@ service firebase.storage {
 
     /* Owner verification images are never readable through Storage rules. */
     match /stores/{storeId}/images/optimized/owner-photo-id/{fileName} {
+      allow read: if canManageStoreApplication(storeId);
+      allow write: if false;
+    }
+
+    /* Restaurant food permits are private review documents, like the photo ID. */
+    match /stores/{storeId}/images/optimized/food-permit/{fileName} {
       allow read: if canManageStoreApplication(storeId);
       allow write: if false;
     }

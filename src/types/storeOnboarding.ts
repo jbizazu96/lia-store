@@ -8,6 +8,7 @@ import type {
   Timestamp,
 } from "firebase/firestore";
 import type { StoreScheduleDay } from "./store";
+import type { StoreKind } from "@/config/storeKinds";
 import type { StripeOnboardingStatus } from "./stripeConnect";
 
 /* Ordered route identifiers for the store-owner onboarding flow. */
@@ -61,6 +62,8 @@ export interface StoreOnboardingApplicationPolicy {
     banner: boolean;
     storeFront: boolean;
     storeInside: boolean;
+    /* Applies to restaurants only. */
+    foodPermit: boolean;
   };
   requireStripeAccount: boolean;
   allowWorkspaceApprovalBeforeDocumentReview: boolean;
@@ -93,6 +96,8 @@ export interface StoreOnboardingDraft {
   onboardingStep: StoreOnboardingStep;
   status: StoreApplicationStatus;
   submittedAt: Timestamp | null;
+  /* Chosen at sign-up; only an administrator can change it afterwards. */
+  storeKind: StoreKind;
   owner: StoreOwnerOnboardingInfo;
   name: string;
   email: string;
@@ -115,6 +120,11 @@ export interface StoreOnboardingDraft {
   storeInsideUrl?: string;
   storeInsideReview: StoreDocumentReview;
   storeInsideSubmissionVersion: number;
+  foodPermitUrl?: string;
+  foodPermitReview: StoreDocumentReview;
+  foodPermitSubmissionVersion: number;
+  cuisineType: string;
+  defaultPrepTimeMinutes: number | null;
   businessType: string;
   registeredName: string;
   ein: string;

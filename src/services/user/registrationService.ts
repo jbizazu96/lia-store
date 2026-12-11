@@ -24,6 +24,7 @@ import {
 } from "@/lib/firebase";
 import {authEmailService} from "@/services/auth/authEmailService";
 import {invalidateCached} from "@/services/cache/clientDataCache";
+import type {StoreKind} from "@/config/storeKinds";
 
 export type RegistrationAccountType =
   | "customer"
@@ -36,6 +37,8 @@ export interface RegistrationInput {
   phone: string;
   password: string;
   accountType: RegistrationAccountType;
+  /* Required for business (store_owner) accounts. */
+  storeKind?: StoreKind;
   customerTermsAccepted?: boolean;
   customerPrivacyAcknowledged?: boolean;
 }
@@ -51,6 +54,7 @@ interface InitializeUserProfileInput {
   fullName: string;
   phone: string;
   accountType: RegistrationAccountType;
+  storeKind?: StoreKind;
   customerTermsAccepted?: boolean;
   customerPrivacyAcknowledged?: boolean;
 }
@@ -114,6 +118,7 @@ export const registrationService = {
         fullName: input.fullName,
         phone: input.phone,
         accountType: input.accountType,
+        ...(input.accountType === "store_owner" ? {storeKind: input.storeKind} : {}),
         customerTermsAccepted: input.customerTermsAccepted,
         customerPrivacyAcknowledged: input.customerPrivacyAcknowledged,
       });
