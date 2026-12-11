@@ -26,6 +26,7 @@ import {enforceCallableAbuseProtection} from "../security/callableAbuseProtectio
 import {isConfiguredLowStock, normalizeStoreSku, retailInventoryValue} from "../services/store/storeInventoryPolicy";
 import {requireStoreWorkspaceAccess} from "../services/store/storeAccessService";
 import {synchronizeProductPublicProfile} from "../triggers/productPublicProfileSync";
+import {categoryStoreKinds, resolveStoreKind, restaurantStock, type StoreKind} from "../common/storeKinds";
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
@@ -330,10 +331,15 @@ function serializable(value: unknown): unknown {
   return value;
 }
 
-async function requireConfiguredCategory(value: unknown): Promise<void> {
+async function requireConfiguredCategory(value: unknown, storeKind?: StoreKind): Promise<void> {
   const category = text(value, 100);
-  if (!category || category.includes("/") || !(await db.collection("categories").doc(category).get()).exists) {
+  const snapshot = category && !category.includes("/") ? await db.collection("categories").doc(category).get() : null;
+  if (!snapshot?.exists) {
     throw new HttpsError("failed-precondition", "Choose a category currently configured by LIA Admin.");
+  }
+  /* New choices must fit the business kind; items already saved keep their category. */
+  if (storeKind && !categoryStoreKinds(snapshot.data()?.storeKinds).includes(storeKind)) {
+    throw new HttpsError("failed-precondition", "Choose a category made for your type of business.");
   }
 }
 
@@ -413,6 +419,9 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
   const action = text(input.action, 40);
   const store = (await requireStoreWorkspaceAccess(request.auth.uid, "products", "write")).store;
   const lowStockThreshold = await configuredLowStockThreshold();
+  const storeKind = resolveStoreKind(store.data()?.storeKind);
+  /* Restaurants answer yes/no; keep stock at the yes value or 0. */
+  const kindStock = (stock: number) => storeKind === "restaurant" ? restaurantStock(stock > 0) : stock;
   if (action === "create" || action === "duplicate") {
     await enforceCallableAbuseProtection({
       operation: `store-product-${action}`,
@@ -426,7 +435,8 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
     const data = editableProductData(input.product);
     data.lowStockThreshold = lowStockThreshold;
     data.sku = normalizedSku(data.sku);
-    await requireConfiguredCategory(data.category);
+    data.stock = kindStock(Number(data.stock));
+    await requireConfiguredCategory(data.category, storeKind);
     await requireConfiguredSizeUnit(data.size);
     Object.assign(data, await resolvedProductTaxClassification({
       category: data.category,
@@ -495,7 +505,7 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
         const row = rows[index];
         if (!snapshot.exists || snapshot.data()?.storeId !== store.id || snapshot.data()?.isArchived === true) throw new HttpsError("permission-denied", "One or more imported products are unavailable.");
         const current = snapshot.data() ?? {};
-        const stock = row.stock === undefined || row.stock === "" ? Number(current.stock) : Math.floor(nonNegativeNumber(Number(row.stock), "Product stock"));
+        const stock = row.stock === undefined || row.stock === "" ? Number(current.stock) : kindStock(Math.floor(nonNegativeNumber(Number(row.stock), "Product stock")));
         const price = row.price === undefined || row.price === "" ? Number(current.price) : nonNegativeNumber(Number(row.price), "Product price");
         transaction.update(snapshot.ref, {stock, price, lowStockThreshold, isLowStock: isConfiguredLowStock(stock, lowStockThreshold), inventoryValue: stock * price, updatedAt: FieldValue.serverTimestamp()});
         transaction.create(db.collection("storeInventoryAuditLogs").doc(), inventoryAuditData({storeId: store.id, productId: snapshot.id, productName: text(current.name, 200), action: "csv_inventory_update", actorUid: request.auth!.uid, previous: {stock: current.stock, price: current.price}, next: {stock, price}}));
@@ -579,7 +589,11 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
     const updates = editableProductData(input.product, false);
     updates.lowStockThreshold = lowStockThreshold;
     if (updates.sku !== undefined) updates.sku = normalizedSku(updates.sku);
-    if (updates.category !== undefined) await requireConfiguredCategory(updates.category);
+    if (updates.stock !== undefined) updates.stock = kindStock(Number(updates.stock));
+    if (updates.category !== undefined) {
+      const categoryChanged = text(updates.category, 100) !== text(existing.data()?.category, 100);
+      await requireConfiguredCategory(updates.category, categoryChanged ? storeKind : undefined);
+    }
     if (updates.size !== undefined) {
       const previousUnit = text(record(existing.data()?.size).unit, 20).toLowerCase();
       const nextUnit = text(record(updates.size).unit, 20).toLowerCase();
@@ -601,7 +615,8 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
       const current = await transaction.get(reference);
       if (!current.exists || current.data()?.storeId !== store.id || current.data()?.isArchived === true) throw new HttpsError("not-found", "The product could not be found.");
       const currentData = current.data() ?? {};
-      if (input.expectedStock !== undefined && Number(input.expectedStock) !== Number(currentData.stock)) {
+      /* Restaurant orders lower the hidden yes-value stock, so only grocery counts are compared. */
+      if (storeKind !== "restaurant" && input.expectedStock !== undefined && Number(input.expectedStock) !== Number(currentData.stock)) {
         throw new HttpsError("aborted", "Inventory changed after you opened this product. Reload it and apply your stock change again.");
       }
       const previousSku = normalizedSku(currentData.sku);

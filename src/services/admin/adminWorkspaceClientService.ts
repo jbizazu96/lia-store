@@ -393,11 +393,11 @@ export const adminWorkspaceClientService = {
   }>("reindexAdminCatalogSearch", afterStoreId ? {afterStoreId} : undefined),
   getAuditLogs: (search = "", cursor?: string) => call<{logs: AdminAuditLog[]; limited: boolean; nextCursor: string | null}>("getAdminAuditLogs", {search, ...(cursor ? {cursor} : {})}),
   getHomePromotions: () => call<{promotions: HomePromotion[]}>("getAdminHomePromotions"),
-  getProductCategories: () => call<{categories: Array<{id: string; name: string; iconUrl: string; freshnessEligible: boolean; defaultTaxCategoryId: string | null; allowedTaxCategoryIds: string[]}>}>("getAdminProductCategories"),
+  getProductCategories: () => call<{categories: Array<{id: string; name: string; iconUrl: string; freshnessEligible: boolean; storeKinds?: StoreKind[]; defaultTaxCategoryId: string | null; allowedTaxCategoryIds: string[]}>}>("getAdminProductCategories"),
   getProductCatalogPolicy: () => call<{lowStockThreshold: number; inventoryEmailsPerDay: number}>("getAdminProductCatalogPolicy"),
   saveProductCatalogPolicy: (policy: {lowStockThreshold: number; inventoryEmailsPerDay: number}) => call<{success: boolean; productsUpdated: number}>("saveAdminProductCatalogPolicy", policy),
-  createProductCategory: (category: {name: string; freshnessEligible: boolean; defaultTaxCategoryId: string | null; allowedTaxCategoryIds: string[]}) => call<{id: string}>("createAdminProductCategory", category),
-  updateProductCategory: (id: string, category: {name: string; freshnessEligible: boolean; defaultTaxCategoryId: string | null; allowedTaxCategoryIds: string[]}) => call<{success: boolean}>("updateAdminProductCategory", {id, ...category}),
+  createProductCategory: (category: {name: string; freshnessEligible: boolean; storeKinds: StoreKind[]; defaultTaxCategoryId: string | null; allowedTaxCategoryIds: string[]}) => call<{id: string}>("createAdminProductCategory", category),
+  updateProductCategory: (id: string, category: {name: string; freshnessEligible: boolean; storeKinds: StoreKind[]; defaultTaxCategoryId: string | null; allowedTaxCategoryIds: string[]}) => call<{success: boolean}>("updateAdminProductCategory", {id, ...category}),
   uploadProductCategoryIcon: async (id: string, file: File) => {
     if (!file.type.match(/^image\/(jpeg|png|webp|avif)$/)) {
       throw new Error("Choose a JPG, PNG, WebP, or AVIF image.");

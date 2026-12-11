@@ -295,9 +295,11 @@ export default function ProductsPage() {
         <span className="mr-auto text-gray-500">{selectedIds.size} selected</span>
         <button type="button" disabled={selectedIds.size === 0 || bulkSaving} onClick={() => void bulkAvailability(true)} className="rounded-lg bg-green-50 px-3 py-2 font-semibold text-green-700 disabled:opacity-40">Activate</button>
         <button type="button" disabled={selectedIds.size === 0 || bulkSaving} onClick={() => void bulkAvailability(false)} className="rounded-lg bg-gray-100 px-3 py-2 font-semibold text-gray-700 disabled:opacity-40">Deactivate</button>
+        {wording.countsStock && <>
         <button type="button" onClick={exportLoadedProducts} className="rounded-lg border border-gray-200 px-3 py-2 font-semibold text-gray-700">Export loaded CSV</button>
         <input ref={importInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(event) => {const file = event.target.files?.[0]; if (file) void importInventoryCsv(file);}} />
         <button type="button" disabled={bulkSaving} onClick={() => importInputRef.current?.click()} className="rounded-lg border border-gray-200 px-3 py-2 font-semibold text-gray-700 disabled:opacity-40">Import {wording.inventory} CSV</button>
+        </>}
       </div>}
 
       <ProductFilters

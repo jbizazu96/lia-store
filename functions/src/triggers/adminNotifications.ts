@@ -24,6 +24,7 @@ import {
   notifyActiveAdministrators,
 } from "../admin/adminNotificationService";
 import {queueAdminActionEmail, queueStoreRefundClaimEmail} from "../email/emailEventService";
+import {storeKindConfig} from "../common/storeKinds";
 
 type Data = Record<string, unknown>;
 
@@ -221,6 +222,8 @@ export const adminLowStockProduct = onDocumentUpdated(
     const store = storeId
       ? await db.collection("stores").doc(storeId).get()
       : null;
+    /* Restaurants mark items sold out on purpose; that is not an inventory problem. */
+    if (store?.exists && !storeKindConfig(store.data()?.storeKind).lowStockAlerts) return;
     const name = store?.exists
       ? storeName(store.data() as Data)
       : "an unknown store";

@@ -7,6 +7,7 @@ import sharp from "sharp";
 import {requireAdminPermission} from "../admin/adminAuthorizationService";
 import {writeAdminAuditLog} from "../admin/adminAuditLogService";
 import {synchronizeProductPublicProfile} from "../triggers/productPublicProfileSync";
+import {DEFAULT_STORE_KIND, categoryStoreKinds, isStoreKind, type StoreKind} from "../common/storeKinds";
 
 if (admin.apps.length === 0) admin.initializeApp();
 const db = getFirestore("default");
@@ -678,6 +679,18 @@ async function requireUniqueName(name: string, excludedId?: string): Promise<voi
   }
 }
 
+/*
+ * Which kinds of business may use a category. Old admin pages send
+ * nothing: a new category is then grocery and an edit keeps the saved value.
+ */
+function requestedStoreKinds(value: unknown, fallback: StoreKind[]): StoreKind[] {
+  if (value === undefined) return fallback;
+  if (!Array.isArray(value) || value.length === 0 || value.some((kind) => !isStoreKind(kind))) {
+    throw new HttpsError("invalid-argument", "Choose whether this category is for grocery stores, restaurants, or both.");
+  }
+  return categoryStoreKinds(value);
+}
+
 export const getAdminProductCategories = onCall({region: "us-central1"}, async (request) => {
   await requireAdminPermission(request, "product_categories");
   const snapshot = await db.collection("categories").limit(250).get();
@@ -688,6 +701,7 @@ export const getAdminProductCategories = onCall({region: "us-central1"}, async (
       name: text(data.name) || "Unnamed category",
       iconUrl: text(data.iconUrl, 2_000),
       freshnessEligible: data.freshnessEligible === true,
+      storeKinds: categoryStoreKinds(data.storeKinds),
       defaultTaxCategoryId: text(data.defaultTaxCategoryId, 80) || null,
       allowedTaxCategoryIds: taxClassificationIds(data.allowedTaxCategoryIds),
     };
@@ -699,20 +713,21 @@ export const createAdminProductCategory = onCall({region: "us-central1"}, async 
   const input = request.data && typeof request.data === "object" ? request.data as Record<string, unknown> : {};
   const name = text(input.name);
   const freshnessEligible = input.freshnessEligible === true;
+  const storeKinds = requestedStoreKinds(input.storeKinds, [DEFAULT_STORE_KIND]);
   const taxMapping = await validatedCategoryTaxMapping(input);
   const id = slug(name);
   if (name.length < 2 || !id) throw new HttpsError("invalid-argument", "Enter a category name with at least two characters.");
   await requireUniqueName(name);
   const reference = db.collection("categories").doc(id);
   try {
-    await reference.create({name, freshnessEligible, ...taxMapping, normalizedName: name.toLowerCase(), createdAt: FieldValue.serverTimestamp(), createdBy: administrator.uid, updatedAt: FieldValue.serverTimestamp(), updatedBy: administrator.uid});
+    await reference.create({name, freshnessEligible, storeKinds, ...taxMapping, normalizedName: name.toLowerCase(), createdAt: FieldValue.serverTimestamp(), createdBy: administrator.uid, updatedAt: FieldValue.serverTimestamp(), updatedBy: administrator.uid});
   } catch (error) {
     if ((error as {code?: unknown}).code === 6 || (error as {code?: unknown}).code === "already-exists") {
       throw new HttpsError("already-exists", "That category ID is already in use. Edit the existing category instead.");
     }
     throw error;
   }
-  await writeAdminAuditLog(administrator, {action: "product_category.created", targetType: "productCategory", targetId: id, details: {name, defaultTaxCategoryId: taxMapping.defaultTaxCategoryId, allowedTaxCategoryIds: taxMapping.allowedTaxCategoryIds.join(","), allowedTaxClassificationCount: taxMapping.allowedTaxCategoryIds.length}});
+  await writeAdminAuditLog(administrator, {action: "product_category.created", targetType: "productCategory", targetId: id, details: {name, storeKinds: storeKinds.join(","), defaultTaxCategoryId: taxMapping.defaultTaxCategoryId, allowedTaxCategoryIds: taxMapping.allowedTaxCategoryIds.join(","), allowedTaxClassificationCount: taxMapping.allowedTaxCategoryIds.length}});
   return {id};
 });
 
@@ -728,14 +743,16 @@ export const updateAdminProductCategory = onCall({region: "us-central1"}, async 
   const existing = await reference.get();
   if (!existing.exists) throw new HttpsError("not-found", "Product category not found.");
   await requireUniqueName(name, id);
-  await reference.update({name, freshnessEligible, ...taxMapping, normalizedName: name.toLowerCase(), icon: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp(), updatedBy: administrator.uid});
+  const previousStoreKinds = categoryStoreKinds(existing.data()?.storeKinds);
+  const storeKinds = requestedStoreKinds(input.storeKinds, previousStoreKinds);
+  await reference.update({name, freshnessEligible, storeKinds, ...taxMapping, normalizedName: name.toLowerCase(), icon: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp(), updatedBy: administrator.uid});
   const summaries = await db.collectionGroup("productCategorySummaries").where("categoryId", "==", id).get();
   if (!summaries.empty) {
     const writer = db.bulkWriter();
     summaries.docs.forEach((summary) => writer.update(summary.ref, {name, updatedAt: FieldValue.serverTimestamp()}));
     await writer.close();
   }
-  await writeAdminAuditLog(administrator, {action: "product_category.updated", targetType: "productCategory", targetId: id, details: {previousName: text(existing.data()?.name), name, defaultTaxCategoryId: taxMapping.defaultTaxCategoryId, allowedTaxCategoryIds: taxMapping.allowedTaxCategoryIds.join(","), allowedTaxClassificationCount: taxMapping.allowedTaxCategoryIds.length}});
+  await writeAdminAuditLog(administrator, {action: "product_category.updated", targetType: "productCategory", targetId: id, details: {previousName: text(existing.data()?.name), name, previousStoreKinds: previousStoreKinds.join(","), storeKinds: storeKinds.join(","), defaultTaxCategoryId: taxMapping.defaultTaxCategoryId, allowedTaxCategoryIds: taxMapping.allowedTaxCategoryIds.join(","), allowedTaxClassificationCount: taxMapping.allowedTaxCategoryIds.length}});
   return {success: true};
 });
 

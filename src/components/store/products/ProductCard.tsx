@@ -171,8 +171,10 @@ export function ProductCard({
         {/* Stock Badge - Bottom Left with color */}
         <div className={`absolute bottom-1.5 left-1.5 px-1.5 py-0.5 text-[10px] font-medium rounded-full flex items-center gap-1 ${getStockColor(product.stock)}`}>
           <Package className="w-2.5 h-2.5" />
+          {wording.countsStock && <>
           <span>{product.stock}</span>
           <span className="opacity-80">•</span>
+          </>}
           <span>{getStockLabel(product.stock)}</span>
         </div>
 

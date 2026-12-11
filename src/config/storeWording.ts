@@ -15,6 +15,14 @@
 import {resolveStoreKind, type StoreKind} from "@/config/storeKinds";
 
 export interface StoreWording {
+  kind: StoreKind;
+  /* Grocery counts stock; restaurants answer yes/no (see restaurantStock). */
+  countsStock: boolean;
+  /* SKU and size are packaged-goods fields; restaurants don't see them. */
+  showsSku: boolean;
+  showsSize: boolean;
+  /* The listing switch: grocery "Available", restaurant "Show on menu". */
+  listedLabel: string;
   /* "store" / "restaurant" in sentences, and capitalized for titles. */
   business: string;
   Business: string;
@@ -63,6 +71,11 @@ export interface StoreWording {
 
 const WORDING: Record<StoreKind, StoreWording> = {
   grocery: {
+    kind: "grocery",
+    countsStock: true,
+    showsSku: true,
+    showsSize: true,
+    listedLabel: "Available",
     business: "store",
     Business: "Store",
     catalog: "Products",
@@ -104,6 +117,11 @@ const WORDING: Record<StoreKind, StoreWording> = {
     backImageAlt: "Back label of product",
   },
   restaurant: {
+    kind: "restaurant",
+    countsStock: false,
+    showsSku: false,
+    showsSize: false,
+    listedLabel: "Show on menu",
     business: "restaurant",
     Business: "Restaurant",
     catalog: "Menu",
@@ -116,7 +134,7 @@ const WORDING: Record<StoreKind, StoreWording> = {
     inStock: "Available",
     lowStock: "Running Low",
     outOfStock: "Sold Out",
-    stockQuantity: "Portions Available",
+    stockQuantity: "Available to order",
     totalStock: "Portions Available",
     inventoryValue: "Value of Available Portions",
     stockLowFirst: "Portions: Low first",

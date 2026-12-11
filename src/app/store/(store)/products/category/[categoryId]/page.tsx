@@ -80,7 +80,7 @@ export default function StoreCategoryProductsPage({params}: StoreCategoryProduct
       <span className="sr-only">Search {categoryName}</span>
       <input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={`Search within ${categoryName}`} className="min-w-0 flex-1 bg-transparent text-sm text-gray-800 outline-none placeholder:text-gray-400" />
     </label>
-    <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm"><option value="name">Name A–Z</option><option value="stock_asc">{wording.stockLowFirst}</option><option value="stock_desc">{wording.stockHighFirst}</option><option value="price_asc">Price: Low first</option><option value="price_desc">Price: High first</option><option value="updated_desc">Recently updated</option></select>
+    <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm"><option value="name">Name A–Z</option>{wording.countsStock && <><option value="stock_asc">{wording.stockLowFirst}</option><option value="stock_desc">{wording.stockHighFirst}</option></>}<option value="price_asc">Price: Low first</option><option value="price_desc">Price: High first</option><option value="updated_desc">Recently updated</option></select>
 
     {error ? (
       <section className="rounded-2xl border border-red-100 bg-red-50 p-8 text-center text-sm text-red-700">

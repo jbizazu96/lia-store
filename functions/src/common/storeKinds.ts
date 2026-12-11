@@ -167,3 +167,24 @@ export function normalizePrepTimeMinutes(value: unknown): number | null {
   if (minutes < MIN_PREP_TIME_MINUTES || minutes > MAX_PREP_TIME_MINUTES) return null;
   return minutes;
 }
+
+/*
+ * Which kinds of business may put items in a product category. An admin
+ * sets this per category. Categories saved before this setting existed
+ * are grocery categories.
+ */
+export function categoryStoreKinds(value: unknown): StoreKind[] {
+  const kinds = Array.isArray(value) ? STORE_KINDS.filter((kind) => value.includes(kind)) : [];
+  return kinds.length > 0 ? kinds : [DEFAULT_STORE_KIND];
+}
+
+/*
+ * Restaurants answer "can customers order this?" with yes or no instead of
+ * counting stock. Yes is saved as this stock number and no as 0, so the
+ * cart, checkout, and paid-order stock checks work unchanged.
+ */
+export const RESTAURANT_AVAILABLE_STOCK = 9999;
+
+export function restaurantStock(availableToOrder: boolean): number {
+  return availableToOrder ? RESTAURANT_AVAILABLE_STOCK : 0;
+}

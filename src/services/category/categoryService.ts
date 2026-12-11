@@ -28,6 +28,9 @@ import {
 import type {
   Category,
 } from "@/types/category";
+import {
+  categoryStoreKinds,
+} from "@/config/storeKinds";
 
 import type {
   Product,
@@ -61,6 +64,8 @@ function mapCategoryDocument(
         : "",
 
     freshnessEligible: data.freshnessEligible === true,
+
+    storeKinds: categoryStoreKinds(data.storeKinds),
 
     products: [],
   };

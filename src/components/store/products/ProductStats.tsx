@@ -71,10 +71,10 @@ export function ProductStats({
     },
     {label: wording.outOfStock, value: outOfStockProducts, icon: Package, bgColor: "bg-red-50", textColor: "text-red-600"},
     {label: "Image Issues", value: imageIssueProducts, icon: Package, bgColor: "bg-amber-50", textColor: "text-amber-600"},
-  ];
+  ].filter((stat) => wording.countsStock || (stat.label !== wording.totalStock && stat.label !== wording.inventoryValue));
 
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
+    <div className={`grid grid-cols-2 gap-2 sm:grid-cols-4 ${wording.countsStock ? "xl:grid-cols-7" : "xl:grid-cols-5"}`}>
       {stats.map((stat, index) => (
         <motion.div
           key={stat.label}

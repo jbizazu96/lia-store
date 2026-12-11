@@ -32,6 +32,7 @@ import type {
 
 import Link from "next/link";
 import {useStoreWording} from "@/hooks/useStoreWording";
+import {RESTAURANT_AVAILABLE_STOCK, categoryStoreKinds, restaurantStock} from "@/config/storeKinds";
 
 import {
   DollarSign,
@@ -188,7 +189,10 @@ export function ProductForm({
     formData,
     setFormData,
   ] = useState<ProductFormData>(
-    EMPTY_FORM_DATA
+    /* New restaurant items start as available to order. */
+    () => wording.countsStock
+      ? EMPTY_FORM_DATA
+      : {...EMPTY_FORM_DATA, stock: RESTAURANT_AVAILABLE_STOCK}
   );
 
   /*
@@ -897,7 +901,11 @@ export function ProductForm({
                 Select category
               </option>
 
-              {categories.map(
+              {categories.filter(
+                (category) =>
+                  categoryStoreKinds(category.storeKinds).includes(wording.kind) ||
+                  category.id === initialData?.category
+              ).map(
                 (category) => (
                   <option
                     key={
@@ -925,7 +933,7 @@ export function ProductForm({
             ) : allowedTaxClassifications.length === 0 ? (
               <div className="mt-2 text-sm leading-6 text-amber-800">
                 <p>LIA Admin has not mapped this category to a tax classification.</p>
-                <p className="font-semibold">You may save it only when Available is turned off.</p>
+                <p className="font-semibold">You may save it only when {wording.listedLabel} is turned off.</p>
               </div>
             ) : needsTaxConfirmation ? (
               <div className="mt-3 space-y-2">
@@ -957,8 +965,8 @@ export function ProductForm({
           </div>
         )}
 
-        {/* Brand and SKU */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {/* Brand and SKU (grocery only) */}
+        {(wording.showsBrand || wording.showsSku) && <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {wording.showsBrand && <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">
               Brand
@@ -986,7 +994,7 @@ export function ProductForm({
             />
           </div>}
 
-          <div>
+          {wording.showsSku && <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">
               SKU
             </label>
@@ -1010,8 +1018,8 @@ export function ProductForm({
               className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 uppercase focus:ring-2 focus:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-60"
               placeholder={wording.skuPlaceholder}
             />
-          </div>
-        </div>
+          </div>}
+        </div>}
 
         {/* Description */}
         <div>
@@ -1078,7 +1086,35 @@ export function ProductForm({
         </div>
 
         {/* Stock and Size */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className={`grid grid-cols-1 gap-4 ${wording.showsSize ? "md:grid-cols-3" : ""}`}>
+          {!wording.countsStock ? (
+          <fieldset>
+            <legend className="mb-1 block text-sm font-medium text-gray-700">
+              {wording.stockQuantity} *
+            </legend>
+            <div className="grid max-w-md grid-cols-2 gap-2">
+              {([true, false] as const).map((answer) => (
+                <label
+                  key={answer ? "yes" : "no"}
+                  className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${(formData.stock > 0) === answer ? (answer ? "border-green-500 bg-green-50 text-green-700" : "border-red-400 bg-red-50 text-red-700") : "border-gray-200 bg-gray-50 text-gray-600"}`}
+                >
+                  <input
+                    type="radio"
+                    name="availableToOrder"
+                    className="sr-only"
+                    checked={(formData.stock > 0) === answer}
+                    onChange={() => updateField("stock", restaurantStock(answer))}
+                    disabled={loading}
+                  />
+                  {answer ? "Yes" : "No, sold out"}
+                </label>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-gray-400">
+              Customers can add this item to their cart only when you answer yes.
+            </p>
+          </fieldset>
+          ) : (
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">
               {wording.stockQuantity} *
@@ -1110,7 +1146,9 @@ export function ProductForm({
               />
             </div>
           </div>
+          )}
 
+          {wording.showsSize && <>
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">
               {wording.sizeValue}
@@ -1179,6 +1217,7 @@ export function ProductForm({
               )}
             </select>
           </div>
+          </>}
         </div>
 
         {/* Product Settings */}
@@ -1228,7 +1267,7 @@ export function ProductForm({
               className="h-4 w-4 rounded text-green-500 focus:ring-green-500"
             />
 
-            Available
+            {wording.listedLabel}
           </label>
         </div>
 

@@ -3,6 +3,7 @@ import {getFirestore} from "firebase-admin/firestore";
 import {onSchedule} from "firebase-functions/v2/scheduler";
 import {notificationStore} from "../services/notificationStore";
 import {notificationService} from "../services/notificationService";
+import {storeKindConfig} from "../common/storeKinds";
 
 const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
 
@@ -75,7 +76,7 @@ export const remindOutOfStockProducts = onSchedule(
       const store = storeDocument.data();
       const ownerId = text(store?.ownerId);
       const products = productsByStore.get(storeDocument.id) ?? [];
-      if (!storeDocument.exists || !ownerId || store?.isApproved !== true || store?.isActive !== true || products.length === 0) {
+      if (!storeDocument.exists || !ownerId || store?.isApproved !== true || store?.isActive !== true || products.length === 0 || !storeKindConfig(store?.storeKind).lowStockAlerts) {
         skipped += 1;
         return;
       }

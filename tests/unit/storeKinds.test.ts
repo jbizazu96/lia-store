@@ -10,6 +10,20 @@ describe("store kinds", () => {
     expect(web.MIN_PREP_TIME_MINUTES).toBe(functions.MIN_PREP_TIME_MINUTES);
     expect(web.MAX_PREP_TIME_MINUTES).toBe(functions.MAX_PREP_TIME_MINUTES);
     expect(web.ALL_BUSINESS_TYPES).toEqual(functions.ALL_BUSINESS_TYPES);
+    expect(web.RESTAURANT_AVAILABLE_STOCK).toBe(functions.RESTAURANT_AVAILABLE_STOCK);
+  });
+
+  it("treats categories without a kind as grocery categories", () => {
+    expect(functions.categoryStoreKinds(undefined)).toEqual(["grocery"]);
+    expect(functions.categoryStoreKinds([])).toEqual(["grocery"]);
+    expect(functions.categoryStoreKinds(["restaurant", "bakery"])).toEqual(["restaurant"]);
+    expect(functions.categoryStoreKinds(["restaurant", "grocery"])).toEqual(["grocery", "restaurant"]);
+    expect(web.categoryStoreKinds(["restaurant"])).toEqual(functions.categoryStoreKinds(["restaurant"]));
+  });
+
+  it("saves a restaurant yes/no answer as stock", () => {
+    expect(functions.restaurantStock(true)).toBe(functions.RESTAURANT_AVAILABLE_STOCK);
+    expect(functions.restaurantStock(false)).toBe(0);
   });
 
   it("treats a missing or unknown kind as grocery", () => {

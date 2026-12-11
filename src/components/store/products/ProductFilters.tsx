@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import {useProductCategories} from "@/hooks/useProductCategories";
 import {useStoreWording} from "@/hooks/useStoreWording";
+import {categoryStoreKinds} from "@/config/storeKinds";
 
 interface ProductFiltersProps {
   searchQuery: string;
@@ -61,7 +62,7 @@ export function ProductFilters({
           className="px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-500 text-sm min-w-[140px]"
         >
           <option value="all">All Categories</option>
-          {categories.map(
+          {categories.filter((category) => categoryStoreKinds(category.storeKinds).includes(wording.kind)).map(
              (category) => (
             <option
                   key={category.id}
@@ -82,12 +83,12 @@ export function ProductFilters({
           <option value="active">Active</option>
           <option value="inactive">Inactive</option>
           <option value="out_of_stock">{wording.outOfStock}</option>
-          <option value="low_stock">{wording.lowStock}</option>
+          {wording.countsStock && <option value="low_stock">{wording.lowStock}</option>}
           <option value="image_issues">Image Issues</option>
         </select>
 
         <select value={sort} onChange={(event) => onSortChange(event.target.value)} className="min-w-[145px] rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm focus:ring-2 focus:ring-orange-500">
-          <option value="name">Name A–Z</option><option value="stock_asc">{wording.stockLowFirst}</option><option value="stock_desc">{wording.stockHighFirst}</option><option value="price_asc">Price: Low first</option><option value="price_desc">Price: High first</option><option value="updated_desc">Recently updated</option>
+          <option value="name">Name A–Z</option>{wording.countsStock && <><option value="stock_asc">{wording.stockLowFirst}</option><option value="stock_desc">{wording.stockHighFirst}</option></>}<option value="price_asc">Price: Low first</option><option value="price_desc">Price: High first</option><option value="updated_desc">Recently updated</option>
         </select>
 
         {/* View Toggle */}
