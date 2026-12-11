@@ -410,7 +410,16 @@ primaryImageId:
 
   optionGroups: mapMenuOptionGroups(data.optionGroups),
 
-  allowSpecialInstructions: data.allowSpecialInstructions === true,
+  /* Missing means allowed, matching how the server saves menu items. */
+  allowSpecialInstructions: data.allowSpecialInstructions !== false,
+
+  /*
+   * Owner screens: the saved group IDs, in order. The edit form starts
+   * from these, so dropping them would clear an item's options on save.
+   */
+  optionGroupIds: Array.isArray(data.optionGroupIds)
+    ? data.optionGroupIds.filter((id: unknown): id is string => typeof id === "string")
+    : [],
 
   /**
    * Creation timestamp.
