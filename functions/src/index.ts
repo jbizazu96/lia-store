@@ -5,7 +5,7 @@ export {cleanupEmailJobs, deliverQueuedEmail, retryQueuedEmails} from "./email/r
 export {resendEmailWebhook} from "./email/resendWebhook";
 export {sendStoreInventoryEmailDigest} from "./email/inventoryEmailDigest";
 export {orderTransactionalEmails} from "./email/transactionalEmailEvents";
-export {requestPasswordResetEmail, requestVerificationEmail} from "./callable/authEmail";
+export {requestPasswordResetEmail, requestVerificationEmail, requestVerificationEmailByAddress} from "./callable/authEmail";
 
 import {
   defineSecret,

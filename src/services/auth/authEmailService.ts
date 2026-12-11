@@ -10,6 +10,15 @@ export const authEmailService = {
     return (await callable()).data;
   },
 
+  /* For a signed-out person whose verification link expired or was used. */
+  async requestVerificationByAddress(email: string): Promise<void> {
+    const callable = httpsCallable<{email: string}, {accepted: boolean}>(
+      functions,
+      "requestVerificationEmailByAddress",
+    );
+    await callable({email: email.trim()});
+  },
+
   async requestPasswordReset(email: string): Promise<void> {
     const callable = httpsCallable<{email: string}, {accepted: boolean}>(
       functions,
