@@ -45,8 +45,6 @@ import {getFirestore} from "firebase-admin/firestore";
 import {requireActiveAdmin} from "./admin/adminAuthorizationService";
 import { shipdayWebhook } from "./webhooks/shipdayWebhook";
 import { stripeConnectWebhook } from "./webhooks/stripeConnectWebhook";
-import { syncCustomerOrders } from "./delivery/syncCustomerOrders";
-import { syncStoreOrders } from "./delivery/syncStoreOrders";
 import { orderStatusChanged } from "./triggers/orderStatusChanged";
 import { syncShipdayDeliveries } from "./scheduler/syncShipdayDeliveries";
 import {
@@ -262,10 +260,6 @@ export {
   getCustomerStoreReview,
   submitCustomerStoreReview,
 } from "./callable/customerStoreReviews";
-export {
-  getCustomerStoreCatalog,
-  getCustomerStorePublicProfile,
-} from "./callable/customerStoreCatalog";
 export {
   getCustomerStoreProductPreview,
   getCustomerStoreProducts,
@@ -538,102 +532,6 @@ export const syncEmailVerification = onCall(
 );
 
 /*
-  FUNCTION 2: checkEmailVerification (Utility)
-
-  This is a utility function to check if a user's email is verified.
-  Useful for debugging or manual verification checks.
-*/
-export const checkEmailVerification = onCall(
-  {
-    region: "us-central1",
-  },
-  async (request) => {
-    if (!request.auth) {
-      throw new HttpsError("unauthenticated", "You must be logged in.");
-    }
-
-    const uid = request.auth.uid;
-
-    try {
-      const user = await admin.auth().getUser(uid);
-
-      // Get Firestore data
-      const userDoc = await db.collection("users").doc(uid).get();
-      const userData = userDoc.exists ? userDoc.data() : null;
-
-      return {
-        uid: user.uid,
-        email: user.email,
-        emailVerified: user.emailVerified,
-        firestoreData: userData,
-        firestoreEmailVerified: userData?.emailVerified || false,
-        isSynced: user.emailVerified === userData?.emailVerified,
-      };
-    } catch (error) {
-      const err = error as {message?: string};
-      throw new HttpsError(
-        "internal",
-        err.message || "Failed to check verification status."
-      );
-    }
-  }
-);
-
-/*
-  FUNCTION 3: resendVerificationEmail (Optional)
-
-  Allows users to request a new verification email.
-*/
-export const resendVerificationEmail = onCall(
-  {
-    region: "us-central1",
-  },
-  async (request) => {
-    if (!request.auth) {
-      throw new HttpsError("unauthenticated", "You must be logged in.");
-    }
-
-    const uid = request.auth.uid;
-
-    try {
-      const user = await admin.auth().getUser(uid);
-
-      if (user.emailVerified) {
-        throw new HttpsError(
-          "failed-precondition",
-          "Email is already verified."
-        );
-      }
-
-      // Generate a new verification link
-      const frontendUrl = process.env.FRONTEND_URL || "https://www.liamarketplace.com";
-      const link = await admin.auth().generateEmailVerificationLink(
-        user.email as string,
-        {
-          url: `${frontendUrl}/verify-email`,
-          handleCodeInApp: false,
-        }
-      );
-
-      console.log(`📧 Verification link generated for ${user.email}: ${link}`);
-
-      return {
-        success: true,
-        email: user.email,
-        message: "Verification email sent. Please check your inbox.",
-      };
-    } catch (error) {
-      console.error("❌ Error resending verification:", error);
-      const err = error as {message?: string};
-      throw new HttpsError(
-        "internal",
-        err.message || "Failed to resend verification email."
-      );
-    }
-  }
-);
-
-/*
   FUNCTION 4: cleanupExpiredCarts (Scheduled Function - v2)
 
   Automatically deletes expired carts from Firestore.
@@ -691,8 +589,6 @@ export { stripeConnectWebhook };
 export {
   stripePaymentWebhook,
 } from "./webhooks/stripePaymentWebhook";
-export { syncCustomerOrders };
-export { syncStoreOrders };
 export { orderStatusChanged };
 export {
   productCustomerNotifications,
