@@ -53,6 +53,28 @@ async function call<T>(name: string, data?: unknown): Promise<T> {
   }
 }
 
+/*
+  The latest draft the server returned, kept in memory so the next onboarding
+  page opens immediately instead of waiting for another load. Pages still
+  refresh it from the server in the background.
+*/
+let rememberedDraft: {ownerId: string; draft: StoreOnboardingDraft} | null = null;
+
+function remember(ownerId: string, draft: StoreOnboardingDraft): StoreOnboardingDraft {
+  const previous = rememberedDraft?.ownerId === ownerId ? rememberedDraft.draft : null;
+  /* Only the full load includes the application policy; keep the last one. */
+  const merged = {...draft, applicationPolicy: draft.applicationPolicy ?? previous?.applicationPolicy};
+  rememberedDraft = {ownerId, draft: merged};
+  return merged;
+}
+
+/* The upload claim is granted by ensureStoreOnboardingDraft, so get it before uploading. */
+async function storeIdForUploads(ownerId: string): Promise<string> {
+  const draft = await ensureDraft(ownerId);
+  if (!draft.storeId) throw new Error("Complete owner information first.");
+  return draft.storeId;
+}
+
 async function ensureDraft(ownerId: string): Promise<StoreOnboardingDraft> {
   requireOwnedStoreOwnerId(ownerId);
 
@@ -63,7 +85,11 @@ export const storeOnboardingService = {
   async getDraft(ownerId: string): Promise<StoreOnboardingDraft> {
     requireOwnedStoreOwnerId(ownerId);
 
-    return call<StoreOnboardingDraft>("getStoreOnboardingDraft");
+    return remember(ownerId, await call<StoreOnboardingDraft>("getStoreOnboardingDraft"));
+  },
+
+  rememberedDraft(ownerId: string): StoreOnboardingDraft | null {
+    return rememberedDraft?.ownerId === ownerId ? rememberedDraft.draft : null;
   },
 
   async saveOwner(
@@ -85,10 +111,10 @@ export const storeOnboardingService = {
       });
     }
 
-    return call<StoreOnboardingDraft>("saveStoreOnboardingOwner", {
+    return remember(ownerId, await call<StoreOnboardingDraft>("saveStoreOnboardingOwner", {
       owner,
       photoIdUploaded: Boolean(photoIdFile),
-    });
+    }));
   },
 
   async saveStoreInformation(
@@ -109,36 +135,33 @@ export const storeOnboardingService = {
       banner?: File | null;
     },
   ): Promise<StoreOnboardingDraft> {
-    const draft = await ensureDraft(ownerId);
-
-    if (!draft.storeId) {
-      throw new Error("Complete owner information first.");
-    }
+    requireOwnedStoreOwnerId(ownerId);
+    const storeId = input.logo || input.banner ? await storeIdForUploads(ownerId) : "";
 
     await Promise.all([
       input.logo
         ? storeImageService.uploadOriginalImage({
-          storeId: draft.storeId,
+          storeId,
           field: "logo",
           file: input.logo,
         })
         : Promise.resolve(),
       input.banner
         ? storeImageService.uploadOriginalImage({
-          storeId: draft.storeId,
+          storeId,
           field: "banner",
           file: input.banner,
         })
         : Promise.resolve(),
     ]);
 
-    return call<StoreOnboardingDraft>("saveStoreOnboardingStoreInformation", {
+    return remember(ownerId, await call<StoreOnboardingDraft>("saveStoreOnboardingStoreInformation", {
       ...input,
       logo: undefined,
       banner: undefined,
       logoUploaded: Boolean(input.logo),
       bannerUploaded: Boolean(input.banner),
-    });
+    }));
   },
 
   async saveBusinessInformation(
@@ -152,47 +175,52 @@ export const storeOnboardingService = {
       storeInside: File | null;
       /* Restaurants only. */
       foodPermit?: File | null;
+      /*
+        False when only the legal details are saved (owner page); the photos
+        are saved with the store page. Submission still requires them.
+      */
+      photosRequired?: boolean;
     },
   ): Promise<StoreOnboardingDraft> {
-    const draft = await ensureDraft(ownerId);
-
-    if (!draft.storeId) {
-      throw new Error("Complete owner information first.");
-    }
+    requireOwnedStoreOwnerId(ownerId);
+    const storeId = input.storeFront || input.storeInside || input.foodPermit
+      ? await storeIdForUploads(ownerId)
+      : "";
 
     await Promise.all([
       input.storeFront
         ? storeImageService.uploadOriginalImage({
-          storeId: draft.storeId,
+          storeId,
           field: "front",
           file: input.storeFront,
         })
         : Promise.resolve(),
       input.storeInside
         ? storeImageService.uploadOriginalImage({
-          storeId: draft.storeId,
+          storeId,
           field: "inside",
           file: input.storeInside,
         })
         : Promise.resolve(),
       input.foodPermit
         ? storeImageService.uploadOriginalImage({
-          storeId: draft.storeId,
+          storeId,
           field: "food-permit",
           file: input.foodPermit,
         })
         : Promise.resolve(),
     ]);
 
-    return call<StoreOnboardingDraft>("saveStoreOnboardingBusinessInformation", {
+    return remember(ownerId, await call<StoreOnboardingDraft>("saveStoreOnboardingBusinessInformation", {
       ...input,
+      photosRequired: input.photosRequired !== false,
       storeFront: undefined,
       storeInside: undefined,
       foodPermit: undefined,
       storeFrontUploaded: Boolean(input.storeFront),
       storeInsideUploaded: Boolean(input.storeInside),
       foodPermitUploaded: Boolean(input.foodPermit),
-    });
+    }));
   },
 
   async saveSchedule(
@@ -201,9 +229,9 @@ export const storeOnboardingService = {
   ): Promise<StoreOnboardingDraft> {
     requireOwnedStoreOwnerId(ownerId);
 
-    return call<StoreOnboardingDraft>("saveStoreOnboardingSchedule", {
+    return remember(ownerId, await call<StoreOnboardingDraft>("saveStoreOnboardingSchedule", {
       schedule,
-    });
+    }));
   },
 
   async acceptMerchantAgreement(
@@ -212,7 +240,7 @@ export const storeOnboardingService = {
   ): Promise<StoreOnboardingDraft> {
     requireOwnedStoreOwnerId(ownerId);
 
-    return call<StoreOnboardingDraft>("acceptStoreMerchantAgreement", {
+    return remember(ownerId, await call<StoreOnboardingDraft>("acceptStoreMerchantAgreement", {
       representativeName,
       acknowledgments: {
         readAndUnderstood: true,
@@ -222,13 +250,14 @@ export const storeOnboardingService = {
         suspensionTerminationUnderstood: true,
         customerProtectionAccepted: true,
       },
-    });
+    }));
   },
 
   async complete(ownerId: string): Promise<void> {
     requireOwnedStoreOwnerId(ownerId);
 
     await call<{ success: true }>("completeStoreOnboarding");
+    rememberedDraft = null;
   },
 
   pathFor(step: StoreOnboardingStep) {

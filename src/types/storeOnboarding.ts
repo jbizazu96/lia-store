@@ -140,15 +140,24 @@ export interface StoreOnboardingDraft {
   applicationPolicy?: StoreOnboardingApplicationPolicy;
 }
 
-/* Canonical order used by navigation and the progress indicator. */
+/*
+  Canonical order used by navigation and the progress indicator.
+  "business-information" and "schedule" were separate pages before; their
+  fields now live on the owner and store pages, and the old routes redirect.
+*/
 export const ONBOARDING_STEPS: StoreOnboardingStep[] = [
   "owner",
   "store-information",
-  "business-information",
-  "schedule",
   "agreement",
   "stripe",
 ];
+
+/* Where a step saved by the old six-page flow resumes now. */
+export function currentOnboardingStep(value: string | null | undefined): StoreOnboardingStep {
+  if (value === "business-information") return "owner";
+  if (value === "schedule") return "store-information";
+  return value === "store-information" || value === "agreement" || value === "stripe" ? value : "owner";
+}
 
 /* Initial operating hours presented until the owner customizes them. */
 export const DEFAULT_STORE_SCHEDULE: StoreScheduleDay[] = [

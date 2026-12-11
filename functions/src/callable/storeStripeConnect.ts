@@ -30,6 +30,7 @@ import {
 } from "../stripe/stripeConnectPersistence";
 import {enforceCallableAbuseProtection} from "../security/callableAbuseProtection";
 import {requireStripeAccess} from "../services/store/storeAccessService";
+import {resolveStoreKind} from "../common/storeKinds";
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
@@ -157,18 +158,75 @@ async function retrieveAccount(stripe: Stripe, accountId: string) {
   });
 }
 
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+/* US numbers saved as "(555) 123 - 4567" become +15551234567; anything else is left out. */
+function e164UsPhone(value: unknown): string | undefined {
+  const digits = text(value).replace(/\D/g, "");
+  if (digits.length === 10) return `+1${digits}`;
+  if (digits.length === 11 && digits.startsWith("1")) return `+${digits}`;
+  return undefined;
+}
+
+function stripeAddress(source: Record<string, unknown>, countryCode: string) {
+  const line1 = text(source.address).trim();
+  const city = text(source.city).trim();
+  const state = text(source.state).trim();
+  const postalCode = text(source.zip).trim();
+  if (!line1 || !city || !/^[A-Z]{2}$/.test(state) || !/^\d{5}(?:-\d{4})?$/.test(postalCode)) return undefined;
+  return {line1, city, state, postal_code: postalCode, country: countryCode};
+}
+
+/*
+ * Details the owner already gave LIA during onboarding, so Stripe's form does
+ * not ask for them again. Only well-formed values are sent; Stripe still
+ * collects and verifies everything else (date of birth, SSN, bank account).
+ */
+function prefilledIdentity(data: Record<string, unknown>, countryCode: string, type: "company" | "individual" | "non_profit") {
+  const owner = record(data.owner);
+  if (type === "individual") {
+    const address = stripeAddress(owner, countryCode);
+    const phone = e164UsPhone(owner.phone);
+    const individual = {
+      ...(text(owner.firstName).trim() ? {given_name: text(owner.firstName).trim()} : {}),
+      ...(text(owner.lastName).trim() ? {surname: text(owner.lastName).trim()} : {}),
+      ...(text(owner.email).trim() ? {email: text(owner.email).trim()} : {}),
+      ...(phone ? {phone} : {}),
+      ...(address ? {address} : {}),
+    };
+    return Object.keys(individual).length > 0 ? {individual} : {};
+  }
+  const address = stripeAddress(data, countryCode);
+  const phone = e164UsPhone(data.phone);
+  const einDigits = text(data.ein).replace(/\D/g, "");
+  const businessDetails = {
+    ...(text(data.registeredName).trim() ? {registered_name: text(data.registeredName).trim()} : {}),
+    ...(address ? {address} : {}),
+    ...(phone ? {phone} : {}),
+    ...(countryCode === "US" && einDigits.length === 9 ? {id_numbers: [{type: "us_ein" as const, value: einDigits}]} : {}),
+  };
+  return Object.keys(businessDetails).length > 0 ? {business_details: businessDetails} : {};
+}
+
 async function createAccount(stripe: Stripe, storeId: string, ownerId: string, data: Record<string, unknown>) {
   const storeName = text(data.name);
   const email = text(data.email);
   if (!storeName || !email) {
     throw new HttpsError("failed-precondition", "Save your store name and email before connecting Stripe.");
   }
-  return stripe.v2.core.accounts.create({
+  const countryCode = country(data);
+  const type = entityType(data);
+  const productDescription = resolveStoreKind(data.storeKind) === "restaurant"
+    ? `${storeName} sells prepared food and meals through LIA Store.`
+    : `${storeName} sells grocery and retail products through LIA Store.`;
+  const params = (identityDetails: ReturnType<typeof prefilledIdentity>) => ({
     contact_email: email,
     ...(text(data.phone) ? { contact_phone: text(data.phone) } : {}),
     display_name: storeName,
-    dashboard: "express",
-    identity: { country: country(data), entity_type: entityType(data) },
+    dashboard: "express" as const,
+    identity: { country: countryCode, entity_type: type, ...identityDetails },
     configuration: {
       recipient: {
         capabilities: {
@@ -179,10 +237,10 @@ async function createAccount(stripe: Stripe, storeId: string, ownerId: string, d
       },
     },
     defaults: {
-      responsibilities: { fees_collector: "application", losses_collector: "application" },
+      responsibilities: { fees_collector: "application" as const, losses_collector: "application" as const },
       profile: {
         doing_business_as: storeName,
-        product_description: `${storeName} sells grocery and retail products through LIA Store.`,
+        product_description: productDescription,
       },
     },
     metadata: {
@@ -192,7 +250,24 @@ async function createAccount(stripe: Stripe, storeId: string, ownerId: string, d
       liaOwnerId: ownerId,
     },
     include: [...accountIncludes],
-  }, { idempotencyKey: `store-connect-account-v2-${storeId}` });
+  });
+
+  const identityDetails = prefilledIdentity(data, countryCode, type);
+  if (Object.keys(identityDetails).length === 0) {
+    return stripe.v2.core.accounts.create(params({}), { idempotencyKey: `store-connect-account-v2-${storeId}` });
+  }
+  try {
+    return await stripe.v2.core.accounts.create(params(identityDetails), { idempotencyKey: `store-connect-account-v2-prefilled-${storeId}` });
+  } catch (error) {
+    /*
+     * A pre-filled value Stripe will not accept must never block payouts.
+     * Rejected requests create no account, so retry exactly as before and let
+     * Stripe's form collect those details instead.
+     */
+    if (!(error instanceof Stripe.errors.StripeInvalidRequestError)) throw error;
+    console.warn("Stripe rejected pre-filled store details; creating the account without them.", {storeId, code: error.code});
+    return stripe.v2.core.accounts.create(params({}), { idempotencyKey: `store-connect-account-v2-${storeId}` });
+  }
 }
 
 function stripeError(error: unknown, fallback: string): never {

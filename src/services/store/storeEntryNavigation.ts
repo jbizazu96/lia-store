@@ -1,17 +1,5 @@
 import type {StoreWorkspaceEntry} from "@/services/store/storeWorkspaceClientService";
-
-const onboardingSteps = new Set([
-  "owner",
-  "store-information",
-  "business-information",
-  "schedule",
-  "agreement",
-  "stripe",
-]);
-
-function safeOnboardingStep(value: string): string {
-  return onboardingSteps.has(value) ? value : "owner";
-}
+import {currentOnboardingStep} from "@/types/storeOnboarding";
 
 /**
  * Select the store destination from the authoritative store lifecycle.
@@ -22,7 +10,7 @@ export function getStoreEntryDestination(entry: StoreWorkspaceEntry): string {
   if (!entry.hasStore || !entry.store) return "/store/onboarding/owner";
 
   if (entry.store.onboardingCompleted !== true) {
-    return `/store/onboarding/${safeOnboardingStep(entry.store.onboardingStep)}`;
+    return `/store/onboarding/${currentOnboardingStep(entry.store.onboardingStep)}`;
   }
 
   if (entry.store.isApproved !== true) return "/store/pending-approval";

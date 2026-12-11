@@ -1,11 +1,9 @@
-import { StoreOnboardingStep } from "@/components/store/onboarding/StoreOnboardingStep";
+import { redirect } from "next/navigation";
 
 /*
-  Store Schedule Onboarding Page.
-
-  Captures the opening days and hours that will later control the
-  customer-facing store availability.
+  This page was merged into /store/onboarding/store-information when onboarding went from
+  six pages to four. Saved progress and old links land on the new page.
 */
-export default function StoreScheduleOnboardingPage() {
-  return <StoreOnboardingStep step="schedule" />;
+export default function LegacyOnboardingStepPage() {
+  redirect("/store/onboarding/store-information");
 }

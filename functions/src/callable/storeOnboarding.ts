@@ -190,6 +190,30 @@ function merchantAgreementAcceptance(value: unknown) {
   };
 }
 
+/*
+ * Owners already gave their name, email, and phone at sign-up. Empty owner
+ * fields start from that profile so nobody types them twice. Saved values
+ * always win, and nothing is written until the owner saves the page.
+ */
+function withSignupContact(
+  draft: ReturnType<typeof mapDraft>,
+  profile: FirebaseFirestore.DocumentData | undefined,
+  authEmail: string,
+) {
+  const owner = draft.owner;
+  const [firstName, ...rest] = text(profile?.displayName).trim().split(/\s+/);
+  return {
+    ...draft,
+    owner: {
+      ...owner,
+      firstName: owner.firstName || firstName || "",
+      lastName: owner.lastName || rest.join(" "),
+      email: owner.email || text(profile?.email) || authEmail,
+      phone: owner.phone || text(profile?.phone),
+    },
+  };
+}
+
 async function requireStoreOwner(uid: string) {
   const user = await db.collection("users").doc(uid).get();
   if (user.data()?.accountType !== "store_owner") {
@@ -235,7 +259,14 @@ function mapDraft(storeId: string | null, ownerId: string, value?: Record<string
   const status = text(data.status);
   const schedule = Array.isArray(data.schedule) ? data.schedule : defaultSchedule;
   const agreementAcceptance = merchantAgreementAcceptance(data.merchantAgreementAcceptance);
-  const savedStep = step === "owner" || step === "store-information" || step === "business-information" || step === "schedule" || step === "agreement" || step === "stripe" ? step : "owner";
+  /*
+   * Onboarding has four pages. Business details moved onto the owner page and
+   * hours onto the store page, so drafts saved under the old six-page flow
+   * resume on the page that now holds that information.
+   */
+  const savedStep = step === "business-information" ? "owner"
+    : step === "schedule" ? "store-information"
+      : step === "owner" || step === "store-information" || step === "agreement" || step === "stripe" ? step : "owner";
   const onboardingStep = data.onboardingCompleted !== true && savedStep === "stripe" && (
     agreementAcceptance?.accepted !== true ||
     agreementAcceptance.version !== storeMerchantAgreementVersion
@@ -377,7 +408,7 @@ function lifecycleFor(existing: Record<string, unknown>) {
     isActive: existing.isActive === true,
     status: text(existing.status) || "draft",
     onboardingCompleted: complete,
-    onboardingStep: complete ? text(existing.onboardingStep) || "stripe" : "store-information",
+    onboardingStep: complete ? text(existing.onboardingStep) || "stripe" : "owner",
     minimumOrder: typeof existing.minimumOrder === "number" ? existing.minimumOrder : defaultMinimumOrder,
     isOpen: existing.isOpen === true,
   };
@@ -386,10 +417,13 @@ function lifecycleFor(existing: Record<string, unknown>) {
 export const getStoreOnboardingDraft = onCall({ region: "us-central1" }, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to open store onboarding.");
   await requireStoreOwner(request.auth.uid);
-  const store = await ownedStore(request.auth.uid);
+  const [store, profile] = await Promise.all([
+    ownedStore(request.auth.uid),
+    db.collection("users").doc(request.auth.uid).get(),
+  ]);
   if (store) requireApplicationEditable(store);
   return {
-    ...mapDraft(store?.id ?? null, request.auth.uid, store?.data()),
+    ...withSignupContact(mapDraft(store?.id ?? null, request.auth.uid, store?.data()), profile.data(), text(request.auth.token.email)),
     applicationPolicy: await getStoreApplicationPolicy(),
   };
 });
@@ -506,7 +540,8 @@ export const saveStoreOnboardingStoreInformation = onCall({ region: "us-central1
     ...(kindConfig.usesPrepTime ? {cuisineType, defaultPrepTimeMinutes} : {}),
     ...(logoChanged ? { logoReview: pendingReview(), logoSubmissionVersion: (typeof data.logoSubmissionVersion === "number" ? data.logoSubmissionVersion : 0) + 1 } : {}),
     ...(bannerChanged ? { bannerReview: pendingReview(), bannerSubmissionVersion: (typeof data.bannerSubmissionVersion === "number" ? data.bannerSubmissionVersion : 0) + 1 } : {}),
-    onboardingStep: data.onboardingCompleted === true ? text(data.onboardingStep) || "stripe" : "business-information",
+    /* Hours are saved on the same page, which then moves on to the agreement. */
+    onboardingStep: data.onboardingCompleted === true ? text(data.onboardingStep) || "stripe" : "store-information",
     updatedAt: FieldValue.serverTimestamp(),
   });
   const updated = await store.ref.get();
@@ -524,11 +559,18 @@ export const saveStoreOnboardingBusinessInformation = onCall({ region: "us-centr
   const storeKind = resolveStoreKind(data.storeKind);
   if (!isBusinessTypeAllowed(storeKind, text(input.businessType))) throw new HttpsError("invalid-argument", "Choose a business type from the list.");
   const policy = await getStoreApplicationPolicy();
+  /*
+   * The owner page saves the legal details first; the store photos are added
+   * on the next page, which saves this step again with photosRequired. Older
+   * app versions omit the flag and keep the original all-at-once check.
+   * Submission still requires every photo (requireCompleteApplication).
+   */
+  const photosRequired = input.photosRequired !== false;
   const foodPermitRequired = STORE_KIND_CONFIG[storeKind].requiresFoodPermit && policy.requiredDocuments.foodPermit;
-  if (foodPermitRequired && !(await hasUploadedImage(store.id, "food-permit")) && !text(data.foodPermitUrl)) throw new HttpsError("failed-precondition", "Upload a photo of your food service or health permit.");
-  const missingStoreFront = policy.requiredDocuments.storeFront && !(await hasUploadedImage(store.id, "front")) && !text(data.storeFrontUrl);
-  const missingStoreInside = policy.requiredDocuments.storeInside && !(await hasUploadedImage(store.id, "inside")) && !text(data.storeInsideUrl);
-  if (missingStoreFront || missingStoreInside) throw new HttpsError("failed-precondition", "Upload every required store photo.");
+  if (photosRequired && foodPermitRequired && !(await hasUploadedImage(store.id, "food-permit")) && !text(data.foodPermitUrl)) throw new HttpsError("failed-precondition", "Upload a photo of your food service or health permit.");
+  const missingStoreFront = photosRequired && policy.requiredDocuments.storeFront && !(await hasUploadedImage(store.id, "front")) && !text(data.storeFrontUrl);
+  const missingStoreInside = photosRequired && policy.requiredDocuments.storeInside && !(await hasUploadedImage(store.id, "inside")) && !text(data.storeInsideUrl);
+  if (missingStoreFront || missingStoreInside) throw new HttpsError("failed-precondition", `Upload every required ${STORE_KIND_CONFIG[storeKind].businessNoun} photo.`);
   const frontChanged = input.storeFrontUploaded === true;
   const insideChanged = input.storeInsideUploaded === true;
   const permitChanged = STORE_KIND_CONFIG[storeKind].requiresFoodPermit && input.foodPermitUploaded === true;
@@ -541,7 +583,7 @@ export const saveStoreOnboardingBusinessInformation = onCall({ region: "us-centr
     ...(insideChanged ? { storeInsideReview: pendingReview(), storeInsideSubmissionVersion: (typeof data.storeInsideSubmissionVersion === "number" ? data.storeInsideSubmissionVersion : 0) + 1 } : {}),
     ...(permitChanged ? { foodPermitReview: pendingReview(), foodPermitSubmissionVersion: (typeof data.foodPermitSubmissionVersion === "number" ? data.foodPermitSubmissionVersion : 0) + 1 } : {}),
     ...(registeredNameChanged && data.merchantAgreementAcceptance ? {merchantAgreementAcceptance: FieldValue.delete()} : {}),
-    onboardingStep: data.onboardingCompleted === true ? text(data.onboardingStep) || "stripe" : "schedule",
+    onboardingStep: data.onboardingCompleted === true ? text(data.onboardingStep) || "stripe" : "store-information",
     updatedAt: FieldValue.serverTimestamp(),
   });
   const updated = await store.ref.get();

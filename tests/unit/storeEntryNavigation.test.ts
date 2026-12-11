@@ -36,8 +36,15 @@ describe("store entry navigation", () => {
   });
 
   it("resumes the last saved onboarding step", () => {
+    expect(getStoreEntryDestination(entry({onboardingStep: "agreement"})))
+      .toBe("/store/onboarding/agreement");
+  });
+
+  it("resumes steps saved by the old six-page flow on the page that holds them now", () => {
     expect(getStoreEntryDestination(entry({onboardingStep: "business-information"})))
-      .toBe("/store/onboarding/business-information");
+      .toBe("/store/onboarding/owner");
+    expect(getStoreEntryDestination(entry({onboardingStep: "schedule"})))
+      .toBe("/store/onboarding/store-information");
   });
 
   it("shows approval status only after final submission", () => {

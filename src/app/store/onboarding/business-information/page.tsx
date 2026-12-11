@@ -1,11 +1,9 @@
-import { StoreOnboardingStep } from "@/components/store/onboarding/StoreOnboardingStep";
+import { redirect } from "next/navigation";
 
 /*
-  Business Information Onboarding Page.
-
-  Collects legal business information and the required store front and
-  interior photos used during store review.
+  This page was merged into /store/onboarding/owner when onboarding went from
+  six pages to four. Saved progress and old links land on the new page.
 */
-export default function BusinessInformationOnboardingPage() {
-  return <StoreOnboardingStep step="business-information" />;
+export default function LegacyOnboardingStepPage() {
+  redirect("/store/onboarding/owner");
 }
