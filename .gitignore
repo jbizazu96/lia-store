@@ -36,6 +36,12 @@
 npm-debug.log*
 firebase-debug.log
 functions/firebase-debug.log
+# Firebase emulator logs (rewritten on every emulator run)
+firestore-debug.log
+storage-debug.log
+database-debug.log
+pubsub-debug.log
+ui-debug.log
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
