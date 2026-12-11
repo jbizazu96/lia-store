@@ -17,6 +17,8 @@
 |
 */
 
+import type {CartItemChoice} from "@/types/optionGroup";
+
 /**
  * Customer delivery address entered or selected during checkout.
  */
@@ -61,6 +63,13 @@ export interface CheckoutItem {
     value: number;
     unit: string;
   } | null;
+
+  /* Restaurant lines: line key, picked choices, and note. */
+  lineId?: string;
+
+  choices?: CartItemChoice[];
+
+  specialInstructions?: string;
 }
 
 export interface CheckoutTotals {

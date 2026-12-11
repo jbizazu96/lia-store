@@ -33,7 +33,18 @@ function receiptItems(value: unknown): EmailReceiptItem[] {
     const sizeData = item.size && typeof item.size === "object" && !Array.isArray(item.size) ? item.size as Record<string, unknown> : {};
     const sizeValue = finite(sizeData.value);
     const sizeUnit = text(sizeData.unit);
-    const size = sizeValue !== null && sizeUnit ? `${sizeValue} ${sizeUnit}` : null;
+    /* Restaurant lines list their picks after the size, e.g. "Beef, Rice". */
+    const choiceNames = Array.isArray(item.choices)
+      ? item.choices.flatMap((choice) => {
+        const name = choice && typeof choice === "object" ? text((choice as Record<string, unknown>).name) : "";
+        return name ? [name] : [];
+      }).slice(0, 20)
+      : [];
+    const details = [
+      sizeValue !== null && sizeUnit ? `${sizeValue} ${sizeUnit}` : "",
+      choiceNames.join(", "),
+    ].filter(Boolean).join(" · ");
+    const size = details || null;
     const trustedLineTotal = finite(item.lineTotalAmount);
     const unitAmount = finite(item.unitPriceAmount);
     const legacyUnitPrice = finite(item.price);

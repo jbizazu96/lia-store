@@ -10,6 +10,7 @@
 |
 */
 
+import {resolveStoreKind} from "../common/storeKinds";
 import * as admin from "firebase-admin";
 import {
   getFirestore,
@@ -65,7 +66,8 @@ function timestamp(value: unknown): string {
 
 function publicProduct(
   productId: string,
-  data: Record<string, unknown>
+  data: Record<string, unknown>,
+  storeKind: unknown,
 ) {
   return {
     id: productId,
@@ -89,6 +91,8 @@ function publicProduct(
     reviewCount: Math.max(0, Math.floor(number(data.reviewCount))),
     soldCount: Math.max(0, Math.floor(number(data.soldCount))),
     promotion: data.promotion ?? null,
+    /* Restaurant items open the item page so customers can pick options. */
+    storeKind: resolveStoreKind(storeKind ?? data.storeKind),
     createdAt: timestamp(data.createdAt),
     updatedAt: timestamp(data.updatedAt),
   };
@@ -157,7 +161,7 @@ export const getCustomerStoreProducts = onCall(
 
     return {
       products: pageDocuments.map((product) =>
-        publicProduct(product.id, product.data())
+        publicProduct(product.id, product.data(), store.data()?.storeKind)
       ),
       hasMore: products.docs.length > size,
       nextCursor: lastDocument
@@ -217,7 +221,7 @@ export const getCustomerStoreProductPreview = onCall(
         freshnessEligible: category.get("freshnessEligible") === true,
         productCount: count.data().count,
         products: sample.docs.map((product) =>
-          publicProduct(product.id, product.data())
+          publicProduct(product.id, product.data(), store.data()?.storeKind)
         ),
       };
     }));

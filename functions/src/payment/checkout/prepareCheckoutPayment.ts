@@ -415,6 +415,7 @@ function throwSafeCheckoutError(
       case "PRODUCT_STORE_MISMATCH":
       case "PRODUCT_TAX_CLASSIFICATION_REQUIRED":
       case "PRODUCT_TAX_CLASSIFICATION_INVALID":
+      case "MENU_OPTIONS_INVALID":
         throw new HttpsError(
           "failed-precondition",
           error.message
@@ -979,6 +980,17 @@ export const prepareCheckoutPayment =
                       size:
                         item.size ??
                         null,
+
+                      /* Restaurant lines only; grocery fingerprints are unchanged. */
+                      ...(item.lineId || item.choices?.length || item.specialInstructions
+                        ? {
+                            options: [
+                              item.lineId ?? "",
+                              ...(item.choices ?? []).map((choice) => `${choice.groupId}:${choice.choiceId}`),
+                              item.specialInstructions ?? "",
+                            ].join("|"),
+                          }
+                        : {}),
                     })
                   ),
 

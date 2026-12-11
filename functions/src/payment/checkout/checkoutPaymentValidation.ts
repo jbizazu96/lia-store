@@ -20,6 +20,11 @@
 | - Creating a Stripe PaymentIntent
 */
 
+import {
+  MenuChoiceError,
+  menuChoiceSelections,
+  menuSpecialInstructions,
+} from "../../services/store/optionGroupPolicy";
 import type {
   CheckoutPaymentAddressInput,
   CheckoutPaymentItemInput,
@@ -248,14 +253,52 @@ function validateItem(
     );
   }
 
+  /*
+    Restaurant lines: shape checks only. checkoutDataService checks the
+    picks against the restaurant's saved groups and prices them.
+  */
+  const lineId =
+    value.lineId === undefined || value.lineId === null
+      ? ""
+      : typeof value.lineId === "string" && CHECKOUT_LINE_ID_PATTERN.test(value.lineId)
+        ? value.lineId
+        : null;
+
+  if (lineId === null) {
+    throw new CheckoutPaymentValidationError(
+      "INVALID_ITEMS",
+      "A checkout item is invalid."
+    );
+  }
+
+  let choices: ReturnType<typeof menuChoiceSelections>;
+  let specialInstructions: string;
+
+  try {
+    choices = menuChoiceSelections(value.choices);
+    specialInstructions = menuSpecialInstructions(value.specialInstructions);
+  } catch (error) {
+    throw new CheckoutPaymentValidationError(
+      "INVALID_ITEMS",
+      error instanceof MenuChoiceError
+        ? error.message
+        : "The selected options are invalid."
+    );
+  }
+
   return {
     productId,
     quantity: Number(quantity),
     size: validateSize(
       value.size
     ),
+    ...(lineId ? {lineId} : {}),
+    ...(choices.length > 0 ? {choices} : {}),
+    ...(specialInstructions ? {specialInstructions} : {}),
   };
 }
+
+const CHECKOUT_LINE_ID_PATTERN = /^[A-Za-z0-9_-]{1,120}$/;
 
 
 /*

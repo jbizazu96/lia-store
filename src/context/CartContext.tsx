@@ -27,6 +27,7 @@ import {
 } from "@/services/cart/cartService";
 import {customerStartupClientService} from "@/services/user/customerStartupClientService";
 import type {FulfillmentType} from "@/types/fulfillment";
+import {cartLineKey} from "@/types/cart";
 
 interface CartContextType {
   items: CartItem[];
@@ -34,13 +35,16 @@ interface CartContextType {
   setFulfillmentType: (value: FulfillmentType) => void;
   itemCount: number;
   totalPrice: number;
+  /* quantity defaults to 1. */
   addItem: (
-  item: Omit<CartItem, "quantity">
+  item: Omit<CartItem, "quantity">,
+  quantity?: number
   ) => Promise<{
     added: boolean;
     existingStoreName?: string;
   }>;
 
+  /* Takes the line key: the product ID, or lineId for restaurant lines. */
   removeItem: (
     itemId: string
   ) => void;
@@ -55,7 +59,8 @@ interface CartContextType {
     skippedProductNames: string[];
   }>;
   getStoreId: () => string | null;
-  getItemQuantity: (itemId: string) => number;
+  /* Total quantity of a product across all its lines. */
+  getItemQuantity: (productId: string) => number;
   getStoreItems: (storeId: string) => CartItem[];
   getStoreItemCount: (storeId: string) => number;
   getStoreTotalPrice: (storeId: string) => number;
@@ -234,7 +239,8 @@ export function CartProvider({children}: {children: ReactNode}) {
  * clear the current store's cart before beginning a separate order.
  */
 const addItem = async (
-  item: Omit<CartItem, "quantity">
+  item: Omit<CartItem, "quantity">,
+  quantity = 1
 ): Promise<{
   added: boolean;
   existingStoreName?: string;
@@ -260,22 +266,28 @@ const addItem = async (
     };
   }
 
+  const addedQuantity =
+    Number.isSafeInteger(quantity) && quantity > 0
+      ? Math.min(quantity, 999)
+      : 1;
+  const key = cartLineKey(item);
+
   setItems((previousItems) => {
     const existingItem =
       previousItems.find(
         (cartItem) =>
-          cartItem.id === item.id
+          cartLineKey(cartItem) === key
       );
 
     if (existingItem) {
       return previousItems.map(
         (cartItem) =>
-          cartItem.id === item.id
+          cartLineKey(cartItem) === key
             ? {
                 ...cartItem,
                 quantity:
                   Math.min(
-                    cartItem.quantity + 1,
+                    cartItem.quantity + addedQuantity,
                     typeof item.stock === "number"
                       ? item.stock
                       : typeof cartItem.stock === "number"
@@ -294,7 +306,10 @@ const addItem = async (
       ...previousItems,
       {
         ...item,
-        quantity: 1,
+        quantity: Math.min(
+          addedQuantity,
+          typeof item.stock === "number" ? item.stock : Number.MAX_SAFE_INTEGER
+        ),
       },
     ];
   });
@@ -304,7 +319,7 @@ const addItem = async (
 
   // Remove item from cart
   const removeItem = (itemId: string) => {
-    setItems(prev => prev.filter(i => i.id !== itemId));
+    setItems(prev => prev.filter(i => cartLineKey(i) !== itemId));
   };
 
   // Update item quantity
@@ -315,7 +330,7 @@ const addItem = async (
     }
     setItems(prev =>
       prev.map(i =>
-        i.id === itemId
+        cartLineKey(i) === itemId
           ? {
               ...i,
               quantity: Math.min(
@@ -367,10 +382,10 @@ const addItem = async (
   };
 
   // Get quantity for a specific item
-  const getItemQuantity = (itemId: string): number => {
-    const item = items.find(i => i.id === itemId);
-    return item?.quantity || 0;
-  };
+  const getItemQuantity = (productId: string): number =>
+    items
+      .filter(i => i.id === productId)
+      .reduce((sum, item) => sum + item.quantity, 0);
 
   // Get items for a specific store
   const getStoreItems = (storeId: string): CartItem[] => {

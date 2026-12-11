@@ -218,6 +218,42 @@ function getOrderItems(
 }
 
 
+function combineOrderItemsByProduct(
+  items: DocumentData[]
+): DocumentData[] {
+  const combined = new Map<string, DocumentData>();
+  const withoutId: DocumentData[] = [];
+
+  items.forEach((item) => {
+    const id =
+      typeof item?.id === "string"
+        ? item.id
+        : "";
+
+    if (!id) {
+      /* Left as is; the product ID check below rejects it. */
+      withoutId.push(item);
+      return;
+    }
+
+    const existing = combined.get(id);
+    if (!existing) {
+      combined.set(id, {...item});
+      return;
+    }
+
+    const first = Number(existing.quantity);
+    const second = Number(item.quantity);
+    existing.quantity =
+      Number.isSafeInteger(first) && Number.isSafeInteger(second) && first > 0 && second > 0
+        ? first + second
+        : NaN;
+  });
+
+  return [...combined.values(), ...withoutId];
+}
+
+
 function hasCrossedLowStockThreshold(
   previousStock: number,
   remainingStock: number,
@@ -645,9 +681,17 @@ async function activatePaidOrder(
         |--------------------------------------------------------------------------
         */
 
+        /*
+          A restaurant dish can sit on several lines (one with beef, one
+          with chicken). Add their quantities up so stock is read and
+          reduced once per product. Grocery orders have one line per
+          product, so nothing changes for them.
+        */
         const orderItems =
-          getOrderItems(
-            orderData.items
+          combineOrderItemsByProduct(
+            getOrderItems(
+              orderData.items
+            )
           );
 
         const productReferences:

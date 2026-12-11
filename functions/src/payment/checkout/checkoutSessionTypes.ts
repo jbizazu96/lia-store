@@ -85,6 +85,9 @@ export interface CheckoutSessionFingerprintInput {
       value: number;
       unit: string;
     } | null;
+
+    /* Restaurant lines: line key, choice IDs, and note joined together. */
+    options?: string;
   }>;
 
   /*

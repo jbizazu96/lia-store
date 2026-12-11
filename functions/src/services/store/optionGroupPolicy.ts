@@ -89,3 +89,145 @@ export function normalizedOptionGroup(value: unknown, newId: () => string): Omit
   return {name, minSelections, maxSelections, choices};
 }
 
+
+/* Reads a saved group defensively; old or hand-edited data never crashes. */
+export function storedOptionGroup(id: string, data: Record<string, unknown>): StoreOptionGroup {
+  const choices = Array.isArray(data.choices) ? data.choices.map(record).map((choice) => ({
+    id: text(choice.id, 40),
+    name: text(choice.name, MENU_OPTION_LIMITS.nameLength),
+    price: typeof choice.price === "number" && Number.isFinite(choice.price) ? Math.max(0, choice.price) : 0,
+    available: choice.available !== false,
+  })).filter((choice) => choice.id && choice.name) : [];
+  return {
+    id,
+    name: text(data.name, MENU_OPTION_LIMITS.nameLength) || "Options",
+    minSelections: Math.max(0, wholeNumber(data.minSelections) || 0),
+    maxSelections: Math.max(1, wholeNumber(data.maxSelections) || 1),
+    choices,
+  };
+}
+
+/*
+|--------------------------------------------------------------------------
+| Customer Choices
+|--------------------------------------------------------------------------
+|
+| A customer sends only group and choice IDs. Names and prices always come
+| from the restaurant's saved groups, so a changed browser can't lower a
+| price or invent a choice.
+|
+*/
+
+export class MenuChoiceError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "MenuChoiceError";
+  }
+}
+
+export interface MenuChoiceSelection {
+  groupId: string;
+  choiceId: string;
+}
+
+export interface ResolvedMenuChoice {
+  groupId: string;
+  choiceId: string;
+  groupName: string;
+  name: string;
+  /* Extra price in cents. */
+  priceAmount: number;
+}
+
+const MAX_SELECTIONS = MENU_OPTION_LIMITS.groupsPerItem * MENU_OPTION_LIMITS.choicesPerGroup;
+
+/* Checks the shape of the choices a browser sent. Missing means none. */
+export function menuChoiceSelections(value: unknown): MenuChoiceSelection[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > MAX_SELECTIONS) throw new MenuChoiceError("The selected options are invalid.");
+  const seen = new Set<string>();
+  return value.map((entry) => {
+    const selection = record(entry);
+    const groupId = typeof selection.groupId === "string" ? selection.groupId : "";
+    const choiceId = typeof selection.choiceId === "string" ? selection.choiceId : "";
+    if (!OPTION_ID_PATTERN.test(groupId) || !OPTION_ID_PATTERN.test(choiceId)) throw new MenuChoiceError("The selected options are invalid.");
+    const key = `${groupId}:${choiceId}`;
+    if (seen.has(key)) throw new MenuChoiceError("The same option was picked twice.");
+    seen.add(key);
+    return {groupId, choiceId};
+  });
+}
+
+/* Trims the note and caps its length. Empty means none. */
+export function menuSpecialInstructions(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  if (typeof value !== "string") throw new MenuChoiceError("The special instructions are invalid.");
+  const note = value.trim().replace(/\s+/g, " ");
+  if (note.length > MENU_OPTION_LIMITS.specialInstructionsLength) {
+    throw new MenuChoiceError(`Keep special instructions under ${MENU_OPTION_LIMITS.specialInstructionsLength} characters.`);
+  }
+  return note;
+}
+
+/*
+ * Checks picks against the item's groups (in the item's order) and returns
+ * the trusted choices plus their total extra price in cents. Every
+ * required group must be filled; no group may go over its limit; sold-out
+ * choices are refused.
+ */
+export function resolveMenuChoices(
+  itemName: string,
+  groups: StoreOptionGroup[],
+  selections: MenuChoiceSelection[],
+): {choices: ResolvedMenuChoice[]; extraAmount: number} {
+  const groupsById = new Map(groups.map((group) => [group.id, group]));
+  for (const selection of selections) {
+    const group = groupsById.get(selection.groupId);
+    if (!group) throw new MenuChoiceError(`The options for ${itemName} changed. Open the item and choose again.`);
+    const choice = group.choices.find((entry) => entry.id === selection.choiceId);
+    if (!choice) throw new MenuChoiceError(`The options for ${itemName} changed. Open the item and choose again.`);
+    if (!choice.available) throw new MenuChoiceError(`${choice.name} is sold out for ${itemName}. Open the item and choose something else.`);
+  }
+
+  const choices: ResolvedMenuChoice[] = [];
+  let extraAmount = 0;
+  for (const group of groups) {
+    const picked = selections.filter((selection) => selection.groupId === group.id);
+    if (picked.length < group.minSelections) {
+      throw new MenuChoiceError(`${itemName} needs a choice for "${group.name}". Open the item and choose again.`);
+    }
+    if (picked.length > group.maxSelections) {
+      throw new MenuChoiceError(`Too many choices for "${group.name}" on ${itemName}.`);
+    }
+    /* Keep the restaurant's choice order so tickets read the same way. */
+    for (const choice of group.choices) {
+      if (!picked.some((selection) => selection.choiceId === choice.id)) continue;
+      const priceAmount = Math.round(choice.price * 100);
+      extraAmount += priceAmount;
+      choices.push({groupId: group.id, choiceId: choice.id, groupName: group.name, name: choice.name, priceAmount});
+    }
+  }
+  return {choices, extraAmount};
+}
+
+/*
+ * The cart line key for a product with choices and a note. Must match
+ * cartLineId in src/types/optionGroup.ts (a unit test checks both).
+ */
+export function cartLineId(productId: string, choices: Pick<MenuChoiceSelection, "groupId" | "choiceId">[], note = ""): string {
+  const trimmed = note.trim();
+  if (choices.length === 0 && !trimmed) return productId;
+  const key = [
+    ...choices.map((choice) => `${choice.groupId}:${choice.choiceId}`).sort(),
+    trimmed.toLowerCase(),
+  ].join("|");
+  const hash = (seed: number) => {
+    let value = seed;
+    for (let index = 0; index < key.length; index += 1) {
+      value ^= key.charCodeAt(index);
+      value = Math.imul(value, 16777619) >>> 0;
+    }
+    return value.toString(36);
+  };
+  return `${productId}--${hash(2166136261)}${hash(374761393)}`;
+}

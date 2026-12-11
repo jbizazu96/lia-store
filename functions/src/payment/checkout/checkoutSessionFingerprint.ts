@@ -63,6 +63,9 @@ interface NormalizedCheckoutFingerprint {
       value: number;
       unit: string;
     } | null;
+
+    /* Present only for restaurant lines with choices or a note. */
+    options?: string;
   }>;
 
   deliveryAddress: {
@@ -352,6 +355,11 @@ function normalizeItems(
           };
         }
 
+        const options =
+          typeof item.options === "string" && item.options
+            ? item.options.slice(0, 4_000)
+            : "";
+
         return {
           productId,
 
@@ -360,6 +368,8 @@ function normalizeItems(
 
           size:
             normalizedSize,
+
+          ...(options ? {options} : {}),
         };
       }
     );
@@ -389,6 +399,8 @@ function normalizeItems(
             "",
           first.size?.unit ??
             "",
+          first.options ??
+            "",
         ].join("|");
 
       const secondKey =
@@ -397,6 +409,8 @@ function normalizeItems(
           second.size?.value ??
             "",
           second.size?.unit ??
+            "",
+          second.options ??
             "",
         ].join("|");
 

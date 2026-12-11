@@ -3,6 +3,7 @@
 import {
   use,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 import Image from "next/image";
@@ -53,6 +54,18 @@ import {
   type ApplicableMarketplacePricing,
 } from "@/services/pricing/marketplacePricingClientService";
 import {isPickupLocationAllowed} from "@/services/pricing/pickupAvailability";
+import {
+  MenuItemOptionsPicker,
+  initialMenuSelections,
+  missingRequiredGroups,
+  type MenuSelections,
+} from "@/components/customer/product/MenuItemOptionsPicker";
+import {
+  cartLineId,
+  choicesExtraPrice,
+  hasBlockedRequiredGroup,
+  type CartItemChoice,
+} from "@/types/optionGroup";
 
 const DistanceWarningModal = dynamic(
   () => import("@/components/customer/home/DistanceWarningModal")
@@ -81,8 +94,9 @@ function formatSize(product: Product): string | null {
   return `${product.size.value} ${product.size.unit}`;
 }
 
-function stockLabel(product: Product): string {
-  if (!product.isAvailable || product.stock <= 0) return "Not available";
+function stockLabel(product: Product, isRestaurant = false): string {
+  if (!product.isAvailable || product.stock <= 0) return isRestaurant ? "Sold out" : "Not available";
+  if (isRestaurant) return "Available";
   if (product.stock <= 5) return `${product.stock} left in stock`;
   if (product.stock <= 20) return `${product.stock} in stock`;
   return "Many in stock";
@@ -137,6 +151,10 @@ export default function ProductPage({ params }: ProductPageProps) {
   const [applicablePricing, setApplicablePricing] =
     useState<ApplicableMarketplacePricing | null>(null);
   const productCategories = useProductCategories();
+  /* Restaurant items: picked options and note. */
+  const [menuSelections, setMenuSelections] = useState<MenuSelections>({});
+  const [specialInstructions, setSpecialInstructions] = useState("");
+  const [showMissingOptions, setShowMissingOptions] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -241,6 +259,9 @@ export default function ProductPage({ params }: ProductPageProps) {
         setGalleryImages(imageData);
         setSelectedImageIndex(0);
         setSelectedQuantity(1);
+        setMenuSelections(initialMenuSelections(productData.optionGroups ?? []));
+        setSpecialInstructions("");
+        setShowMissingOptions(false);
         setRelatedProducts(
           relatedPage.products
             .filter(
@@ -281,11 +302,46 @@ export default function ProductPage({ params }: ProductPageProps) {
   const productSize = product ? formatSize(product) : null;
   const effectiveStorePickupEnabled =
     applicablePricing?.storePickupEnabled ?? store?.pickupEnabled === true;
+
+  /*
+   * Restaurant items: options from the public item copy. The store's kind
+   * is the fallback for item copies saved before kinds were published.
+   */
+  const isRestaurant =
+    product?.storeKind === "restaurant" || store?.storeKind === "restaurant";
+  const optionGroups = useMemo(
+    () => (isRestaurant ? product?.optionGroups ?? [] : []),
+    [isRestaurant, product]
+  );
+  const allowSpecialInstructions =
+    isRestaurant && product?.allowSpecialInstructions === true;
+  const requiredSoldOut = hasBlockedRequiredGroup(optionGroups);
+
+  /* Picks in the restaurant's order, with names and prices for the cart. */
+  const pickedChoices: CartItemChoice[] = useMemo(
+    () => optionGroups.flatMap((group) =>
+      group.choices
+        .filter((choice) => (menuSelections[group.id] ?? []).includes(choice.id) && choice.available)
+        .map((choice) => ({
+          groupId: group.id,
+          choiceId: choice.id,
+          groupName: group.name,
+          name: choice.name,
+          price: choice.price,
+        }))
+    ),
+    [optionGroups, menuSelections]
+  );
+  const missingGroups = missingRequiredGroups(optionGroups, menuSelections);
+  const choicesPrice = choicesExtraPrice(pickedChoices);
+  const unitPrice = Math.round((discountedPrice + choicesPrice) * 100) / 100;
+
   const canPurchase = Boolean(
     product &&
       product.isAvailable &&
       product.stock > 0 &&
-      product.imageStatus === "ready"
+      product.imageStatus === "ready" &&
+      !requiredSoldOut
   );
   const hasFulfillmentAccess = purchaseAllowed === true ||
     (fulfillmentType === "pickup" &&
@@ -367,6 +423,11 @@ export default function ProductPage({ params }: ProductPageProps) {
               return;
             }
 
+            if (isRestaurant) {
+              await addRestaurantItem();
+              return;
+            }
+
             const currentQuantity =
               getItemQuantity(
                 product.id
@@ -415,6 +476,55 @@ export default function ProductPage({ params }: ProductPageProps) {
 
             router.push(`/store/${product.storeId}`);
           };
+
+  /*
+   * Restaurant items go in as their own line: the same dish with other
+   * choices or another note becomes a separate line in the cart.
+   */
+  const addRestaurantItem = async () => {
+    if (!product || !store) return;
+
+    if (missingGroups.length > 0) {
+      setShowMissingOptions(true);
+      document
+        .getElementById(`option-group-${missingGroups[0].id}`)
+        ?.scrollIntoView({behavior: "smooth", block: "center"});
+      return;
+    }
+
+    const note = allowSpecialInstructions ? specialInstructions.trim() : "";
+    const lineId = cartLineId(product.id, pickedChoices, note);
+    const result = await addItem(
+      {
+        id: product.id,
+        name: product.name,
+        price: unitPrice,
+        originalPrice:
+          discountedPrice < product.price
+            ? Math.round((product.price + choicesPrice) * 100) / 100
+            : undefined,
+        imageUrl: productImageSelector.getUrl(product, "card"),
+        storeId: store.id,
+        storeName: store.name,
+        storeAddress: store.address,
+        storePhone: store.phone,
+        storeLatitude: store.latitude,
+        storeLongitude: store.longitude,
+        stock: product.stock,
+        ...(lineId !== product.id ? {lineId} : {}),
+        ...(pickedChoices.length > 0 ? {choices: pickedChoices} : {}),
+        ...(note ? {specialInstructions: note} : {}),
+      },
+      selectedQuantity
+    );
+
+    if (!result.added) return;
+
+    showSuccess(
+      `${selectedQuantity > 1 ? `${selectedQuantity} × ` : ""}${formatProductName(product.name)} added to cart.`
+    );
+    router.push(`/store/${product.storeId}`);
+  };
 
   const increaseSelectedQuantity = () => {
     if (!product || !canPurchase) return;
@@ -589,7 +699,7 @@ export default function ProductPage({ params }: ProductPageProps) {
             <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${
               canPurchase ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-500"
             }`}>
-              {stockLabel(product)}
+              {requiredSoldOut ? "Sold out" : stockLabel(product, isRestaurant)}
             </span>
             {product.category && (
               <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600">
@@ -626,6 +736,21 @@ export default function ProductPage({ params }: ProductPageProps) {
 
           {product.description && (
             <p className="mt-4 max-w-2xl text-sm leading-5 text-gray-600">{product.description}</p>
+          )}
+
+          {isRestaurant && (optionGroups.length > 0 || allowSpecialInstructions) && (
+            <div className="mt-5 max-w-2xl">
+              <MenuItemOptionsPicker
+                groups={optionGroups}
+                selections={menuSelections}
+                onSelectionsChange={setMenuSelections}
+                allowSpecialInstructions={allowSpecialInstructions}
+                specialInstructions={specialInstructions}
+                onSpecialInstructionsChange={setSpecialInstructions}
+                showMissing={showMissingOptions}
+                disabled={!canPurchase}
+              />
+            </div>
           )}
         </section>
 
@@ -694,11 +819,15 @@ export default function ProductPage({ params }: ProductPageProps) {
             className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-orange-500 to-red-500 px-4 text-base font-black text-white shadow-lg shadow-orange-200 transition hover:from-orange-600 hover:to-red-600 disabled:cursor-not-allowed disabled:from-gray-300 disabled:to-gray-300 disabled:shadow-none"
           >
             <ShoppingBag className="h-5 w-5" />
-            {canPurchase
-              ? "Add to cart"
-              : product.stock <= 0
-              ? "Out of stock"
-              : "Unavailable"}
+            {!canPurchase
+              ? product.stock <= 0 || requiredSoldOut
+                ? isRestaurant ? "Sold out" : "Out of stock"
+                : "Unavailable"
+              : isRestaurant
+                ? missingGroups.length > 0
+                  ? "Choose required options"
+                  : `Add to cart · $${(unitPrice * selectedQuantity).toFixed(2)}`
+                : "Add to cart"}
           </button>
         </div>
       </div>

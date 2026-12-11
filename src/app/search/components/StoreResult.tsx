@@ -88,6 +88,7 @@ function searchResultProduct(
     featured: false,
     size: result.size ?? null,
     promotion: result.promotion as Product["promotion"],
+    storeKind: result.storeKind,
     createdAt: "",
     updatedAt: "",
   };

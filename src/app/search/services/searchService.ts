@@ -260,6 +260,7 @@ function mapProductDocuments(
       storeLongitude: store.longitude,
       promotion: product.promotion as SearchResult["promotion"],
       size: product.size as SearchResult["size"],
+      storeKind: product.storeKind === "restaurant" ? "restaurant" : "grocery",
     }];
   });
 }

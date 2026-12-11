@@ -35,6 +35,7 @@ import type {
   ProductImageVariants,
 } from "@/types/product";
 import type {Category} from "@/types/category";
+import { mapMenuOptionGroups } from "@/types/optionGroup";
 
 function isCustomerVisibleProduct(product: Product): boolean {
   return product.isAvailable && (
@@ -400,6 +401,16 @@ primaryImageId:
    * Null means no promotion.
    */
   promotion: data.promotion ?? null,
+
+  /**
+   * Restaurant items: the store kind, option groups, and note setting
+   * published on the customer copy.
+   */
+  storeKind: data.storeKind === "restaurant" ? "restaurant" : data.storeKind === "grocery" ? "grocery" : undefined,
+
+  optionGroups: mapMenuOptionGroups(data.optionGroups),
+
+  allowSpecialInstructions: data.allowSpecialInstructions === true,
 
   /**
    * Creation timestamp.

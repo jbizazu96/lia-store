@@ -37,11 +37,22 @@ import {
   type DocumentSnapshot,
 } from "firebase-admin/firestore";
 
-import type {
-  CheckoutPaymentItemInput,
-  TrustedCheckoutItem,
-  TrustedCheckoutStore,
+import {
+  checkoutLineKey,
+  type CheckoutPaymentItemInput,
+  type TrustedCheckoutItem,
+  type TrustedCheckoutStore,
 } from "./checkoutPaymentTypes";
+import {resolveStoreKind, type StoreKind} from "../../common/storeKinds";
+import {attachedOptionGroupIds} from "../../services/store/menuOptionService";
+import {
+  MenuChoiceError,
+  menuChoiceSelections,
+  menuSpecialInstructions,
+  resolveMenuChoices,
+  storedOptionGroup,
+  type StoreOptionGroup,
+} from "../../services/store/optionGroupPolicy";
 
 
 /*
@@ -72,6 +83,7 @@ export type CheckoutDataErrorCode =
   | "INVALID_PRODUCT_PRICE"
   | "PRODUCT_TAX_CLASSIFICATION_REQUIRED"
   | "PRODUCT_TAX_CLASSIFICATION_INVALID"
+  | "MENU_OPTIONS_INVALID"
   | "INVALID_STORE_DATA";
 
 
@@ -289,6 +301,9 @@ function validateItemInput(
     value: number;
     unit: string;
   } | null;
+  lineId?: string;
+  choices: Array<{groupId: string; choiceId: string}>;
+  specialInstructions: string;
 } {
   const productId =
     typeof item.productId === "string"
@@ -312,11 +327,39 @@ function validateItemInput(
     );
   }
 
+  let choices: Array<{groupId: string; choiceId: string}>;
+  let specialInstructions: string;
+
+  try {
+    choices = menuChoiceSelections(item.choices);
+    specialInstructions = menuSpecialInstructions(item.specialInstructions);
+  } catch (error) {
+    throw new CheckoutDataError(
+      "MENU_OPTIONS_INVALID",
+      error instanceof MenuChoiceError ? error.message : "The selected options are invalid."
+    );
+  }
+
   return {
     productId,
     quantity: item.quantity,
     size: item.size ?? null,
+    ...(typeof item.lineId === "string" && item.lineId && item.lineId !== productId
+      ? {lineId: item.lineId}
+      : {}),
+    choices,
+    specialInstructions,
   };
+}
+
+
+/*
+  What checkout needs to price restaurant choices: the store's kind and
+  every saved group used by the requested items.
+*/
+interface CheckoutMenuContext {
+  storeKind: StoreKind;
+  groupsById: Map<string, StoreOptionGroup>;
 }
 
 
@@ -475,7 +518,10 @@ function mapTrustedStore(
 function mapTrustedItem(
   productSnapshot: DocumentSnapshot,
   input: ReturnType<typeof validateItemInput>,
-  expectedStoreId: string
+  expectedStoreId: string,
+  /* All lines of this product together, so two lines can't overdraw stock. */
+  productQuantity: number,
+  menu: CheckoutMenuContext
 ): TrustedCheckoutItem {
   if (!productSnapshot.exists) {
     throw new CheckoutDataError(
@@ -522,7 +568,7 @@ function mapTrustedItem(
 
   if (
     !Number.isSafeInteger(availableStock) ||
-    availableStock < input.quantity
+    availableStock < productQuantity
   ) {
     throw new CheckoutDataError(
       "INSUFFICIENT_STOCK",
@@ -536,12 +582,57 @@ function mapTrustedItem(
       productName
     );
 
-  const unitPriceAmount =
+  /*
+    Restaurant choices: always priced from the restaurant's saved groups.
+    A promotion discounts the base price only; extras are added at full
+    price.
+  */
+  let choices: NonNullable<TrustedCheckoutItem["choices"]> = [];
+  let extraAmount = 0;
+  const groups = menu.storeKind === "restaurant"
+    ? attachedOptionGroupIds(product.optionGroupIds)
+      .flatMap((groupId) => {
+        const group = menu.groupsById.get(groupId);
+        return group ? [group] : [];
+      })
+    : [];
+
+  if (menu.storeKind !== "restaurant" && (input.choices.length > 0 || input.specialInstructions)) {
+    throw new CheckoutDataError(
+      "MENU_OPTIONS_INVALID",
+      `${productName} does not take options.`
+    );
+  }
+
+  if (menu.storeKind === "restaurant") {
+    try {
+      const resolved = resolveMenuChoices(productName, groups, input.choices);
+      choices = resolved.choices;
+      extraAmount = resolved.extraAmount;
+    } catch (error) {
+      throw new CheckoutDataError(
+        "MENU_OPTIONS_INVALID",
+        error instanceof MenuChoiceError ? error.message : `The options for ${productName} are invalid.`
+      );
+    }
+
+    if (input.specialInstructions && product.allowSpecialInstructions === false) {
+      throw new CheckoutDataError(
+        "MENU_OPTIONS_INVALID",
+        `${productName} does not take special instructions. Open the item and add it again.`
+      );
+    }
+  }
+
+  const baseUnitPriceAmount =
     getTrustedDiscountedUnitPriceAmount(
       product.price,
       product.promotion,
       originalUnitPriceAmount
     );
+
+  const unitPriceAmount =
+    baseUnitPriceAmount + extraAmount;
 
   const lineTotalAmount =
     unitPriceAmount *
@@ -578,8 +669,8 @@ function mapTrustedItem(
     unitPriceAmount,
 
     originalUnitPriceAmount:
-      unitPriceAmount < originalUnitPriceAmount
-        ? originalUnitPriceAmount
+      baseUnitPriceAmount < originalUnitPriceAmount
+        ? originalUnitPriceAmount + extraAmount
         : undefined,
 
     quantity: input.quantity,
@@ -598,6 +689,14 @@ function mapTrustedItem(
         : undefined,
 
     size: input.size ?? null,
+
+    ...(input.lineId ? {lineId: input.lineId} : {}),
+
+    ...(choices.length > 0 ? {choices} : {}),
+
+    ...(input.specialInstructions
+      ? {specialInstructions: input.specialInstructions}
+      : {}),
   };
 }
 
@@ -638,20 +737,22 @@ async function loadTrustedCheckoutData(
     );
 
   /*
-    Prevent duplicate product entries.
+    Prevent duplicate lines.
 
-    The cart should combine quantities before checkout. Rejecting
-    duplicates keeps subtotal and inventory calculations predictable.
+    The cart combines quantities before checkout. A product may appear on
+    several lines only when they differ (a restaurant dish with beef and
+    the same dish with chicken); each such line has its own lineId.
+    Stock is checked against all lines of a product together.
   */
-  const uniqueProductIds =
+  const uniqueLineKeys =
     new Set(
       normalizedItems.map(
-        (item) => item.productId
+        (item) => checkoutLineKey(item)
       )
     );
 
   if (
-    uniqueProductIds.size !==
+    uniqueLineKeys.size !==
     normalizedItems.length
   ) {
     throw new CheckoutDataError(
@@ -660,15 +761,29 @@ async function loadTrustedCheckoutData(
     );
   }
 
+  const quantityByProductId =
+    new Map<string, number>();
+
+  normalizedItems.forEach((item) => {
+    quantityByProductId.set(
+      item.productId,
+      (quantityByProductId.get(item.productId) ?? 0) + item.quantity
+    );
+  });
+
+  const uniqueProductIds = [
+    ...quantityByProductId.keys(),
+  ];
+
   const storeReference =
     db.collection("stores")
       .doc(normalizedStoreId);
 
   const productReferences =
-    normalizedItems.map(
-      (item) =>
+    uniqueProductIds.map(
+      (productId) =>
         db.collection("products")
-          .doc(item.productId)
+          .doc(productId)
     );
 
   /*
@@ -695,13 +810,55 @@ async function loadTrustedCheckoutData(
       storeSnapshot
     );
 
+  const productsById = new Map(
+    productSnapshots.map((snapshot) => [snapshot.id, snapshot])
+  );
+
+  /*
+    Restaurant items: load every saved group the requested items use, in
+    one read. Groups are private store data, never taken from the browser.
+  */
+  const storeKind =
+    resolveStoreKind(storeSnapshot.data()?.storeKind);
+  const groupsById =
+    new Map<string, StoreOptionGroup>();
+
+  if (storeKind === "restaurant") {
+    const groupIds = [
+      ...new Set(
+        productSnapshots.flatMap((snapshot) =>
+          attachedOptionGroupIds(snapshot.data()?.optionGroupIds)
+        )
+      ),
+    ];
+
+    if (groupIds.length > 0) {
+      const groupSnapshots = await db.getAll(
+        ...groupIds.map((groupId) =>
+          storeReference.collection("optionGroups").doc(groupId)
+        )
+      );
+
+      groupSnapshots.forEach((snapshot) => {
+        if (snapshot.exists) {
+          groupsById.set(
+            snapshot.id,
+            storedOptionGroup(snapshot.id, snapshot.data() ?? {})
+          );
+        }
+      });
+    }
+  }
+
   const mappedItems =
-    productSnapshots.map(
-      (snapshot, index) =>
+    normalizedItems.map(
+      (item) =>
         mapTrustedItem(
-          snapshot,
-          normalizedItems[index],
-          normalizedStoreId
+          productsById.get(item.productId)!,
+          item,
+          normalizedStoreId,
+          quantityByProductId.get(item.productId)!,
+          {storeKind, groupsById}
         )
     );
 

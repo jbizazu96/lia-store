@@ -30,6 +30,15 @@ if (admin.apps.length === 0) {
 
 const db = getFirestore("default");
 const CART_EXPIRY_HOURS = 48;
+import {MENU_OPTION_LIMITS} from "../common/storeKinds";
+import {
+  OPTION_ID_PATTERN,
+  cartLineId,
+  menuSpecialInstructions,
+  resolveMenuChoices,
+  storedOptionGroup,
+} from "../services/store/optionGroupPolicy";
+
 const MAX_CART_ITEMS = 100;
 const MAX_ITEM_QUANTITY = 99;
 
@@ -51,6 +60,49 @@ export interface CustomerCartItem {
     value: number;
     unit: string;
   };
+  /* Restaurant lines only. Display data; checkout re-reads the groups. */
+  lineId?: string;
+  choices?: CustomerCartChoice[];
+  specialInstructions?: string;
+}
+
+export interface CustomerCartChoice {
+  groupId: string;
+  choiceId: string;
+  groupName: string;
+  name: string;
+  price: number;
+}
+
+const CART_LINE_ID_PATTERN = /^[A-Za-z0-9_-]{1,120}$/;
+
+/* Checks a restaurant line's picks. Prices here are for display only. */
+function normalizeCartChoices(value: unknown): CustomerCartChoice[] {
+  if (value === undefined || value === null) return [];
+  const limit = MENU_OPTION_LIMITS.groupsPerItem * MENU_OPTION_LIMITS.choicesPerGroup;
+  if (!Array.isArray(value) || value.length > limit) {
+    throw new HttpsError("invalid-argument", "A cart item has invalid options.");
+  }
+  return value.map((entry) => {
+    const choice = entry && typeof entry === "object" && !Array.isArray(entry) ? entry as Record<string, unknown> : {};
+    const groupId = typeof choice.groupId === "string" ? choice.groupId : "";
+    const choiceId = typeof choice.choiceId === "string" ? choice.choiceId : "";
+    const price = typeof choice.price === "number" && Number.isFinite(choice.price) ? choice.price : NaN;
+    if (
+      !OPTION_ID_PATTERN.test(groupId) ||
+      !OPTION_ID_PATTERN.test(choiceId) ||
+      !(price >= 0 && price <= MENU_OPTION_LIMITS.maxChoicePrice)
+    ) {
+      throw new HttpsError("invalid-argument", "A cart item has invalid options.");
+    }
+    return {
+      groupId,
+      choiceId,
+      groupName: requireString(choice.groupName, "Option group", MENU_OPTION_LIMITS.nameLength),
+      name: requireString(choice.name, "Option", MENU_OPTION_LIMITS.nameLength),
+      price: Math.round(price * 100) / 100,
+    };
+  });
 }
 
 export type CustomerCartFulfillmentType = "delivery" | "pickup";
@@ -171,6 +223,16 @@ function normalizeCartItem(value: unknown): CustomerCartItem {
     throw new HttpsError("invalid-argument", "A cart item size is invalid.");
   }
 
+  const choices = normalizeCartChoices(item.choices);
+  const specialInstructions = optionalString(
+    item.specialInstructions,
+    MENU_OPTION_LIMITS.specialInstructionsLength,
+  );
+  const lineId = typeof item.lineId === "string" ? item.lineId : "";
+  if (lineId && !CART_LINE_ID_PATTERN.test(lineId)) {
+    throw new HttpsError("invalid-argument", "A cart item is invalid.");
+  }
+
   return {
     id: requireString(item.id, "Product", 200),
     name: requireString(item.name, "Product name", 200),
@@ -205,6 +267,9 @@ function normalizeCartItem(value: unknown): CustomerCartItem {
           },
         }
       : {}),
+    ...(lineId ? {lineId} : {}),
+    ...(choices.length > 0 ? {choices} : {}),
+    ...(specialInstructions ? {specialInstructions} : {}),
   };
 }
 
@@ -420,11 +485,11 @@ export const repeatCustomerOrder = onCall(
       const productId = optionalString(source.id, 200);
       const quantity = Math.floor(finiteNumber(source.quantity));
 
-      return productId && quantity > 0 ? [{productId, quantity}] : [];
+      return productId && quantity > 0 ? [{productId, quantity, source}] : [];
     });
 
     const productSnapshots = await db.getAll(
-      ...requestedItems.map(({productId}) =>
+      ...[...new Set(requestedItems.map(({productId}) => productId))].map((productId) =>
         db.collection("productPublicProfiles").doc(productId),
       ),
     );
@@ -436,9 +501,7 @@ export const repeatCustomerOrder = onCall(
 
     for (const requested of requestedItems) {
       const product = productsById.get(requested.productId);
-      const source = record(
-        sourceItems.find((item) => record(item).id === requested.productId),
-      );
+      const source = requested.source;
       const productName = optionalString(source.name, 200) ?? "A product";
 
       if (!product?.exists) {
@@ -460,10 +523,49 @@ export const repeatCustomerOrder = onCall(
       const sizeValue = finiteNumber(size.value);
       const sizeUnit = optionalString(size.unit, 20);
 
+      /*
+       * Restaurant lines: pick the same choices again from the item's
+       * current groups. If one is gone or sold out, or a new required
+       * group was added, the customer chooses again from the item page.
+       */
+      const pastChoices = Array.isArray(source.choices) ? source.choices.map(record) : [];
+      const groups = Array.isArray(data.optionGroups)
+        ? data.optionGroups.map(record).map((group) => storedOptionGroup(String(group.id ?? ""), group))
+        : [];
+      let lineChoices: CustomerCartChoice[] = [];
+      let note = "";
+      if (pastChoices.length > 0 || groups.some((group) => group.minSelections > 0)) {
+        try {
+          const resolved = resolveMenuChoices(name, groups, pastChoices.map((choice) => ({
+            groupId: String(choice.groupId ?? ""),
+            choiceId: String(choice.choiceId ?? ""),
+          })));
+          lineChoices = resolved.choices.map((choice) => ({
+            groupId: choice.groupId,
+            choiceId: choice.choiceId,
+            groupName: choice.groupName,
+            name: choice.name,
+            price: choice.priceAmount / 100,
+          }));
+        } catch {
+          skippedProductNames.push(name);
+          continue;
+        }
+      }
+      if (data.allowSpecialInstructions === true) {
+        try {
+          note = menuSpecialInstructions(source.specialInstructions);
+        } catch {
+          note = "";
+        }
+      }
+      const choicesPrice = lineChoices.reduce((total, choice) => total + Math.round(choice.price * 100), 0);
+      const lineId = cartLineId(product.id, lineChoices, note);
+
       items.push({
         id: product.id,
         name,
-        price: Math.round(Math.max(0, finiteNumber(data.price)) * 100) / 100,
+        price: (Math.round(Math.max(0, finiteNumber(data.price)) * 100) + choicesPrice) / 100,
         ...(optionalString(data.imageUrl, 4_000)
           ? { imageUrl: optionalString(data.imageUrl, 4_000) }
           : {}),
@@ -490,6 +592,9 @@ export const repeatCustomerOrder = onCall(
         ...(sizeValue > 0 && sizeUnit
           ? { size: { value: sizeValue, unit: sizeUnit } }
           : {}),
+        ...(lineId !== product.id ? {lineId} : {}),
+        ...(lineChoices.length > 0 ? {choices: lineChoices} : {}),
+        ...(note ? {specialInstructions: note} : {}),
       });
     }
 

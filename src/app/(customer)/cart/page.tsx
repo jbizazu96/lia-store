@@ -33,6 +33,8 @@ import {
   Info,
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
+import { cartLineKey } from "@/types/cart";
+import { CartLineChoices } from "@/components/customer/cart/CartLineChoices";
 import {
   ProductPrice,
 } from "@/components/ui/ProductPrice";
@@ -387,7 +389,7 @@ export default function CartPage() {
 
             return (
               <motion.div
-                key={item.id}
+                key={cartLineKey(item)}
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 20 }}
@@ -423,6 +425,11 @@ export default function CartPage() {
                             {item.size.value}{item.size.unit}
                           </p>
                         )}
+                        <CartLineChoices
+                          choices={item.choices}
+                          specialInstructions={item.specialInstructions}
+                          className="mt-1 mb-1"
+                        />
                     </div>
 
                     {/* Price & Quantity Controls */}
@@ -439,7 +446,7 @@ export default function CartPage() {
 
                       <div className="flex items-center rounded-full border border-gray-200 bg-white p-1 shadow-sm">
                         <button
-                          onClick={() => handleDecreaseQuantity(item.id, item.quantity, productName)}
+                          onClick={() => handleDecreaseQuantity(cartLineKey(item), item.quantity, productName)}
                           className="flex h-8 w-8 items-center justify-center rounded-full text-red-600 transition hover:bg-red-50 hover:text-red-700"
                           aria-label={
                             item.quantity === 1
@@ -457,7 +464,7 @@ export default function CartPage() {
                           {item.quantity}
                         </span>
                         <button
-                          onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                          onClick={() => updateQuantity(cartLineKey(item), item.quantity + 1)}
                           disabled={
                             typeof item.stock === "number" &&
                             item.quantity >= item.stock

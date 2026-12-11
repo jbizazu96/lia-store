@@ -8,8 +8,9 @@
 | store data at stores/{storeId}/optionGroups/{groupId}; Firestore rules
 | give browsers no access, so every read and write passes through here.
 |
-| Customers do not see options yet. Prices here are display data until
-| checkout recomputes them on the server.
+| Customers see groups through the public product copy, which is rebuilt
+| here whenever a group changes. Checkout re-reads the groups to price
+| every order, so the copy is display data only.
 |
 */
 
@@ -19,7 +20,8 @@ import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {enforceCallableAbuseProtection} from "../security/callableAbuseProtection";
 import {requireStoreWorkspaceAccess} from "../services/store/storeAccessService";
 import {MENU_OPTION_LIMITS, resolveStoreKind} from "../common/storeKinds";
-import {OPTION_ID_PATTERN, normalizedOptionGroup, record, text, wholeNumber, type StoreOptionGroup} from "../services/store/optionGroupPolicy";
+import {OPTION_ID_PATTERN, normalizedOptionGroup, record, storedOptionGroup, text} from "../services/store/optionGroupPolicy";
+import {synchronizeProductPublicProfile} from "../triggers/productPublicProfileSync";
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
@@ -29,22 +31,6 @@ const db = getFirestore("default");
 
 function optionGroups(storeId: string) {
   return db.collection("stores").doc(storeId).collection("optionGroups");
-}
-
-function storedGroup(id: string, data: Record<string, unknown>): StoreOptionGroup {
-  const choices = Array.isArray(data.choices) ? data.choices.map(record).map((choice) => ({
-    id: text(choice.id, 40),
-    name: text(choice.name, MENU_OPTION_LIMITS.nameLength),
-    price: typeof choice.price === "number" ? choice.price : 0,
-    available: choice.available !== false,
-  })) : [];
-  return {
-    id,
-    name: text(data.name, MENU_OPTION_LIMITS.nameLength) || "Options",
-    minSelections: Math.max(0, wholeNumber(data.minSelections) || 0),
-    maxSelections: Math.max(1, wholeNumber(data.maxSelections) || 1),
-    choices,
-  };
 }
 
 async function requireRestaurant(uid: string, level: "read" | "write") {
@@ -86,6 +72,18 @@ export async function existingStoreOptionGroupIds(storeId: string, ids: string[]
   return ids.filter((_, index) => snapshots[index].exists);
 }
 
+/*
+ * Rebuilds the customer copy of every menu item using this group so names,
+ * prices, and sold-out marks reach customers right after a save.
+ */
+async function refreshItemsUsingGroup(storeId: string, groupId: string): Promise<void> {
+  const products = await db.collection("products").where("optionGroupIds", "array-contains", groupId).select("storeId").get();
+  const ids = products.docs.filter((product) => product.data().storeId === storeId).map((product) => product.id);
+  for (let index = 0; index < ids.length; index += 10) {
+    await Promise.all(ids.slice(index, index + 10).map((id) => synchronizeProductPublicProfile(id)));
+  }
+}
+
 export const getStoreOptionGroups = onCall({region: "us-central1"}, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to view option groups.");
   const store = await requireRestaurant(request.auth.uid, "read");
@@ -96,7 +94,7 @@ export const getStoreOptionGroups = onCall({region: "us-central1"}, async (reque
   const groups = snapshot.docs
     .map((document) => {
       const names = usage.get(document.id) ?? [];
-      return {...storedGroup(document.id, document.data()), usedByCount: names.length, usedBy: names.slice(0, 10)};
+      return {...storedOptionGroup(document.id, document.data()), usedByCount: names.length, usedBy: names.slice(0, 10)};
     })
     .sort((first, second) => first.name.localeCompare(second.name));
   return {groups};
@@ -131,6 +129,7 @@ export const mutateStoreOptionGroup = onCall({region: "us-central1"}, async (req
       const reference = collection.doc(requestedId);
       if (!(await reference.get()).exists) throw new HttpsError("not-found", "This option group was deleted. Reload the page.");
       await reference.update({...group, normalizedName, updatedAt: FieldValue.serverTimestamp(), updatedBy: uid});
+      await refreshItemsUsingGroup(store.id, requestedId);
       return {group: {id: requestedId, ...group}};
     }
 
@@ -152,7 +151,7 @@ export const mutateStoreOptionGroup = onCall({region: "us-central1"}, async (req
     await db.runTransaction(async (transaction) => {
       const snapshot = await transaction.get(reference);
       if (!snapshot.exists) throw new HttpsError("not-found", "This option group was deleted. Reload the page.");
-      const group = storedGroup(snapshot.id, snapshot.data() ?? {});
+      const group = storedOptionGroup(snapshot.id, snapshot.data() ?? {});
       if (!group.choices.some((choice) => choice.id === choiceId)) throw new HttpsError("not-found", "That choice was removed. Reload the page.");
       transaction.update(reference, {
         choices: group.choices.map((choice) => choice.id === choiceId ? {...choice, available} : choice),
@@ -160,6 +159,7 @@ export const mutateStoreOptionGroup = onCall({region: "us-central1"}, async (req
         updatedBy: uid,
       });
     });
+    await refreshItemsUsingGroup(store.id, groupId);
     return {success: true};
   }
 
@@ -175,6 +175,8 @@ export const mutateStoreOptionGroup = onCall({region: "us-central1"}, async (req
     }));
     writer.delete(reference);
     await writer.close();
+    /* The product triggers also run; this makes the customer copy current now. */
+    await Promise.all(owned.map((product) => synchronizeProductPublicProfile(product.id)));
     return {success: true, itemsUpdated: owned.length};
   }
 

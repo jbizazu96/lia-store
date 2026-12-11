@@ -39,6 +39,8 @@ export interface SearchResult {
     value: number;
     unit: string;
   };
+  /* Restaurant items open the item page instead of adding straight away. */
+  storeKind?: "grocery" | "restaurant";
 }
 
 export interface StoreData {

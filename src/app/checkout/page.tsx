@@ -130,6 +130,25 @@ import { BrandedLoader } from "@/components/ui/BrandedLoader";
 import {FulfillmentTimeSection} from "@/components/checkout/FulfillmentTimeSection";
 import {useOrderDeliveryPolicy} from "@/hooks/useOrderDeliveryPolicy";
 import type {FulfillmentTiming, ScheduledFulfillmentWindow} from "@/types/fulfillment";
+import type {CartItem} from "@/types/cart";
+import type {CheckoutPaymentItemInput} from "@/types/checkoutPayment";
+
+/*
+ * One cart line as checkout sends it. Restaurant lines add their line key,
+ * choice IDs, and note; the server prices them from the restaurant's data.
+ */
+function checkoutItemInput(item: CartItem): CheckoutPaymentItemInput {
+  return {
+    productId: item.id,
+    quantity: item.quantity,
+    size: item.size ?? null,
+    ...(item.lineId && item.lineId !== item.id ? {lineId: item.lineId} : {}),
+    ...(item.choices?.length
+      ? {choices: item.choices.map((choice) => ({groupId: choice.groupId, choiceId: choice.choiceId}))}
+      : {}),
+    ...(item.specialInstructions ? {specialInstructions: item.specialInstructions} : {}),
+  };
+}
 
 
 /*
@@ -307,11 +326,7 @@ export default function CheckoutPage() {
       storeId: store.id,
       contactName: userName,
       contactPhone: userPhone,
-      items: items.map((item) => ({
-        productId: item.id,
-        quantity: item.quantity,
-        size: item.size ?? null,
-      })),
+      items: items.map(checkoutItemInput),
       ...(fulfillmentType === "delivery" && address ? {deliveryAddress: {
         street: address.street,
         city: address.city,
@@ -842,19 +857,7 @@ export default function CheckoutPage() {
 
           items:
             items.map(
-              (
-                item
-              ) => ({
-                productId:
-                  item.id,
-
-                quantity:
-                  item.quantity,
-
-                size:
-                  item.size ??
-                  null,
-              })
+              checkoutItemInput
             ),
 
           fulfillmentType,

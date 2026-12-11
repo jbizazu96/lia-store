@@ -52,6 +52,20 @@ export interface CheckoutPaymentItemInput {
     value: number;
     unit: string;
   } | null;
+
+  /*
+    Restaurant lines only. lineId keeps two lines of the same dish apart
+    (for example one with beef, one with chicken). Choices are IDs only;
+    names and prices are read from the restaurant's saved groups.
+  */
+  lineId?: string;
+
+  choices?: Array<{
+    groupId: string;
+    choiceId: string;
+  }>;
+
+  specialInstructions?: string;
 }
 
 
@@ -174,6 +188,28 @@ export interface TrustedCheckoutItem {
     value: number;
     unit: string;
   } | null;
+
+  /*
+    Restaurant lines only. unitPriceAmount already includes the choice
+    prices; choices keep their names and prices as charged.
+  */
+  lineId?: string;
+
+  choices?: Array<{
+    groupId: string;
+    choiceId: string;
+    groupName: string;
+    name: string;
+    priceAmount: number;
+  }>;
+
+  specialInstructions?: string;
+}
+
+
+/* The key of a checkout line: lineId for restaurant lines, else the product. */
+export function checkoutLineKey(item: {productId: string; lineId?: string}): string {
+  return item.lineId || item.productId;
 }
 
 

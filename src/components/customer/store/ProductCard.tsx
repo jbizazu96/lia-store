@@ -11,6 +11,8 @@
 |
 | - Clicking the card opens the Product Details page.
 | - Clicking Add, Increase, or Decrease changes the cart without navigating.
+| - Restaurant items always open the item page, where customers pick
+|   their options before adding to the cart.
 | - Removing the final unit requires confirmation.
 |
 */
@@ -211,7 +213,12 @@ export function ProductCard({
     discountedProductPrice <
     product.price;
 
+  /* Restaurant dishes may need choices, so "+" opens the item page. */
+  const opensItemPage =
+    product.storeKind === "restaurant";
+
   const isInCart =
+    !opensItemPage &&
     quantity > 0;
 
   const isOutOfStock =
@@ -326,6 +333,11 @@ export function ProductCard({
     stopCardClick(
       event
     );
+
+    if (opensItemPage) {
+      openProductPage();
+      return;
+    }
 
     onAddToCart(
       product
@@ -532,9 +544,11 @@ export function ProductCard({
                 handleAdd
               }
               className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-white text-gray-900 shadow-lg transition hover:scale-105 hover:bg-orange-500 hover:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2"
-              aria-label={`Add ${formatProductName(
-                product.name
-              )} to cart`}
+              aria-label={opensItemPage
+                ? `Choose options for ${formatProductName(product.name)}`
+                : `Add ${formatProductName(
+                    product.name
+                  )} to cart`}
             >
               <Plus
                 className="h-5 w-5"
@@ -615,7 +629,8 @@ export function ProductCard({
             )}
           </h4>
 
-          {/* Stock */}
+          {/* Stock (restaurants only show sold out, handled above) */}
+          {!opensItemPage && (
           <p
             className={`mt-1 flex items-center gap-1.5 text-[10px] font-medium ${stockStatus.color}`}
           >
@@ -625,6 +640,7 @@ export function ProductCard({
               stockStatus.label
             }
           </p>
+          )}
 
           {(product.soldCount ??
             0) > 0 && (

@@ -21,6 +21,9 @@ import {
 import {
   createCatalogSearchTokens,
 } from "../services/catalog/catalogSearchTokens";
+import {resolveStoreKind} from "../common/storeKinds";
+import {attachedOptionGroupIds, loadItemOptionGroups} from "../services/store/menuOptionService";
+import type {StoreOptionGroup} from "../services/store/optionGroupPolicy";
 
 export type PublicCatalogData = Record<string, unknown>;
 type Data = PublicCatalogData;
@@ -54,11 +57,23 @@ function publicStoreSearchSummary(
   };
 }
 
+/*
+ * Restaurant items carry their option groups so the customer item page can
+ * show them without reading private store data. Checkout never trusts this
+ * copy; it re-reads the groups to price the order.
+ */
+async function itemOptionGroups(data: Data, store: Data): Promise<StoreOptionGroup[]> {
+  if (resolveStoreKind(store.storeKind) !== "restaurant") return [];
+  return loadItemOptionGroups(text(data.storeId), attachedOptionGroupIds(data.optionGroupIds));
+}
+
 function publicProduct(
   data: Data,
   productId: string,
   store: Data,
+  optionGroups: StoreOptionGroup[],
 ) {
+  const storeKind = resolveStoreKind(store.storeKind);
   return {
     id: productId,
     storeId: text(data.storeId),
@@ -84,6 +99,20 @@ function publicProduct(
     reviewCount: Math.max(0, Math.floor(number(data.reviewCount))),
     soldCount: Math.max(0, Math.floor(number(data.soldCount))),
     promotion: data.promotion ?? null,
+    storeKind,
+    optionGroups: optionGroups.map((group) => ({
+      id: group.id,
+      name: group.name,
+      minSelections: group.minSelections,
+      maxSelections: group.maxSelections,
+      choices: group.choices.map((choice) => ({
+        id: choice.id,
+        name: choice.name,
+        price: choice.price,
+        available: choice.available,
+      })),
+    })),
+    allowSpecialInstructions: storeKind === "restaurant" && data.allowSpecialInstructions !== false,
     searchTokens: createCatalogSearchTokens([
       data.name,
       data.description,
@@ -150,7 +179,7 @@ export async function synchronizeProductPublicProfile(
   }
 
   await db.collection("productPublicProfiles").doc(productId).set(
-    publicProduct(product, productId, store),
+    publicProduct(product, productId, store, await itemOptionGroups(product, store)),
   );
 }
 
@@ -256,7 +285,12 @@ export async function synchronizeStoreProductPublicProfiles(
       }
       batch.set(
         db.collection("productPublicProfiles").doc(document.id),
-        publicProduct(document.data() as Data, document.id, store),
+        publicProduct(
+          document.data() as Data,
+          document.id,
+          store,
+          await itemOptionGroups(document.data() as Data, store),
+        ),
       );
 
       /* A store may be activated after its images finished processing. */
@@ -304,6 +338,7 @@ function storeSearchSummaryChanged(
     "schedule",
     "isApproved",
     "isActive",
+    "storeKind",
   ];
 
   return fields.some((field) =>

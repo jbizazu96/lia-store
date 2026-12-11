@@ -36,6 +36,7 @@ import { CustomerPageSkeleton } from "@/components/customer/ui/CustomerPageSkele
 import { OrderHelpSection } from "@/components/customer/orders/OrderHelpSection";
 import { StoreReviewPrompt } from "@/components/customer/orders/StoreReviewPrompt";
 import { DeliveryProofCard } from "@/components/customer/orders/DeliveryProofCard";
+import { CartLineChoices } from "@/components/customer/cart/CartLineChoices";
 import { useCart } from "@/context/CartContext";
 import { useConfirmation } from "@/context/ConfirmationContext";
 import { useSuccessToast } from "@/context/SuccessToastContext";
@@ -461,7 +462,7 @@ export default function OrderDetailPage({params}: OrderPageProps) {
               const price = formatOrderPrice(item.price);
               const totalPrice = formatOrderPrice(item.price * item.quantity);
               return (
-                <div key={item.id} className="flex items-center gap-3 py-2 border-b border-gray-100 last:border-0">
+                <div key={item.lineId || item.id} className="flex items-center gap-3 py-2 border-b border-gray-100 last:border-0">
                   <div className="relative w-14 h-14 rounded-lg overflow-hidden flex-shrink-0 bg-white border border-gray-100">
                     {item.imageUrl ? (
                       <Image
@@ -484,6 +485,10 @@ export default function OrderDetailPage({params}: OrderPageProps) {
                     {item.size && item.size.value > 0 && (
                       <p className="text-xs text-gray-400">{item.size.value} {item.size.unit}</p>
                     )}
+                    <CartLineChoices
+                      choices={item.choices}
+                      specialInstructions={item.specialInstructions}
+                    />
                     <p className="text-xs text-gray-500">Qty: {item.quantity}</p>
                   </div>
                   <div className="text-right">

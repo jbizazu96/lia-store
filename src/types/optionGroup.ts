@@ -46,3 +46,107 @@ export function optionGroupRule(group: Pick<OptionGroup, "minSelections" | "maxS
   if (min === max) return `Required · pick ${min}`;
   return `Required · pick ${min} to ${max}`;
 }
+
+/*
+|--------------------------------------------------------------------------
+| Customer Side
+|--------------------------------------------------------------------------
+|
+| What customers see on a restaurant item, and what goes in their cart.
+| Checkout re-reads the restaurant's groups and recomputes every price.
+|
+*/
+
+export interface MenuOptionChoice {
+  id: string;
+  name: string;
+  price: number;
+  available: boolean;
+}
+
+export interface MenuOptionGroup {
+  id: string;
+  name: string;
+  minSelections: number;
+  maxSelections: number;
+  choices: MenuOptionChoice[];
+}
+
+/* One picked choice on a cart line. Names and prices are for display. */
+export interface CartItemChoice {
+  groupId: string;
+  choiceId: string;
+  groupName: string;
+  name: string;
+  price: number;
+}
+
+function wholeNumber(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isInteger(value) ? value : fallback;
+}
+
+/* Reads groups from the public product copy defensively. */
+export function mapMenuOptionGroups(value: unknown): MenuOptionGroup[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((raw) => {
+    if (!raw || typeof raw !== "object") return [];
+    const group = raw as Record<string, unknown>;
+    if (typeof group.id !== "string" || !group.id) return [];
+    const choices = Array.isArray(group.choices) ? group.choices.flatMap((rawChoice) => {
+      if (!rawChoice || typeof rawChoice !== "object") return [];
+      const choice = rawChoice as Record<string, unknown>;
+      if (typeof choice.id !== "string" || !choice.id || typeof choice.name !== "string") return [];
+      return [{
+        id: choice.id,
+        name: choice.name,
+        price: typeof choice.price === "number" && Number.isFinite(choice.price) ? Math.max(0, choice.price) : 0,
+        available: choice.available !== false,
+      }];
+    }) : [];
+    if (choices.length === 0) return [];
+    return [{
+      id: group.id,
+      name: typeof group.name === "string" && group.name ? group.name : "Options",
+      minSelections: Math.max(0, wholeNumber(group.minSelections, 0)),
+      maxSelections: Math.max(1, wholeNumber(group.maxSelections, 1)),
+      choices,
+    }];
+  });
+}
+
+/* A required group whose every choice is sold out blocks ordering. */
+export function hasBlockedRequiredGroup(groups: MenuOptionGroup[]): boolean {
+  return groups.some((group) =>
+    group.minSelections > 0 &&
+    group.choices.filter((choice) => choice.available).length < group.minSelections,
+  );
+}
+
+/* Extra price of the picked choices, in dollars. */
+export function choicesExtraPrice(choices: Pick<CartItemChoice, "price">[]): number {
+  return Math.round(choices.reduce((total, choice) => total + choice.price * 100, 0)) / 100;
+}
+
+/*
+ * Cart lines are keyed by product plus choices plus note, so "Jollof with
+ * beef" and "Jollof with chicken" are separate lines. Items without
+ * choices keep the product ID as their key, exactly as before.
+ */
+export function cartLineId(productId: string, choices: Pick<CartItemChoice, "groupId" | "choiceId">[], note = ""): string {
+  const trimmed = note.trim();
+  if (choices.length === 0 && !trimmed) return productId;
+  const key = [
+    ...choices.map((choice) => `${choice.groupId}:${choice.choiceId}`).sort(),
+    trimmed.toLowerCase(),
+  ].join("|");
+  /* FNV-1a, twice with different seeds, for a short stable key. */
+  const hash = (seed: number) => {
+    let value = seed;
+    for (let index = 0; index < key.length; index += 1) {
+      value ^= key.charCodeAt(index);
+      value = Math.imul(value, 16777619) >>> 0;
+    }
+    return value.toString(36);
+  };
+  return `${productId}--${hash(2166136261)}${hash(374761393)}`;
+}

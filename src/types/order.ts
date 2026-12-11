@@ -100,6 +100,9 @@ export interface OrderItem {
       unit: string;
     } | null;
 
+  /* Restaurant lines: set when the same dish appears on several lines. */
+  lineId?: string;
+
   /* Restaurant choices copied at purchase time, e.g. Beef, Plantain. */
   choices?: OrderItemChoice[];
 

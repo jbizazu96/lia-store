@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import {checkoutLineKey} from "../checkout/checkoutPaymentTypes";
 
 import type {
   CheckoutPaymentAddressInput,
@@ -52,6 +53,8 @@ export interface StripeTaxLineSnapshot {
   reference: string;
   type: StripeTaxLineType;
   productId: string | null;
+  /* Set when a product appears on several lines (restaurant choices). */
+  lineId?: string;
   taxCategoryId: string | null;
   stripeTaxCode: string;
   amount: number;
@@ -203,7 +206,8 @@ export async function createStripeTaxCalculation(
     input.items.map((item) => ({
       amount: item.lineTotalAmount,
       quantity: item.quantity,
-      reference: `product:${item.productId}`,
+      /* Line key: the product, or lineId when a dish appears on several lines. */
+      reference: `product:${checkoutLineKey(item)}`,
       tax_behavior: "exclusive",
       tax_code: item.stripeTaxCode,
       metadata: {
@@ -260,16 +264,17 @@ export async function createStripeTaxCalculation(
         {limit: 100}
       )).data
     : calculation.line_items?.data ?? [];
-  const sourceItems = new Map(input.items.map((item) => [item.productId, item]));
+  const sourceItems = new Map(input.items.map((item) => [checkoutLineKey(item), item]));
   const snapshots: StripeTaxLineSnapshot[] = calculatedLines.map((line) => {
-    const productId = line.reference.startsWith("product:")
+    const lineKey = line.reference.startsWith("product:")
       ? line.reference.slice("product:".length)
       : null;
-    const source = productId ? sourceItems.get(productId) : undefined;
+    const source = lineKey ? sourceItems.get(lineKey) : undefined;
     return {
       reference: line.reference,
       type: referenceType(line.reference),
-      productId,
+      productId: source?.productId ?? lineKey,
+      ...(source?.lineId ? {lineId: source.lineId} : {}),
       taxCategoryId: source?.taxCategoryId ?? null,
       stripeTaxCode: line.tax_code,
       amount: line.amount,
@@ -303,7 +308,8 @@ export async function createStripeTaxCalculation(
 
   const productTaxById = new Map<string, StripeTaxLineSnapshot>();
   snapshots.forEach((snapshot) => {
-    if (snapshot.productId) productTaxById.set(snapshot.productId, snapshot);
+    /* Keyed by line key, which is the product ID for every grocery line. */
+    if (snapshot.productId) productTaxById.set(snapshot.lineId ?? snapshot.productId, snapshot);
   });
   if (productTaxById.size !== input.items.length) {
     throw new StripeTaxCalculationError("Stripe Tax did not classify every product in this checkout.");

@@ -2,6 +2,7 @@
 
 import {useState} from "react";
 import {AnimatePresence} from "framer-motion";
+import {CartLineChoices} from "@/components/customer/cart/CartLineChoices";
 import Image from "next/image";
 import {Info, Store} from "lucide-react";
 import {
@@ -67,7 +68,7 @@ export function OrderSummary({
           const productName =
             formatProductName(item.name);
           return (
-            <div key={item.id} className="flex items-center gap-3 py-2 border-b border-gray-100 last:border-0">
+            <div key={item.lineId || item.id} className="flex items-center gap-3 py-2 border-b border-gray-100 last:border-0">
               <div className="relative w-12 h-12 rounded-lg overflow-hidden flex-shrink-0 bg-white border border-gray-100">
                 {item.imageUrl ? (
                   <Image
@@ -88,6 +89,10 @@ export function OrderSummary({
                 <p className="font-sans text-sm font-semibold text-gray-900 truncate">
                   {productName}
                 </p>
+                <CartLineChoices
+                  choices={item.choices}
+                  specialInstructions={item.specialInstructions}
+                />
                 <p className="text-xs text-gray-500">Qty: {item.quantity}</p>
               </div>
               

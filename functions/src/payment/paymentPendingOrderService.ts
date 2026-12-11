@@ -60,6 +60,7 @@ import type {
   StripeTaxLineSnapshot,
 } from "./tax/stripeTaxCalculationService";
 import {createCatalogSearchTokens} from "../services/catalog/catalogSearchTokens";
+import {checkoutLineKey} from "./checkout/checkoutPaymentTypes";
 import type {ScheduledFulfillmentSnapshot} from "../orders/scheduledFulfillmentService";
 
 
@@ -393,7 +394,7 @@ async function createPaymentPendingOrder(
       items:
         input.checkoutData.items.map(
           (item) => {
-            const itemTax = input.productTaxById.get(item.productId);
+            const itemTax = input.productTaxById.get(checkoutLineKey(item));
             if (!itemTax) {
               throw new PaymentPendingOrderError(
                 "ORDER_CREATE_FAILED",
@@ -440,6 +441,29 @@ async function createPaymentPendingOrder(
               taxBehavior: itemTax.taxBehavior,
 
               taxBreakdown: itemTax.breakdown,
+
+              /*
+                Restaurant lines. id stays the product ID so stock,
+                reviews, and repeat orders keep working.
+              */
+              ...(item.lineId ? {lineId: item.lineId} : {}),
+
+              ...(item.choices?.length
+                ? {
+                    choices: item.choices.map((choice) => ({
+                      groupId: choice.groupId,
+                      choiceId: choice.choiceId,
+                      groupName: choice.groupName,
+                      name: choice.name,
+                      price: centsToDollars(choice.priceAmount),
+                      priceAmount: choice.priceAmount,
+                    })),
+                  }
+                : {}),
+
+              ...(item.specialInstructions
+                ? {specialInstructions: item.specialInstructions}
+                : {}),
             };
           }
         ),

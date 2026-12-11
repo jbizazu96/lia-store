@@ -19,6 +19,8 @@
 */
 
 import type { Promotion } from "./promotion";
+import type { StoreKind } from "@/config/storeKinds";
+import type { MenuOptionGroup } from "./optionGroup";
 
 
 
@@ -347,6 +349,12 @@ export interface Product {
 
   /** Restaurant menu items: let customers add a short note. */
   allowSpecialInstructions?: boolean;
+
+  /** Customer catalog: the store's kind. Restaurant items open the item page. */
+  storeKind?: StoreKind;
+
+  /** Customer catalog: the item's option groups, in display order. */
+  optionGroups?: MenuOptionGroup[];
 
   /**
    * Audit timestamps stored as ISO strings.

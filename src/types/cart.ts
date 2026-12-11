@@ -9,6 +9,8 @@
 |
 */
 
+import type {CartItemChoice} from "./optionGroup";
+
 export interface CartItem {
   id: string;
 
@@ -41,4 +43,17 @@ export interface CartItem {
     value: number;
     unit: string;
   };
+  /*
+   * Restaurant lines: the line key, picked choices, and note. Items
+   * without choices have no lineId and are keyed by product ID as before.
+   * price already includes the choices; checkout recomputes it.
+   */
+  lineId?: string;
+  choices?: CartItemChoice[];
+  specialInstructions?: string;
+}
+
+/* The key a cart line is stored under. */
+export function cartLineKey(item: Pick<CartItem, "id" | "lineId">): string {
+  return item.lineId || item.id;
 }
