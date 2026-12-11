@@ -31,6 +31,7 @@ import type {
 } from "react";
 
 import Link from "next/link";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 import {
   DollarSign,
@@ -162,6 +163,7 @@ export function ProductForm({
   submitLabel,
   successMessage,
 }: ProductFormProps) {
+  const wording = useStoreWording();
   const categories = useProductCategories();
   const {
     confirm,
@@ -241,13 +243,13 @@ export function ProductForm({
       setSizeUnits(() => {
         const existingUnit = initialData?.size?.unit;
         return existingUnit && !units.some((unit) => unit.value === existingUnit)
-          ? [{value: existingUnit, label: `${existingUnit} (existing product)`}, ...units]
+          ? [{value: existingUnit, label: `${existingUnit} (existing ${wording.item})`}, ...units]
           : units;
       });
       if (!initialData?.size?.unit && units.length === 0) setSizeUnit("");
     }).catch(() => undefined);
     return () => { active = false; };
-  }, [initialData?.size?.unit]);
+  }, [initialData?.size?.unit, wording.item]);
 
   useEffect(() => {
     let active = true;
@@ -257,14 +259,14 @@ export function ProductForm({
       })
       .catch(() => {
         if (active) setTaxConfigurationError(
-          "Tax classifications could not be loaded. Retry before making this product available."
+          `Tax classifications could not be loaded. Retry before making this ${wording.item} available.`
         );
       })
       .finally(() => {
         if (active) setTaxConfigurationLoading(false);
       });
     return () => { active = false; };
-  }, []);
+  }, [wording.item]);
 
   const selectedCategoryTaxConfiguration = taxConfiguration.categories.find(
     (category) => category.categoryId === formData.category,
@@ -562,7 +564,7 @@ export function ProductForm({
       !formData.name.trim()
     ) {
       setValidationError(
-        "Product name is required."
+        `${wording.Item} name is required.`
       );
 
       return;
@@ -581,8 +583,8 @@ export function ProductForm({
     if (formData.isAvailable && !selectedTaxCategoryId) {
       setValidationError(
         allowedTaxClassifications.length > 0
-          ? "Confirm the product tax classification before making it available."
-          : "LIA Admin must map this product category to a tax classification before the product can be made available."
+          ? `Confirm the ${wording.item} tax classification before making it available.`
+          : `LIA Admin must map this ${wording.item} category to a tax classification before the ${wording.item} can be made available.`
       );
       return;
     }
@@ -601,7 +603,7 @@ export function ProductForm({
       formData.stock < 0
     ) {
       setValidationError(
-        "Stock cannot be negative."
+        `${wording.stockQuantity} cannot be negative.`
       );
 
       return;
@@ -626,7 +628,7 @@ export function ProductForm({
       !frontImage
     ) {
       setValidationError(
-        "Please upload the front product image."
+        wording.uploadFrontImage
       );
 
       return;
@@ -642,10 +644,10 @@ export function ProductForm({
       const confirmed =
         await confirm({
           title:
-            "Save product changes?",
+            `Save ${wording.item} changes?`,
 
           message:
-            "Your product updates will be visible after saving.",
+            `Your ${wording.item} updates will be visible after saving.`,
 
           confirmLabel:
             "Save changes",
@@ -741,8 +743,8 @@ export function ProductForm({
 
           altText:
             image.role === "front"
-              ? "Front view of product"
-              : "Back label of product",
+              ? wording.frontImageAlt
+              : wording.backImageAlt,
 
           position,
 
@@ -829,7 +831,7 @@ export function ProductForm({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">
-              Product Name *
+              {wording.ItemTitle} Name *
             </label>
 
             <input
@@ -849,7 +851,7 @@ export function ProductForm({
                 loading
               }
               className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 focus:border-transparent focus:ring-2 focus:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-60"
-              placeholder="e.g., Jollof Rice Mix"
+              placeholder={wording.namePlaceholder}
               required
             />
           </div>
@@ -927,7 +929,7 @@ export function ProductForm({
               </div>
             ) : needsTaxConfirmation ? (
               <div className="mt-3 space-y-2">
-                <p className="text-sm leading-6 text-slate-600">Choose the option that best describes this product. This is used to calculate sales tax and is not a browsing category.</p>
+                <p className="text-sm leading-6 text-slate-600">Choose the option that best describes this {wording.item}. This is used to calculate sales tax and is not a browsing category.</p>
                 {allowedTaxClassifications.map((classification) => (
                   <label key={classification.id} className={`flex cursor-pointer items-start gap-3 rounded-xl border bg-white p-3 ${selectedTaxCategoryId === classification.id ? "border-orange-400 ring-1 ring-orange-200" : "border-slate-200"}`}>
                     <input
@@ -957,7 +959,7 @@ export function ProductForm({
 
         {/* Brand and SKU */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
+          {wording.showsBrand && <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">
               Brand
             </label>
@@ -982,7 +984,7 @@ export function ProductForm({
               className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 focus:ring-2 focus:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-60"
               placeholder="e.g., Maggi"
             />
-          </div>
+          </div>}
 
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">
@@ -1006,7 +1008,7 @@ export function ProductForm({
                 loading
               }
               className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 uppercase focus:ring-2 focus:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-60"
-              placeholder="e.g., MAG-JOL-001"
+              placeholder={wording.skuPlaceholder}
             />
           </div>
         </div>
@@ -1034,7 +1036,7 @@ export function ProductForm({
             }
             rows={3}
             className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 focus:border-transparent focus:ring-2 focus:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-60"
-            placeholder="Describe the product..."
+            placeholder={wording.descriptionPlaceholder}
           />
         </div>
 
@@ -1079,7 +1081,7 @@ export function ProductForm({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">
-              Stock Quantity *
+              {wording.stockQuantity} *
             </label>
 
             <div className="relative">
@@ -1111,7 +1113,7 @@ export function ProductForm({
 
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">
-              Size Value
+              {wording.sizeValue}
             </label>
 
             <div className="relative">
@@ -1142,7 +1144,7 @@ export function ProductForm({
 
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">
-              Size Unit
+              {wording.sizeUnit}
             </label>
 
             <select

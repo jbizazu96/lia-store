@@ -1,4 +1,5 @@
 "use client";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 /*
 |--------------------------------------------------------------------------
@@ -90,6 +91,7 @@ export function ProductPromotionSection({
   promotion,
   onChange,
 }: ProductPromotionSectionProps) {
+  const wording = useStoreWording();
   /*
   |--------------------------------------------------------------------------
   | Helpers
@@ -264,7 +266,7 @@ export function ProductPromotionSection({
 
           <div>
             <p className="font-medium text-gray-800">
-              Product Promotion
+              {wording.ItemTitle} Promotion
             </p>
 
             <p className="text-xs text-gray-500">

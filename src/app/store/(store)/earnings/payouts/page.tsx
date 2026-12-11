@@ -1,4 +1,5 @@
 "use client";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 import Link from "next/link";
 import {
@@ -31,6 +32,7 @@ function statusClass(status: StoreWorkspacePayout["status"]): string {
  * so opening the page stays fast as a store's transfer history grows.
  */
 export default function StorePayoutHistoryPage() {
+  const wording = useStoreWording();
   const [payouts, setPayouts] = useState<StoreWorkspacePayout[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [selectedPayout, setSelectedPayout] = useState<StoreWorkspacePayout | null>(null);
@@ -91,7 +93,7 @@ export default function StorePayoutHistoryPage() {
         </Link>
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Payout History</h1>
-          <p className="text-sm text-gray-500">Your store&apos;s completed and pending earnings.</p>
+          <p className="text-sm text-gray-500">Your {wording.business}&apos;s completed and pending earnings.</p>
         </div>
       </div>
 

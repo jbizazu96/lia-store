@@ -1,4 +1,5 @@
 "use client";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 /*
 |--------------------------------------------------------------------------
@@ -35,6 +36,7 @@ import { useConfirmation } from "@/context/ConfirmationContext";
 import { useSuccessToast } from "@/context/SuccessToastContext";
 
 export default function StoreNotificationsPage() {
+  const wording = useStoreWording();
   const { user } = useAuth();
   const router = useRouter();
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -85,7 +87,7 @@ export default function StoreNotificationsPage() {
 
     const confirmed = await confirm({
       title: "Clear all notifications?",
-      message: "All store notifications will be permanently removed.",
+      message: `All ${wording.business} notifications will be permanently removed.`,
       confirmLabel: "Clear all",
       cancelLabel: "Keep notifications",
       destructive: true,
@@ -258,7 +260,7 @@ export default function StoreNotificationsPage() {
             </div>
             <h3 className="text-xl font-bold text-gray-800 mb-2">No notifications yet</h3>
             <p className="text-gray-500 text-sm max-w-sm mx-auto">
-              You&apos;ll receive notifications here when customers place new orders or when there are important store updates.
+              You&apos;ll receive notifications here when customers place new orders or when there are important {wording.business} updates.
             </p>
             <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
               <button

@@ -1,4 +1,5 @@
 "use client";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 /*
   Store Order Detail Page
@@ -60,6 +61,7 @@ interface OrderDetailsPageProps {
 }
 
 export default function OrderDetailsPage({params}: OrderDetailsPageProps) {
+  const wording = useStoreWording();
   const {entry} = useStoreWorkspace();
   const staffUser = entry?.access.role === "staff";
   const readOnly = staffUser && entry.access.permissions.orders === "read";
@@ -191,7 +193,7 @@ export default function OrderDetailsPage({params}: OrderDetailsPageProps) {
             </span>
             <span className="text-sm text-gray-400">
               <Store className="w-3.5 h-3.5 inline mr-1" />
-              {order.items.length} products · {order.items.reduce((total, item) => total + Math.max(0, item.quantity || 0), 0)} units
+              {order.items.length} {wording.items} · {order.items.reduce((total, item) => total + Math.max(0, item.quantity || 0), 0)} units
             </span>
           </div>
         </div>
@@ -282,7 +284,7 @@ export default function OrderDetailsPage({params}: OrderDetailsPageProps) {
                             src={item.imageUrl}
                             alt={
                               formatProductName(
-                                item.name || "Ordered product"
+                                item.name || `Ordered ${wording.item}`
                               )
                             }
                             fill
@@ -340,7 +342,7 @@ export default function OrderDetailsPage({params}: OrderDetailsPageProps) {
               {order.fulfillmentType === "pickup" && (
                 <div className="flex items-start gap-3">
                   <MapPin className="w-4 h-4 text-orange-500 mt-0.5" />
-                  <span className="font-medium text-orange-700">Customer will pick up at the store</span>
+                  <span className="font-medium text-orange-700">Customer will pick up at the {wording.business}</span>
                 </div>
               )}
             </div>
@@ -348,10 +350,10 @@ export default function OrderDetailsPage({params}: OrderDetailsPageProps) {
 
           {/* Financial details are owner-only. */}
           {!staffUser && <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-            <h3 className="font-bold text-gray-800 mb-4">Store Accounting</h3>
+            <h3 className="font-bold text-gray-800 mb-4">{wording.Business} Accounting</h3>
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
-                <span className="text-gray-500">Subtotal (Products)</span>
+                <span className="text-gray-500">Subtotal ({wording.Items})</span>
                 <span className="text-gray-800">{formatOrderCurrency(order.storeFinancials?.merchandiseSubtotal ?? order.pricing.subtotal)}</span>
               </div>
               {/* ✅ DELIVERY FEE REMOVED - Handled by LIA */}
@@ -360,15 +362,15 @@ export default function OrderDetailsPage({params}: OrderDetailsPageProps) {
                 <span className="text-gray-800">{formatOrderCurrency(order.storeFinancials?.salesTax ?? order.pricing.tax)}</span>
               </div>
               <div className="flex justify-between border-t border-gray-100 pt-2 text-sm font-medium">
-                <span className="text-gray-600">Gross store amount</span>
+                <span className="text-gray-600">Gross {wording.business} amount</span>
                 <span>{formatOrderCurrency(order.storeFinancials?.grossStoreAmount ?? order.pricing.subtotal + order.pricing.tax)}</span>
               </div>
               {order.storeFinancials?.liaCommission !== null && order.storeFinancials?.liaCommission !== undefined && <div className="flex justify-between text-sm"><span className="text-gray-500">LIA commission</span><span className="text-red-600">−{formatOrderCurrency(order.storeFinancials.liaCommission)}</span></div>}
               {Boolean(order.storeFinancials?.storeRefundReversal) && <div className="flex justify-between text-sm"><span className="text-gray-500">Refund adjustment</span><span className="text-red-600">−{formatOrderCurrency(order.storeFinancials?.storeRefundReversal ?? 0)}</span></div>}
-              {Boolean(order.storeFinancials?.refundedMerchandise) && <div className="flex justify-between text-xs"><span className="text-gray-500">Refunded merchandise</span><span>{formatOrderCurrency(order.storeFinancials?.refundedMerchandise ?? 0)}</span></div>}
+              {Boolean(order.storeFinancials?.refundedMerchandise) && <div className="flex justify-between text-xs"><span className="text-gray-500">Refunded {wording.merchandise}</span><span>{formatOrderCurrency(order.storeFinancials?.refundedMerchandise ?? 0)}</span></div>}
               {Boolean(order.storeFinancials?.refundedSalesTax) && <div className="flex justify-between text-xs"><span className="text-gray-500">Refunded sales tax</span><span>{formatOrderCurrency(order.storeFinancials?.refundedSalesTax ?? 0)}</span></div>}
               <div className="flex justify-between text-lg font-bold pt-2 border-t border-gray-200">
-                <span className="text-gray-800">Net store earning</span>
+                <span className="text-gray-800">Net {wording.business} earning</span>
                 <span className="text-green-600">{order.storeFinancials?.netStoreEarning === null || order.storeFinancials?.netStoreEarning === undefined ? "Pending completion" : formatOrderCurrency(order.storeFinancials.netStoreEarning)}</span>
               </div>
               <div className="mt-3 space-y-1 rounded-lg bg-gray-50 p-3 text-xs text-gray-600">

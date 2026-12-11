@@ -31,6 +31,7 @@ import {
 } from "next/navigation";
 
 import Link from "next/link";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 import {
   ArrowLeft,
@@ -98,6 +99,7 @@ export default function EditProductPage({
 }: EditProductPageProps) {
   const {showSuccess} = useSuccessToast();
   const {confirm} = useConfirmation();
+  const wording = useStoreWording();
   const {
     productId,
   } = use(params);
@@ -193,7 +195,7 @@ export default function EditProductPage({
                 setProduct(null);
 
                 setError(
-                  "Product not found."
+                  `${wording.Item} not found.`
                 );
               }
 
@@ -212,7 +214,7 @@ export default function EditProductPage({
                 setProduct(null);
 
                 setError(
-                  "You do not have permission to edit this product."
+                  `You do not have permission to edit this ${wording.item}.`
                 );
               }
 
@@ -256,7 +258,7 @@ export default function EditProductPage({
               setProduct(null);
 
               setError(
-                "Failed to load product."
+                `Failed to load ${wording.item}.`
               );
             }
           } finally {
@@ -274,6 +276,7 @@ export default function EditProductPage({
   }, [
     productId,
     router,
+    wording,
   ]);
 
   /*
@@ -320,7 +323,7 @@ async ({
 
   if (!frontWillRemain) {
     setError(
-      "A front product image is required."
+      wording.frontImageRequired
     );
 
     return;
@@ -548,7 +551,7 @@ async ({
     );
 
     showSuccess(
-      "Product updated successfully."
+      `${wording.Item} updated successfully.`
     );
 
     router.push(
@@ -563,7 +566,7 @@ async ({
     setError(
       submitError instanceof Error
         ? submitError.message
-        : "Failed to update product. Please try again."
+        : `Failed to update ${wording.item}. Please try again.`
     );
   } finally {
     setSubmitting(
@@ -585,10 +588,10 @@ async ({
       }
 
       const confirmed = await confirm({
-        title: "Archive product?",
-        message: "This product will be removed from the active catalog while its order and inventory history are preserved.",
-        confirmLabel: "Archive product",
-        cancelLabel: "Keep product",
+        title: `Archive ${wording.item}?`,
+        message: wording.archiveMessage,
+        confirmLabel: `Archive ${wording.item}`,
+        cancelLabel: `Keep ${wording.item}`,
         destructive: true,
       });
 
@@ -604,7 +607,7 @@ async ({
           product.id
         );
 
-        showSuccess("Product deleted successfully.");
+        showSuccess(`${wording.Item} deleted successfully.`);
 
         router.push(
           "/store/products"
@@ -616,7 +619,7 @@ async ({
         );
 
         setError(
-          "Failed to delete product. Please try again."
+          `Failed to delete ${wording.item}. Please try again.`
         );
       } finally {
         setDeleting(false);
@@ -632,7 +635,7 @@ async ({
   if (loading) {
     return (
       <BrandedLoader
-        message="Loading Product Details"
+        message={`Loading ${wording.ItemTitle} Details`}
       />
     );
   }
@@ -648,14 +651,14 @@ async ({
       <div className="py-12 text-center">
         <p className="text-gray-500">
           {error ??
-            "Product not found."}
+            `${wording.Item} not found.`}
         </p>
 
         <Link
           href="/store/products"
           className="mt-4 inline-block text-orange-600 hover:text-orange-700"
         >
-          Back to Products
+          Back to {wording.catalog}
         </Link>
       </div>
     );
@@ -675,14 +678,14 @@ async ({
           <Link
             href="/store/products"
             className="rounded-xl p-2 transition hover:bg-gray-100"
-            aria-label="Back to products"
+            aria-label={`Back to ${wording.catalog.toLowerCase()}`}
           >
             <ArrowLeft className="h-5 w-5 text-gray-500" />
           </Link>
 
           <div>
             <h1 className="text-2xl font-bold text-gray-800">
-              Edit Product
+              Edit {wording.ItemTitle}
             </h1>
 
             <p className="text-sm text-gray-500">
@@ -699,7 +702,7 @@ async ({
             submitting
           }
           className="flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-          aria-label="Delete product"
+          aria-label={`Delete ${wording.item}`}
         >
           <Trash2 className="h-4 w-4" />
 

@@ -1,4 +1,5 @@
 "use client";
+import {useStoreWording} from "@/hooks/useStoreWording";
 import {PageContentSkeleton} from "@/components/ui/PageContentSkeleton";
 import dynamic from "next/dynamic";
 import {useState, useEffect} from "react";
@@ -22,6 +23,7 @@ import {startStorePerformanceTrace} from "@/services/performance/storePerformanc
 const PayoutDetailModal = dynamic(() => import("@/components/store/earnings/PayoutDetailModal").then((module) => module.PayoutDetailModal));
 
 export default function EarningsPage() {
+  const wording = useStoreWording();
   const [stats, setStats] = useState({
     totalEarnings: 0,
     grossStoreEarnings: 0,
@@ -78,7 +80,7 @@ export default function EarningsPage() {
         setError(!navigator.onLine
           ? {title: "You’re offline", message: "Internet connection is required to load current earnings."}
           : code.includes("permission-denied")
-            ? {title: "Earnings access unavailable", message: "Your store account does not currently have permission to view financial data."}
+            ? {title: "Earnings access unavailable", message: `Your ${wording.business} account does not currently have permission to view financial data.`}
             : {title: "Earnings could not be loaded", message: "A temporary server problem prevented current totals from loading. Your balances have not been replaced with zero."});
       } finally {
         trace.stop({result});
@@ -87,7 +89,7 @@ export default function EarningsPage() {
     };
 
     fetchData();
-  }, [reloadKey]);
+  }, [reloadKey, wording]);
 
   /* ==========================================
      LOADING STATE - WHITE BRANDED LOADER
@@ -105,9 +107,9 @@ export default function EarningsPage() {
     const rows = [
       ["Metric", "USD"],
       ["Timezone", stats.timeZone],
-      ["Gross merchandise sales", stats.grossMerchandiseSales.toFixed(2)],
-      ["Sales tax passed to store", stats.salesTax.toFixed(2)],
-      ["Gross store earnings", stats.grossStoreEarnings.toFixed(2)],
+      [`Gross ${wording.merchandiseSales}`, stats.grossMerchandiseSales.toFixed(2)],
+      [`Sales tax passed to ${wording.business}`, stats.salesTax.toFixed(2)],
+      [`Gross ${wording.business} earnings`, stats.grossStoreEarnings.toFixed(2)],
       ["LIA commission", stats.storeCommission.toFixed(2)],
       ["Completed refund deductions", stats.refundDeductions.toFixed(2)],
       ["Net lifetime earnings", stats.totalEarnings.toFixed(2)],
@@ -206,12 +208,12 @@ export default function EarningsPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-2xl bg-white p-6 shadow-sm">
-          <h3 className="font-bold text-gray-800">Store earnings reconciliation</h3>
-          <p className="mt-1 text-xs leading-5 text-gray-500">The store receives merchandise and sales tax, less LIA commission and completed store refund reversals. Stripe processing fees are paid entirely by LIA.</p>
+          <h3 className="font-bold text-gray-800">{wording.Business} earnings reconciliation</h3>
+          <p className="mt-1 text-xs leading-5 text-gray-500">The {wording.business} receives {wording.merchandise} and sales tax, less LIA commission and completed {wording.business} refund reversals. Stripe processing fees are paid entirely by LIA.</p>
           <dl className="mt-4 divide-y divide-gray-100 text-sm">
             {[
-              ["Gross merchandise sales", stats.grossMerchandiseSales, false],
-              ["Sales tax passed to store", stats.salesTax, false],
+              [`Gross ${wording.merchandiseSales}`, stats.grossMerchandiseSales, false],
+              [`Sales tax passed to ${wording.business}`, stats.salesTax, false],
               ["LIA commission", stats.storeCommission, true],
               ["Completed refund deductions", stats.refundDeductions, true],
               ["Net lifetime earnings", stats.totalEarnings, false],
@@ -293,7 +295,7 @@ export default function EarningsPage() {
                 ? "Your Stripe account is connected and enabled for payouts. Stripe controls the final bank payout timing."
                 : stats.stripe.requiresAction
                   ? "Stripe needs additional information before payouts can continue."
-                  : "Complete Stripe setup before store payouts can be received."}
+                  : `Complete Stripe setup before ${wording.business} payouts can be received.`}
             </p>
             <Link
               href="/store/settings?section=payment"

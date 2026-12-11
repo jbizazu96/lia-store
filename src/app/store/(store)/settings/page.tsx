@@ -49,6 +49,7 @@ const AccountSupportForm = dynamic(() => import("@/components/support/AccountSup
 const StoreStaffSection = dynamic(() => import("@/components/store/settings/StoreStaffSection").then((module) => module.StoreStaffSection));
 const FulfillmentSection = dynamic(() => import("@/components/store/settings/FulfillmentSection").then((module) => module.FulfillmentSection));
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
+import { useStoreWording } from "@/hooks/useStoreWording";
 import { useConfirmation } from "@/context/ConfirmationContext";
 import { useSuccessToast } from "@/context/SuccessToastContext";
 
@@ -161,6 +162,7 @@ function mergeSavedSection(
 }
 
 export default function SettingsPage() {
+  const wording = useStoreWording();
   const { showSuccess } = useSuccessToast();
   const router = useRouter();
 
@@ -225,14 +227,14 @@ export default function SettingsPage() {
 
       } catch (error) {
         console.error("Error fetching settings:", error);
-        setLoadError("Store settings could not be loaded. Check your connection and try again.");
+        setLoadError(`${wording.Business} settings could not be loaded. Check your connection and try again.`);
       } finally {
         setLoading(false);
       }
     };
 
     fetchData();
-  }, [reloadKey, router, searchParams]);
+  }, [reloadKey, router, searchParams, wording]);
 
   // Save settings
   const handleSave = async () => {
@@ -244,9 +246,9 @@ export default function SettingsPage() {
       if (activeSection !== "profile" && activeSection !== "business" && activeSection !== "fulfillment" && activeSection !== "notifications") return;
 
       const confirmed = await confirm({
-          title: "Save store changes?",
+          title: `Save ${wording.business} changes?`,
           message: activeSection === "profile"
-            ? "Your updated store profile and location will be saved."
+            ? `Your updated ${wording.business} profile and location will be saved.`
             : activeSection === "business"
               ? "Your updated business information will be saved."
               : activeSection === "fulfillment"
@@ -272,7 +274,7 @@ export default function SettingsPage() {
       } : current);
 
       setSaveMessage("Settings saved successfully! ✅");
-      showSuccess("Store settings saved successfully.");
+      showSuccess(`${wording.Business} settings saved successfully.`);
       setTimeout(() => setSaveMessage(""), 3000);
 
     } catch (error) {
@@ -293,7 +295,7 @@ export default function SettingsPage() {
   }
 
   if (loadError || !storeData || !userData) {
-    return <div className="rounded-xl border border-red-100 bg-white p-8 text-center"><p className="text-sm text-red-700">{loadError ?? "Store settings are unavailable."}</p><button type="button" onClick={() => {setLoading(true); setReloadKey((key) => key + 1);}} className="mt-4 rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white">Try again</button></div>;
+    return <div className="rounded-xl border border-red-100 bg-white p-8 text-center"><p className="text-sm text-red-700">{loadError ?? `${wording.Business} settings are unavailable.`}</p><button type="button" onClick={() => {setLoading(true); setReloadKey((key) => key + 1);}} className="mt-4 rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white">Try again</button></div>;
   }
 
   /*
@@ -310,9 +312,9 @@ export default function SettingsPage() {
     label: string;
     icon: typeof Store;
   }> = [
-    { id: "profile", label: "Store Profile", icon: Store },
+    { id: "profile", label: `${wording.Business} Profile`, icon: Store },
     { id: "business", label: "Business Info", icon: Building },
-    { id: "schedule", label: "Store Schedule", icon: Clock },
+    { id: "schedule", label: `${wording.Business} Schedule`, icon: Clock },
     { id: "fulfillment", label: "Delivery & Pickup", icon: ShoppingBag },
     { id: "payment", label: "Payment & Payouts", icon: CreditCard },
     { id: "notifications", label: "Notifications", icon: Bell },
@@ -329,7 +331,7 @@ export default function SettingsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Settings</h1>
-          <p className="text-gray-500 text-sm">Manage your store and account settings</p>
+          <p className="text-gray-500 text-sm">Manage your {wording.business} and account settings</p>
         </div>
         {(activeSection === "profile" || activeSection === "business" || activeSection === "fulfillment" || activeSection === "notifications") && <button
           type="button"

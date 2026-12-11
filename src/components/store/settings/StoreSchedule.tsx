@@ -15,6 +15,7 @@ import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { useConfirmation } from "@/context/ConfirmationContext";
 import { useSuccessToast } from "@/context/SuccessToastContext";
 import {getStoreScheduleValidationError} from "@/services/store/storeScheduleValidation";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 type ScheduleDay = StoreWorkspaceStore["schedule"][number];
 
@@ -35,6 +36,7 @@ const DEFAULT_SCHEDULE: ScheduleDay[] = [
 ];
 
 export function StoreSchedule({ storeData, setStoreData, storeId }: StoreScheduleProps) {
+  const wording = useStoreWording();
   const { showSuccess } = useSuccessToast();
   const [schedule, setSchedule] = useState<ScheduleDay[]>(DEFAULT_SCHEDULE);
   const [isEditing, setIsEditing] = useState(false);
@@ -89,7 +91,7 @@ export function StoreSchedule({ storeData, setStoreData, storeId }: StoreSchedul
       setSaveSuccess(false);
 
       if (!storeId) {
-        setSaveError("Store ID not found. Please try again.");
+        setSaveError(`${wording.Business} ID not found. Please try again.`);
         return;
       }
       const validationError = getStoreScheduleValidationError(tempSchedule);
@@ -99,7 +101,7 @@ export function StoreSchedule({ storeData, setStoreData, storeId }: StoreSchedul
       }
 
       const confirmed = await confirm({
-        title: "Save store hours?",
+        title: `Save ${wording.business} hours?`,
         message: "Your updated schedule will be visible to customers.",
         confirmLabel: "Save schedule",
         cancelLabel: "Keep editing",
@@ -121,7 +123,7 @@ export function StoreSchedule({ storeData, setStoreData, storeId }: StoreSchedul
       }
 
       setSaveSuccess(true);
-      showSuccess("Store hours updated.");
+      showSuccess(`${wording.Business} hours updated.`);
       setIsEditing(false);
       
       // Hide success message after 3 seconds
@@ -174,7 +176,7 @@ export function StoreSchedule({ storeData, setStoreData, storeId }: StoreSchedul
             <Clock className="w-5 h-5 text-orange-600" />
           </div>
           <div>
-            <h3 className="font-bold text-gray-800">Store Schedule</h3>
+            <h3 className="font-bold text-gray-800">{wording.Business} Schedule</h3>
             <p className="text-sm text-gray-500">Set your weekly operating hours</p>
           </div>
         </div>

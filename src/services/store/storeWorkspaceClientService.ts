@@ -137,6 +137,8 @@ export interface StoreWorkspaceEntry {
     rejectionReason: string | null;
     suspensionReason: string | null;
     approvalRevoked: boolean;
+    /* Missing until the Functions with store kinds are deployed; means grocery. */
+    storeKind?: StoreKind;
   }) | null;
   pendingOrderCount: number;
   access: {

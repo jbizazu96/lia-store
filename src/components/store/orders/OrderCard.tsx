@@ -1,4 +1,5 @@
 "use client";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 /*
 |--------------------------------------------------------------------------
@@ -32,13 +33,14 @@ interface OrderCardProps {
 }
 
 export function OrderCard({order, index, hideFinancials = false}: OrderCardProps) {
+  const wording = useStoreWording();
   const grossStoreAmount = order.storeFinancials?.grossStoreAmount ??
     order.pricing.subtotal + order.pricing.tax;
   const unitCount = order.items.reduce((total, item) => total + Math.max(0, item.quantity || 0), 0);
   const financialAmount = order.storeFinancials?.netStoreEarning ?? grossStoreAmount;
   const financialLabel = order.storeFinancials?.netStoreEarning === null || order.storeFinancials?.netStoreEarning === undefined
-    ? "Gross store amount"
-    : "Net store earning";
+    ? `Gross ${wording.business} amount`
+    : `Net ${wording.business} earning`;
 
   return (
     <Link
@@ -80,11 +82,11 @@ export function OrderCard({order, index, hideFinancials = false}: OrderCardProps
             </div>
             <div className="flex items-center gap-1.5 text-gray-600">
               <Package className="w-4 h-4" />
-              {order.items.length} product{order.items.length === 1 ? "" : "s"} · {unitCount} unit{unitCount === 1 ? "" : "s"}
+              {order.items.length} {order.items.length === 1 ? wording.item : wording.items} · {unitCount} unit{unitCount === 1 ? "" : "s"}
             </div>
             <div className="flex items-center gap-1.5 text-gray-600">
               <MapPin className="w-4 h-4" />
-              {order.fulfillmentType === "pickup" ? "Pickup at store" : order.customer.address || "Address not set"}
+              {order.fulfillmentType === "pickup" ? `Pickup at ${wording.business}` : order.customer.address || "Address not set"}
             </div>
             {/* ✅ Show calculated store total */}
             {!hideFinancials && <div className="flex items-center gap-1.5 text-green-600 font-medium">

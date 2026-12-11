@@ -41,6 +41,7 @@ import {
 } from "@/components/auth/RoleGuard";
 import {customerLogoutService} from "@/services/auth/customerLogoutService";
 import {auth} from "@/lib/firebase";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 interface StoreData {
   id: string;
@@ -60,6 +61,7 @@ function StoreLayoutContent({ children }: { children: React.ReactNode }) {
   const [isMobile, setIsMobile] = useState(false);
   const { user } = useAuth();
   const {entry, loading: workspaceLoading, error: workspaceError, refresh: refreshWorkspace} = useStoreWorkspace();
+  const wording = useStoreWording();
   
   // ✅ Notification dropdown state
   const [showNotifications, setShowNotifications] = useState(false);
@@ -192,7 +194,7 @@ function StoreLayoutContent({ children }: { children: React.ReactNode }) {
   const allNavItems = [
     { name: "Dashboard", icon: LayoutDashboard, href: "/store/dashboard" },
     { name: "Orders", icon: ShoppingBag, href: "/store/store-orders", badge: pendingOrdersCount > 0 ? pendingOrdersCount.toString() : undefined },
-    { name: "Products", icon: Package, href: "/store/products" },
+    { name: wording.catalog, icon: Package, href: "/store/products" },
     { name: "Earnings", icon: DollarSign, href: "/store/earnings" },
     { name: "Analytics", icon: BarChart3, href: "/store/analytics" },
     { name: "Settings", icon: Settings, href: "/store/settings" },
@@ -445,7 +447,7 @@ function StoreLayoutContent({ children }: { children: React.ReactNode }) {
             </div>
             <div className="flex-1 min-w-0">
               <p className="font-semibold text-gray-800 truncate">
-                {storeData?.name || "My Store"}
+                {storeData?.name || `My ${wording.Business}`}
               </p>
               <div className="flex items-center gap-2">
                 <div

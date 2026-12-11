@@ -45,6 +45,7 @@ import type {
   ProductGalleryImageSelection,
   ProductImageRole,
 } from "@/types/productForm";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 /*
 |--------------------------------------------------------------------------
@@ -129,6 +130,10 @@ export function ProductImageGalleryField({
   onChange,
   disabled = false,
 }: ProductImageGalleryFieldProps) {
+  const wording = useStoreWording();
+  const imageRoles = IMAGE_ROLES.map((definition) => definition.role === "front"
+    ? {...definition, title: wording.frontImageTitle}
+    : {...definition, title: wording.backImageTitle, description: wording.backImageDescription});
   /*
   |--------------------------------------------------------------------------
   | Find Image By Role
@@ -366,7 +371,7 @@ export function ProductImageGalleryField({
 
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
-      {IMAGE_ROLES.map(
+      {imageRoles.map(
         (
           imageDefinition
         ) => {

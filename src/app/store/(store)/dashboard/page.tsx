@@ -1,4 +1,5 @@
 "use client";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 /*
 |--------------------------------------------------------------------------
@@ -68,6 +69,7 @@ import {
 */
 
 export default function DashboardPage() {
+  const wording = useStoreWording();
   const router =
     useRouter();
 
@@ -196,7 +198,7 @@ export default function DashboardPage() {
 
     {
       title:
-        "Net Store Earnings",
+        `Net ${wording.Business} Earnings`,
 
       value:
         formatOrderCurrency(
@@ -374,7 +376,7 @@ export default function DashboardPage() {
           </div>
 
           <p className="text-sm font-medium text-gray-700">
-            View Products
+            View {wording.catalog}
           </p>
         </Link>
 

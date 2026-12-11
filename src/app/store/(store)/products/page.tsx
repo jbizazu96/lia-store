@@ -46,6 +46,7 @@ import {
 import {
   ProductCard,
 } from "@/components/store/products/ProductCard";
+import {useStoreWording} from "@/hooks/useStoreWording";
 import {useStoreWorkspace} from "@/context/StoreWorkspaceContext";
 
 import {
@@ -79,6 +80,7 @@ function parseCsvLine(line: string): string[] {
 export default function ProductsPage() {
   const {showSuccess} = useSuccessToast();
   const {entry} = useStoreWorkspace();
+  const wording = useStoreWording();
   const readOnly = entry?.access.role === "staff" && entry.access.permissions.products === "read";
   const router = useRouter();
   const categories = useProductCategories();
@@ -131,12 +133,12 @@ export default function ProductsPage() {
         id: categoryFilter,
         name: categoryFilter === "all"
           ? "Search results"
-          : categories.find((item) => item.id === categoryFilter)?.name ?? "Products",
+          : categories.find((item) => item.id === categoryFilter)?.name ?? wording.Items,
         count: filteredCount,
         products,
       }]
     : categoryRows,
-  [categories, categoryFilter, categoryRows, filteredCount, hasFilters, products]);
+  [categories, categoryFilter, categoryRows, filteredCount, hasFilters, products, wording.Items]);
   const clearFilters = () => {
     setSearchQuery("");
     setCategoryFilter("all");
@@ -150,18 +152,18 @@ export default function ProductsPage() {
       await productService.bulkUpdateAvailability([...selectedIds], isAvailable);
       setSelectedIds(new Set());
       await refreshProducts();
-      showSuccess(`Selected products ${isAvailable ? "activated" : "deactivated"}.`);
+      showSuccess(`Selected ${wording.items} ${isAvailable ? "activated" : "deactivated"}.`);
     } catch (bulkError) {
-      setOperationError(bulkError instanceof Error ? bulkError.message : "The selected products could not be updated.");
+      setOperationError(bulkError instanceof Error ? bulkError.message : `The selected ${wording.items} could not be updated.`);
     } finally { setBulkSaving(false); }
   };
   const exportLoadedProducts = () => {
     const quote = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
     const loaded = hasFilters ? products : categoryRows.flatMap((row) => row.products);
-    const csv = [["Product ID", "Product", "SKU", "Category", "Price", "Stock", "Active", "Featured", "Image status"], ...loaded.map((product) => [product.id, product.name, product.sku, product.category, product.price, product.stock, product.isAvailable, product.featured, product.imageStatus ?? "none"])]
+    const csv = [[`${wording.ItemTitle} ID`, wording.ItemTitle, "SKU", "Category", "Price", "Stock", "Active", "Featured", "Image status"], ...loaded.map((product) => [product.id, product.name, product.sku, product.category, product.price, product.stock, product.isAvailable, product.featured, product.imageStatus ?? "none"])]
       .map((row) => row.map(quote).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = `inventory-${new Date().toISOString().slice(0, 10)}.csv`; anchor.click(); URL.revokeObjectURL(url);
+    const anchor = document.createElement("a"); anchor.href = url; anchor.download = `${wording.inventory}-${new Date().toISOString().slice(0, 10)}.csv`; anchor.click(); URL.revokeObjectURL(url);
   };
   const importInventoryCsv = async (file: File) => {
     const lines = (await file.text()).split(/\r?\n/).filter(Boolean);
@@ -169,8 +171,8 @@ export default function ProductsPage() {
       const cells = parseCsvLine(line);
       return {productId: cells[0], price: cells[4] === "" ? undefined : Number(cells[4]), stock: cells[5] === "" ? undefined : Number(cells[5])};
     }).filter((row) => row.productId && Number.isFinite(row.price ?? 0) && Number.isFinite(row.stock ?? 0));
-    if (rows.length === 0) {setOperationError("No valid inventory rows were found in that file."); return;}
-    try {setBulkSaving(true); setOperationError(""); await productService.importInventory(rows); await refreshProducts(); showSuccess(`${rows.length} products updated.`);} catch (importError) {setOperationError(importError instanceof Error ? importError.message : "Inventory import failed.");} finally {setBulkSaving(false); if (importInputRef.current) importInputRef.current.value = "";}
+    if (rows.length === 0) {setOperationError(`No valid ${wording.inventory} rows were found in that file.`); return;}
+    try {setBulkSaving(true); setOperationError(""); await productService.importInventory(rows); await refreshProducts(); showSuccess(`${rows.length} ${wording.items} updated.`);} catch (importError) {setOperationError(importError instanceof Error ? importError.message : `${wording.inventory.charAt(0).toUpperCase()}${wording.inventory.slice(1)} import failed.`);} finally {setBulkSaving(false); if (importInputRef.current) importInputRef.current.value = "";}
   };
   useEffect(() => {
     if (!loading && isAuthenticated && !needsStoreSetup) void productService.getStoreInventoryAudit(10).then(setAuditEntries).catch((auditError) => console.error("Unable to load inventory history:", auditError));
@@ -211,7 +213,7 @@ export default function ProductsPage() {
   if (loading) {
     return (
       <BrandedLoader
-        message="Loading Products"
+        message={`Loading ${wording.ItemsTitle}`}
       />
     );
   }
@@ -268,11 +270,11 @@ export default function ProductsPage() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">
-            Products
+            {wording.catalog}
           </h1>
 
           <p className="text-sm text-gray-500">
-            Manage your store inventory
+            Manage your {wording.business} {wording.inventory}
           </p>
         </div>
 
@@ -281,13 +283,13 @@ export default function ProductsPage() {
           className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:from-orange-600 hover:to-orange-700 hover:shadow-lg"
         >
           <Plus className="h-4 w-4" />
-          Add Product
+          Add {wording.ItemTitle}
         </Link>}
       </div>
 
       <ProductStats {...stats} />
 
-      {readOnly && <div className="rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm font-semibold text-blue-800">Read-only product access. Contact the store owner to request editing permission.</div>}
+      {readOnly && <div className="rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm font-semibold text-blue-800">Read-only {wording.item} access. Contact the {wording.business} owner to request editing permission.</div>}
       {(operationError || actionError) && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{operationError || actionError}</div>}
       {!readOnly && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-100 bg-white p-3 text-sm">
         <span className="mr-auto text-gray-500">{selectedIds.size} selected</span>
@@ -295,7 +297,7 @@ export default function ProductsPage() {
         <button type="button" disabled={selectedIds.size === 0 || bulkSaving} onClick={() => void bulkAvailability(false)} className="rounded-lg bg-gray-100 px-3 py-2 font-semibold text-gray-700 disabled:opacity-40">Deactivate</button>
         <button type="button" onClick={exportLoadedProducts} className="rounded-lg border border-gray-200 px-3 py-2 font-semibold text-gray-700">Export loaded CSV</button>
         <input ref={importInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(event) => {const file = event.target.files?.[0]; if (file) void importInventoryCsv(file);}} />
-        <button type="button" disabled={bulkSaving} onClick={() => importInputRef.current?.click()} className="rounded-lg border border-gray-200 px-3 py-2 font-semibold text-gray-700 disabled:opacity-40">Import inventory CSV</button>
+        <button type="button" disabled={bulkSaving} onClick={() => importInputRef.current?.click()} className="rounded-lg border border-gray-200 px-3 py-2 font-semibold text-gray-700 disabled:opacity-40">Import {wording.inventory} CSV</button>
       </div>}
 
       <ProductFilters
@@ -322,13 +324,13 @@ export default function ProductsPage() {
           <Package className="mx-auto mb-4 h-16 w-16 text-gray-300" />
 
           <p className="text-lg font-medium text-gray-500">
-            No products found
+            No {wording.items} found
           </p>
 
           <p className="mt-1 text-sm text-gray-400">
             {hasFilters
               ? "Try adjusting your filters"
-              : "Start adding products to your store"}
+              : `Start adding ${wording.items} to your ${wording.business}`}
           </p>
 
           {hasFilters ? (
@@ -344,7 +346,7 @@ export default function ProductsPage() {
               href="/store/products/add"
               className="mt-4 inline-block rounded-xl bg-orange-500 px-6 py-3 font-semibold text-white transition hover:bg-orange-600"
             >
-              Add Your First Product
+              Add Your First {wording.ItemTitle}
             </Link>
           )}
         </div>
@@ -352,7 +354,7 @@ export default function ProductsPage() {
         <>
           <div className="flex items-center justify-between text-xs text-gray-500">
             <span>
-              {hasFilters ? filteredCount : stats.totalProducts}{" "}products
+              {hasFilters ? filteredCount : stats.totalProducts}{" "}{wording.items}
             </span>
 
             <span className="text-green-600">
@@ -365,7 +367,7 @@ export default function ProductsPage() {
 
           <div className="space-y-7">
             {productGroups.map((category) => <section key={category.id} className="min-w-0 max-w-full">
-              <div className="mb-3 flex items-center justify-between border-b border-gray-100 pb-2"><div><h2 className="text-base font-bold text-gray-800">{category.name}</h2><p className="mt-0.5 text-xs font-medium text-gray-400">{category.count} product{category.count === 1 ? "" : "s"}</p></div>{!hasFilters && <Link href={`/store/products/category/${encodeURIComponent(category.id)}`} className="inline-flex items-center rounded-lg bg-orange-50 px-3 py-1.5 text-xs font-bold text-orange-700 ring-1 ring-orange-100 transition hover:bg-orange-100 hover:ring-orange-200 focus:outline-none focus:ring-2 focus:ring-orange-400">View all →</Link>}</div>
+              <div className="mb-3 flex items-center justify-between border-b border-gray-100 pb-2"><div><h2 className="text-base font-bold text-gray-800">{category.name}</h2><p className="mt-0.5 text-xs font-medium text-gray-400">{category.count} {category.count === 1 ? wording.item : wording.items}</p></div>{!hasFilters && <Link href={`/store/products/category/${encodeURIComponent(category.id)}`} className="inline-flex items-center rounded-lg bg-orange-50 px-3 py-1.5 text-xs font-bold text-orange-700 ring-1 ring-orange-100 transition hover:bg-orange-100 hover:ring-orange-200 focus:outline-none focus:ring-2 focus:ring-orange-400">View all →</Link>}</div>
               <div className="flex w-full max-w-full gap-3 overflow-x-auto overscroll-x-contain pb-3 scrollbar-hide"><AnimatePresence initial={false} mode="popLayout">
               {category.products.map((product) => (
                   <motion.div
@@ -413,7 +415,7 @@ export default function ProductsPage() {
             </section>)}
           </div>
           {hasFilters && hasMore && <div className="flex justify-center"><button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{loadingMore ? "Loading…" : "Load more"}</button></div>}
-          {auditEntries.length > 0 && <details className="rounded-xl border border-gray-100 bg-white p-4"><summary className="cursor-pointer font-semibold text-gray-800">Recent inventory activity</summary><div className="mt-3 divide-y divide-gray-100">{auditEntries.map((entry) => <div key={entry.id} className="flex justify-between gap-4 py-2 text-xs"><span className="truncate text-gray-700">{entry.productName} · {entry.action.replaceAll("_", " ")}</span><time className="shrink-0 text-gray-400">{entry.createdAt ? new Date(entry.createdAt).toLocaleString() : "Pending"}</time></div>)}</div></details>}
+          {auditEntries.length > 0 && <details className="rounded-xl border border-gray-100 bg-white p-4"><summary className="cursor-pointer font-semibold text-gray-800">Recent {wording.inventory} activity</summary><div className="mt-3 divide-y divide-gray-100">{auditEntries.map((entry) => <div key={entry.id} className="flex justify-between gap-4 py-2 text-xs"><span className="truncate text-gray-700">{entry.productName} · {entry.action.replaceAll("_", " ")}</span><time className="shrink-0 text-gray-400">{entry.createdAt ? new Date(entry.createdAt).toLocaleString() : "Pending"}</time></div>)}</div></details>}
         </>
       )}
     </div>

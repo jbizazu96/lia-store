@@ -8,6 +8,7 @@ import {type Dispatch, type SetStateAction} from "react";
 import {Bell, CreditCard, Package, ShoppingBag, Smartphone} from "lucide-react";
 import type {StoreWorkspaceStore} from "@/services/store/storeWorkspaceClientService";
 import {DeviceNotificationTestPanel} from "@/components/notification/DeviceNotificationTestPanel";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 interface NotificationsSectionProps {
   storeData: StoreWorkspaceStore;
@@ -17,6 +18,7 @@ interface NotificationsSectionProps {
 type NotificationSetting = "orderNotifications" | "paymentNotifications" | "productStockNotifications" | "pushNotifications";
 
 export function NotificationsSection({storeData, setStoreData}: NotificationsSectionProps) {
+  const wording = useStoreWording();
   const toggleSetting = (key: NotificationSetting) => {
     setStoreData((current) => current ? {...current, [key]: !current[key]} : current);
   };
@@ -41,8 +43,8 @@ export function NotificationsSection({storeData, setStoreData}: NotificationsSec
     },
     {
       id: "productStockNotifications",
-      label: "Product Stock Notifications",
-      description: "Low-stock and out-of-stock product alerts",
+      label: wording.stockNotificationsLabel,
+      description: wording.stockNotificationsDescription,
       icon: Package,
     },
     {
@@ -61,7 +63,7 @@ export function NotificationsSection({storeData, setStoreData}: NotificationsSec
           <h3 className="font-bold text-gray-800">Notification Preferences</h3>
         </div>
 
-        <div className="mb-4"><DeviceNotificationTestPanel description="Receive new orders, inventory alerts, payout updates, and support messages on this device." /></div>
+        <div className="mb-4"><DeviceNotificationTestPanel description={`Receive new orders, ${wording.inventoryAlerts}, payout updates, and support messages on this device.`} /></div>
 
         <div className="space-y-3">
           {notifications.map((item) => {

@@ -1,4 +1,5 @@
 "use client";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 /*
 |--------------------------------------------------------------------------
@@ -64,6 +65,7 @@ export function OrderActions({
   onStatusUpdate,
   updating,
 }: OrderActionsProps) {
+  const wording = useStoreWording();
   const [
     showCancellationModal,
     setShowCancellationModal,
@@ -399,7 +401,7 @@ export function OrderActions({
           {requiresSupport && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
               <p className="font-semibold">Need to stop this order?</p>
-              <p className="mt-1 leading-5">After acceptance, contact LIA Support. The store cannot cancel or issue a refund directly.</p>
+              <p className="mt-1 leading-5">After acceptance, contact LIA Support. The {wording.business} cannot cancel or issue a refund directly.</p>
               <Link href="/store/settings?section=support" className="mt-3 inline-flex rounded-full bg-amber-900 px-4 py-2 text-xs font-bold text-white">
                 Contact LIA Support
               </Link>
@@ -436,7 +438,7 @@ export function OrderActions({
                 This order is scheduled for later
               </h2>
               <p className="mt-2 text-sm leading-6 text-gray-600">
-                Start preparation at <strong className="text-gray-900">{preparationStartLabel}</strong>. This gives the store {scheduling?.preparationLeadMinutes ?? 0} minutes to prepare the order before the customer&apos;s selected {fulfillmentType} window.
+                Start preparation at <strong className="text-gray-900">{preparationStartLabel}</strong>. This gives the {wording.business} {scheduling?.preparationLeadMinutes ?? 0} minutes to prepare the order before the customer&apos;s selected {fulfillmentType} window.
               </p>
               <button
                 type="button"

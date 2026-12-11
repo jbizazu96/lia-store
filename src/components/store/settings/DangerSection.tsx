@@ -1,4 +1,5 @@
 "use client";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 /*
   Danger zone - Delete account and other destructive actions.
@@ -23,6 +24,7 @@ import {
 import {customerLogoutService} from "@/services/auth/customerLogoutService";
 
 export function DangerSection() {
+  const wording = useStoreWording();
   const router = useRouter();
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -82,7 +84,7 @@ export function DangerSection() {
 
         <div className="bg-red-50 rounded-xl p-4 border border-red-200">
           <p className="text-red-700 text-sm font-medium mb-2">
-            Request store and account deletion
+            Request {wording.business} and account deletion
           </p>
           <p className="text-red-600 text-xs mb-4">
             An administrator must review the request before permanent deletion begins.
@@ -91,7 +93,7 @@ export function DangerSection() {
             type="button"
             onClick={() => setShowDeleteModal(true)}
             className="px-4 py-2.5 bg-red-600 text-white text-sm font-medium rounded-xl hover:bg-red-700 transition flex items-center gap-2"
-            aria-label="Delete store and account permanently"
+            aria-label={`Delete ${wording.business} and account permanently`}
           >
             <Trash2 className="w-4 h-4" />
             Request deletion
@@ -132,7 +134,7 @@ export function DangerSection() {
 
             <>
                 <p className="text-gray-600 text-sm mb-6">
-                  Request deletion of your store and account? An administrator
+                  Request deletion of your {wording.business} and account? An administrator
                   will review this before any data is permanently removed.
                 </p>
                 <div className="flex gap-3">

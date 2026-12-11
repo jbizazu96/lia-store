@@ -1,4 +1,5 @@
 "use client";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 /*
 |--------------------------------------------------------------------------
@@ -65,6 +66,7 @@ import {useDebouncedValue} from "@/hooks/useDebouncedValue";
 */
 
 export default function StoreOrdersPage() {
+  const wording = useStoreWording();
   const {entry} = useStoreWorkspace();
   const staffUser = entry?.access.role === "staff";
   const readOnly = staffUser && entry.access.permissions.orders === "read";
@@ -121,7 +123,7 @@ export default function StoreOrdersPage() {
       order.storeFinancials?.settlementStatus ?? "not_created",
       order.storeFinancials?.transferStatus ?? "not_created",
     ]);
-    const csv = [["Order", "Paid at", "Customer", "Status", "Units", "Gross store amount", "LIA commission", "Refund adjustment", "Net store earning", "Settlement", "Transfer"], ...rows]
+    const csv = [["Order", "Paid at", "Customer", "Status", "Units", `Gross ${wording.business} amount`, "LIA commission", "Refund adjustment", `Net ${wording.business} earning`, "Settlement", "Transfer"], ...rows]
       .map((row) => row.map(quote).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
     const anchor = document.createElement("a");
@@ -220,17 +222,17 @@ export default function StoreOrdersPage() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">
-            Store Orders
+            {wording.Business} Orders
           </h1>
 
           <p className="text-sm text-gray-500">
-            Manage all your store orders
+            Manage all your {wording.business} orders
           </p>
         </div>
       </div>
 
       {/* Statistics */}
-      {readOnly && <div className="rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm font-semibold text-blue-800">Read-only order access. Contact the store owner to request order-management permission.</div>}
+      {readOnly && <div className="rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm font-semibold text-blue-800">Read-only order access. Contact the {wording.business} owner to request order-management permission.</div>}
       <OrderStats {...stats} />
 
       {/* Filters */}

@@ -22,6 +22,7 @@ import {
 import { storeImageService } from "@/services/store/storeImageService";
 import {formatPhoneNumber} from "@/utils/phone";
 import {UsStateSelect} from "@/components/ui/UsStateSelect";
+import {useStoreWording} from "@/hooks/useStoreWording";
 import {
   storeWorkspaceClientService,
   type StoreWorkspaceStore,
@@ -39,6 +40,7 @@ export function ProfileSection({
   storeData,
   setStoreData,
 }: ProfileSectionProps) {
+  const wording = useStoreWording();
   const [logoPreview, setLogoPreview] = useState(storeData?.logoUrl || "");
   const [bannerPreview, setBannerPreview] = useState(storeData?.bannerUrl || "");
   const [logoUpload, setLogoUpload] = useState<UploadState>(IDLE_UPLOAD);
@@ -122,7 +124,7 @@ export function ProfileSection({
   if (!storeData) {
     return (
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-        <p className="text-gray-500 text-center">No store data available</p>
+        <p className="text-gray-500 text-center">No {wording.business} data available</p>
       </div>
     );
   }
@@ -131,12 +133,12 @@ export function ProfileSection({
     <div className="space-y-6">
       {/* Store Banner */}
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-        <h3 className="font-bold text-gray-800 mb-4">Store Cover</h3>
+        <h3 className="font-bold text-gray-800 mb-4">{wording.Business} Cover</h3>
         <div className="relative h-48 rounded-xl overflow-hidden bg-gray-100">
           {bannerPreview ? (
             <Image
               src={bannerPreview}
-              alt="Store banner"
+              alt={`${wording.Business} banner`}
               fill
               sizes="(max-width: 768px) 100vw, 768px"
               className="object-cover"
@@ -151,7 +153,7 @@ export function ProfileSection({
             onClick={() => bannerInputRef.current?.click()}
             disabled={bannerUpload.status === "uploading" || bannerUpload.status === "processing"}
             className="absolute bottom-4 right-4 px-4 py-2 bg-white text-black text-sm font-medium rounded-xl hover:bg-black/80 transition flex items-center gap-2"
-            aria-label="Change store cover image"
+            aria-label={`Change ${wording.business} cover image`}
           >
             <Upload className="w-4 h-4" />
             Change Cover
@@ -175,7 +177,7 @@ export function ProfileSection({
             {logoPreview ? (
               <Image
                 src={logoPreview}
-                alt="Store logo"
+                alt={`${wording.Business} logo`}
                 fill
                 sizes="96px"
                 className="object-cover"
@@ -190,7 +192,7 @@ export function ProfileSection({
               onClick={() => logoInputRef.current?.click()}
               disabled={logoUpload.status === "uploading" || logoUpload.status === "processing"}
               className="absolute inset-0 bg-black/50 opacity-0 hover:opacity-100 transition flex items-center justify-center"
-              aria-label="Change store logo"
+              aria-label={`Change ${wording.business} logo`}
             >
               <Camera className="w-6 h-6 text-white" />
             </button>
@@ -209,7 +211,7 @@ export function ProfileSection({
           <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                Store Name *
+                {wording.Business} Name *
               </label>
               <div className="relative">
                 <Store className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -219,7 +221,7 @@ export function ProfileSection({
                   value={storeData?.name || ""}
                   onChange={(e) => setStoreData({...storeData, name: e.target.value})}
                   className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-500"
-                  placeholder="Store name"
+                  placeholder={`${wording.Business} name`}
                 />
               </div>
             </div>
@@ -235,7 +237,7 @@ export function ProfileSection({
                   value={storeData?.email || ""}
                   onChange={(e) => setStoreData({...storeData, email: e.target.value})}
                   className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-500"
-                  placeholder="store@email.com"
+                  placeholder={`${wording.business}@email.com`}
                 />
               </div>
             </div>
@@ -257,7 +259,7 @@ export function ProfileSection({
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                Store Description
+                {wording.Business} Description
               </label>
               <textarea
                 value={storeData?.description || ""}
@@ -265,7 +267,7 @@ export function ProfileSection({
                 rows={1}
                 maxLength={1500}
                 className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-500"
-                placeholder="Describe your store..."
+                placeholder={`Describe your ${wording.business}...`}
               />
             </div>
           </div>
@@ -275,7 +277,7 @@ export function ProfileSection({
 
       {/* Address */}
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-        <h3 className="font-bold text-gray-800 mb-4">Store Address</h3>
+        <h3 className="font-bold text-gray-800 mb-4">{wording.Business} Address</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">

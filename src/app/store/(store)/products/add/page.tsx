@@ -25,6 +25,7 @@ import {
 } from "next/navigation";
 
 import Link from "next/link";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 import {
   ArrowLeft,
@@ -68,6 +69,7 @@ import {
 
 export default function AddProductPage() {
   const {showSuccess} = useSuccessToast();
+  const wording = useStoreWording();
   const router =
     useRouter();
 
@@ -150,7 +152,7 @@ export default function AddProductPage() {
             );
 
             setError(
-              "Failed to load your store."
+              `Failed to load your ${wording.business}.`
             );
           } finally {
             setLoadingStore(false);
@@ -159,7 +161,7 @@ export default function AddProductPage() {
       );
 
     return unsubscribe;
-  }, [router]);
+  }, [router, wording]);
 
   useEffect(() => {
     if (!success) {
@@ -187,7 +189,7 @@ async ({
 }: ProductFormSubmission) => {
   if (!storeId) {
     setError(
-      "Store not found."
+      `${wording.Business} not found.`
     );
 
     return;
@@ -210,7 +212,7 @@ async ({
 
   if (!frontImage?.file) {
     setError(
-      "A front product image is required."
+      wording.frontImageRequired
     );
 
     return;
@@ -218,7 +220,7 @@ async ({
 
   if (backImage && !backImageFile) {
     setError(
-      "Please choose a valid back product image or remove it."
+      wording.backImageInvalid
     );
 
     return;
@@ -422,11 +424,11 @@ async ({
     );
 
     setSuccess(
-      "Product added. Image processing will continue in the background."
+      `${wording.Item} added. Image processing will continue in the background.`
     );
 
     showSuccess(
-      "Product added successfully."
+      `${wording.Item} added successfully.`
     );
   } catch (submitError) {
     /*
@@ -456,7 +458,7 @@ async ({
     setError(
       submitError instanceof Error
         ? submitError.message
-        : "Failed to add product. Please try again."
+        : `Failed to add ${wording.item}. Please try again.`
     );
   } finally {
     setSubmitting(
@@ -474,7 +476,7 @@ async ({
   if (loadingStore) {
     return (
       <BrandedLoader
-        message="Loading Store"
+        message={`Loading ${wording.Business}`}
       />
     );
   }
@@ -496,19 +498,19 @@ async ({
         <Link
           href="/store/products"
           className="rounded-xl p-2 transition hover:bg-gray-100"
-          aria-label="Back to products"
+          aria-label={`Back to ${wording.catalog.toLowerCase()}`}
         >
           <ArrowLeft className="h-5 w-5 text-gray-500" />
         </Link>
 
         <div>
           <h1 className="text-2xl font-bold text-gray-800">
-            Add Product
+            Add {wording.ItemTitle}
           </h1>
 
           <p className="text-sm text-gray-500">
-            Add a new product to your
-            store
+            Add a new {wording.item} to your{" "}
+            {wording.business}
           </p>
         </div>
       </div>
@@ -528,7 +530,7 @@ async ({
           key={formKey}
           onSubmit={handleSubmit}
           loading={submitting}
-          submitLabel="Add Product"
+          submitLabel={`Add ${wording.ItemTitle}`}
           successMessage={success}
         />
       </div>

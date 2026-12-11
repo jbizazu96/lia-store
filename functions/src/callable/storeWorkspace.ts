@@ -632,6 +632,7 @@ export const getStoreWorkspaceEntry = onCall({ region: "us-central1" }, async (r
         rejectionReason: text(applicationReview.reason) || null,
         suspensionReason: text(suspension.reason) || null,
         approvalRevoked: Boolean(data.approvalRevokedAt),
+        storeKind: resolveStoreKind(data.storeKind),
       },
       pendingOrderCount,
       access,

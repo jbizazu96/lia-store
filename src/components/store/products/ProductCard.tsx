@@ -15,6 +15,7 @@ import {useEffect, useRef, useState} from "react";
 import {motion, AnimatePresence} from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
+import {useStoreWording} from "@/hooks/useStoreWording";
 import {
   Edit2,
   Trash2,
@@ -56,6 +57,7 @@ export function ProductCard({
   onSelectionChange,
   readOnly = false,
 }: ProductCardProps) {
+  const wording = useStoreWording();
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -103,9 +105,9 @@ export function ProductCard({
 
   // Get stock label
   const getStockLabel = (stock: number) => {
-    if (stock > lowStockThreshold) return "In Stock";
-    if (stock > 0) return "Low Stock";
-    return "Out of Stock";
+    if (stock > lowStockThreshold) return wording.inStock;
+    if (stock > 0) return wording.lowStock;
+    return wording.outOfStock;
   };
 
   // Toggle menu
@@ -180,7 +182,7 @@ export function ProductCard({
             onClick={toggleMenu}
             disabled={mutating}
             className="flex h-9 w-9 items-center justify-center rounded-full bg-white/95 shadow-md backdrop-blur-sm transition hover:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-1"
-            aria-label="Product actions"
+            aria-label={`${wording.Item} actions`}
             aria-expanded={showMenu}
           >
             <MoreVertical className="h-5 w-5 text-gray-700" />
@@ -277,7 +279,7 @@ export function ProductCard({
                 ? "bg-green-100 text-green-700 hover:bg-green-200"
                 : "bg-gray-100 text-gray-600 hover:bg-gray-200"
             }`}
-            aria-label={product.isAvailable ? "Deactivate product" : "Activate product"}
+            aria-label={product.isAvailable ? `Deactivate ${wording.item}` : `Activate ${wording.item}`}
           >
             {product.isAvailable ? "Active" : "Inactive"}
           </button>

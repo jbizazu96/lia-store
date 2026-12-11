@@ -6,6 +6,7 @@
 
 import {motion} from "framer-motion";
 import {Package, DollarSign, Tag, TrendingUp, ShoppingBag} from "lucide-react";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 interface ProductStatsProps {
   totalProducts: number;
@@ -26,6 +27,7 @@ export function ProductStats({
   outOfStockProducts,
   imageIssueProducts,
 }: ProductStatsProps) {
+  const wording = useStoreWording();
   const inventoryValue = new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
@@ -33,7 +35,7 @@ export function ProductStats({
 
   const stats = [
     {
-      label: "Total Products",
+      label: `Total ${wording.ItemsTitle}`,
       value: totalProducts,
       icon: Package,
       bgColor: "bg-blue-50",
@@ -54,20 +56,20 @@ export function ProductStats({
       textColor: "text-orange-600",
     },
     {
-      label: "Total Stock",
+      label: wording.totalStock,
       value: totalStock,
       icon: ShoppingBag,
       bgColor: "bg-purple-50",
       textColor: "text-purple-600",
     },
     {
-      label: "Retail Inventory Value",
+      label: wording.inventoryValue,
       value: inventoryValue,
       icon: DollarSign,
       bgColor: "bg-indigo-50",
       textColor: "text-indigo-600",
     },
-    {label: "Out of Stock", value: outOfStockProducts, icon: Package, bgColor: "bg-red-50", textColor: "text-red-600"},
+    {label: wording.outOfStock, value: outOfStockProducts, icon: Package, bgColor: "bg-red-50", textColor: "text-red-600"},
     {label: "Image Issues", value: imageIssueProducts, icon: Package, bgColor: "bg-amber-50", textColor: "text-amber-600"},
   ];
 

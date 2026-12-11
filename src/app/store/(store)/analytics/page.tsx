@@ -1,4 +1,5 @@
 "use client";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 import {useState, useEffect, useRef} from "react";
 import {motion} from "framer-motion";
@@ -49,6 +50,7 @@ interface AnalyticsData {
 }
 
 export default function AnalyticsPage() {
+  const wording = useStoreWording();
   const [period, setPeriod] = useState("week");
   const [analytics, setAnalytics] = useState<AnalyticsData>({
     timeZone: "America/Chicago",
@@ -115,7 +117,7 @@ export default function AnalyticsPage() {
         setError(!navigator.onLine
           ? {title: "You’re offline", message: "Internet connection is required to load current analytics."}
           : code.includes("permission-denied")
-            ? {title: "Analytics access unavailable", message: "Your store account does not currently have permission to view analytics."}
+            ? {title: "Analytics access unavailable", message: `Your ${wording.business} account does not currently have permission to view analytics.`}
             : {title: "Analytics could not be loaded", message: "A temporary server problem prevented this report from loading. No zero totals are being substituted."});
       } finally {
         trace.stop({result, period});
@@ -127,7 +129,7 @@ export default function AnalyticsPage() {
     };
 
     fetchAnalytics();
-  }, [period, reloadKey]);
+  }, [period, reloadKey, wording]);
 
   const exportAnalytics = () => {
     const rows = [
@@ -141,20 +143,20 @@ export default function AnalyticsPage() {
       ["Completed orders", analytics.completedOrders],
       ["Cancelled orders", analytics.cancelledOrders],
       ["Open orders", analytics.openOrders],
-      ["Gross merchandise sales", analytics.grossMerchandiseSales.toFixed(2)],
-      ["Refunded merchandise", analytics.refundedMerchandise.toFixed(2)],
-      ["Net merchandise sales", analytics.netMerchandiseSales.toFixed(2)],
+      [`Gross ${wording.merchandiseSales}`, analytics.grossMerchandiseSales.toFixed(2)],
+      [`Refunded ${wording.merchandise}`, analytics.refundedMerchandise.toFixed(2)],
+      [`Net ${wording.merchandiseSales}`, analytics.netMerchandiseSales.toFixed(2)],
       ["Sales tax", analytics.salesTax.toFixed(2)],
       ["Refunded sales tax", analytics.refundedSalesTax.toFixed(2)],
       ["Net sales tax", analytics.netSalesTax.toFixed(2)],
-      ["Store commission", analytics.storeCommission.toFixed(2)],
-      ["Gross store earnings", analytics.grossStoreEarnings.toFixed(2)],
-      ["Store refund impact", analytics.storeRefundImpact.toFixed(2)],
-      ["Net store earnings", analytics.netStoreEarnings.toFixed(2)],
+      [`${wording.Business} commission`, analytics.storeCommission.toFixed(2)],
+      [`Gross ${wording.business} earnings`, analytics.grossStoreEarnings.toFixed(2)],
+      [`${wording.Business} refund impact`, analytics.storeRefundImpact.toFixed(2)],
+      [`Net ${wording.business} earnings`, analytics.netStoreEarnings.toFixed(2)],
       ["Completed payouts", analytics.completedPayouts.toFixed(2)],
       ["Customer refunds", analytics.customerRefundTotal.toFixed(2)],
       ["Completed refunds", analytics.refundCount],
-      ["Average net merchandise per paid order", analytics.averageOrderValue.toFixed(2)],
+      [`Average net ${wording.merchandise} per paid order`, analytics.averageOrderValue.toFixed(2)],
       ["Customers", analytics.totalCustomers],
       ...analytics.orderSeries.map((entry) => [`Orders ${entry.label}`, entry.value]),
       ...analytics.topProducts.map((product) => [`Units ordered ${product.name}`, product.sales]),
@@ -188,7 +190,7 @@ export default function AnalyticsPage() {
       textColor: "text-blue-600",
     },
     {
-      title: "Net Store Earnings",
+      title: `Net ${wording.Business} Earnings`,
       value: currency(analytics.netStoreEarnings),
       icon: DollarSign,
       bgColor: "bg-green-50",
@@ -279,12 +281,12 @@ export default function AnalyticsPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-2xl bg-white p-6 shadow-sm">
           <h3 className="font-bold text-gray-800">Order accounting</h3>
-          <p className="mt-1 text-xs text-gray-500">Paid orders are grouped by their Stripe payment time in the store timezone.</p>
+          <p className="mt-1 text-xs text-gray-500">Paid orders are grouped by their Stripe payment time in the {wording.business} timezone.</p>
           <dl className="mt-4 divide-y divide-gray-100 text-sm">
             {[
-              ["Gross merchandise sales", analytics.grossMerchandiseSales],
-              ["Refunded merchandise", -analytics.refundedMerchandise],
-              ["Net merchandise sales", analytics.netMerchandiseSales],
+              [`Gross ${wording.merchandiseSales}`, analytics.grossMerchandiseSales],
+              [`Refunded ${wording.merchandise}`, -analytics.refundedMerchandise],
+              [`Net ${wording.merchandiseSales}`, analytics.netMerchandiseSales],
               ["Sales tax recorded", analytics.salesTax],
               ["Refunded sales tax", -analytics.refundedSalesTax],
               ["Net sales tax", analytics.netSalesTax],
@@ -292,14 +294,14 @@ export default function AnalyticsPage() {
           </dl>
         </div>
         <div className="rounded-2xl bg-white p-6 shadow-sm">
-          <h3 className="font-bold text-gray-800">Store settlement accounting</h3>
-          <p className="mt-1 text-xs text-gray-500">Earnings use immutable settlements and completed store refund reversals. Payouts use transfer completion time.</p>
+          <h3 className="font-bold text-gray-800">{wording.Business} settlement accounting</h3>
+          <p className="mt-1 text-xs text-gray-500">Earnings use immutable settlements and completed {wording.business} refund reversals. Payouts use transfer completion time.</p>
           <dl className="mt-4 divide-y divide-gray-100 text-sm">
             {[
-              ["Gross store earnings", analytics.grossStoreEarnings],
-              ["LIA store commission", -analytics.storeCommission],
+              [`Gross ${wording.business} earnings`, analytics.grossStoreEarnings],
+              [`LIA ${wording.business} commission`, -analytics.storeCommission],
               ["Refund impact", -analytics.storeRefundImpact],
-              ["Net store earnings", analytics.netStoreEarnings],
+              [`Net ${wording.business} earnings`, analytics.netStoreEarnings],
               ["Completed payouts this period", analytics.completedPayouts],
               ["Customer refunds (all components)", -analytics.customerRefundTotal],
             ].map(([label, amount]) => <div key={String(label)} className="flex justify-between py-3"><dt className="text-gray-600">{label}</dt><dd className="font-semibold text-gray-900">{Number(amount) < 0 ? "−" : ""}${Math.abs(Number(amount)).toFixed(2)}</dd></div>)}
@@ -343,10 +345,10 @@ export default function AnalyticsPage() {
       {/* Most Ordered Products */}
       <div className="grid lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-2xl p-6 shadow-sm">
-          <h3 className="font-bold text-gray-800 mb-1">Most Ordered Products</h3>
-          <p className="mb-4 text-xs text-gray-500">Original units in paid orders; product-level refund quantities are not inferred.</p>
+          <h3 className="font-bold text-gray-800 mb-1">Most Ordered {wording.ItemsTitle}</h3>
+          <p className="mb-4 text-xs text-gray-500">Original units in paid orders; {wording.item}-level refund quantities are not inferred.</p>
           <div className="space-y-3">
-            {analytics.topProducts.length === 0 && <p className="py-8 text-center text-sm text-gray-500">No product sales in this period.</p>}
+            {analytics.topProducts.length === 0 && <p className="py-8 text-center text-sm text-gray-500">No {wording.item} sales in this period.</p>}
             {analytics.topProducts.map((product, index) => (
               <div key={index} className="flex items-center gap-3">
                 <span className="w-6 h-6 bg-gray-100 rounded-full flex items-center justify-center text-xs font-medium text-gray-600">
@@ -388,7 +390,7 @@ export default function AnalyticsPage() {
               </div>
               <div>
                 <p className="font-medium text-blue-800">{analytics.averageRating > 0 ? `${analytics.averageRating.toFixed(1)} ★ Average Rating` : "No rating yet"}</p>
-                <p className="text-sm text-blue-600">Current verified store rating</p>
+                <p className="text-sm text-blue-600">Current verified {wording.business} rating</p>
               </div>
             </div>
             <div className="flex items-center gap-4 p-3 bg-purple-50 rounded-xl">

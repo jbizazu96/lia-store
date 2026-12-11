@@ -9,6 +9,7 @@ import {useCallback, useEffect, useState, type Dispatch, type SetStateAction} fr
 import {storeWorkspaceClientService, type StoreWorkspaceStore} from "@/services/store/storeWorkspaceClientService";
 import type {StoreContractWorkspace} from "@/types/storeContract";
 import {storeKindConfig} from "@/config/storeKinds";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 interface BusinessSectionProps {
   storeData: StoreWorkspaceStore;
@@ -16,6 +17,7 @@ interface BusinessSectionProps {
 }
 
 export function BusinessSection({storeData, setStoreData}: BusinessSectionProps) {
+  const wording = useStoreWording();
   const [contracts, setContracts] = useState<StoreContractWorkspace | null>(null);
   const [contractError, setContractError] = useState("");
   const [openingContract, setOpeningContract] = useState<string | null>(null);
@@ -155,7 +157,7 @@ export function BusinessSection({storeData, setStoreData}: BusinessSectionProps)
         {contractError && <div className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700"><p>{contractError}</p><button type="button" onClick={() => void loadContracts()} className="mt-2 rounded-full bg-red-700 px-3 py-1.5 font-bold text-white">Retry</button></div>}
         {!contracts && !contractError ? <div className="mt-5 flex items-center gap-2 text-sm text-gray-500"><LoaderCircle className="h-4 w-4 animate-spin text-orange-500"/>Loading agreement…</div> : contracts && <>
           <div className="mt-5 space-y-2">{contracts.contracts.length ? contracts.contracts.map((contract) => <div key={contract.id} className="flex items-center gap-3 rounded-lg border border-gray-100 bg-gray-50/50 p-3"><FileText className="h-5 w-5 shrink-0 text-gray-400"/><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold text-gray-800">{contract.fileName}</p><p className="text-xs text-gray-500">Signed contract · {contract.uploadedAt ? new Date(contract.uploadedAt).toLocaleDateString() : "On file"}</p></div><button type="button" disabled={openingContract === contract.id} onClick={() => void viewContract(contract.id, contract.fileName)} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gray-900 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{openingContract === contract.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin"/> : <Eye className="h-3.5 w-3.5"/>}View</button></div>) : <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-500">No signed agreement is currently available. Contact LIA Support if you expected to see one.</p>}</div>
-          <div className="mt-5 border-t border-gray-100 pt-4"><p className="text-xs font-bold uppercase tracking-wide text-gray-500">Agreed commission</p><p className="mt-1 text-2xl font-bold text-gray-900">{(contracts.commission.basisPoints / 100).toFixed(2).replace(/\.00$/, "")}%</p><p className="mt-1 text-xs text-gray-500">{contracts.commission.source === "store_override" ? "Store-specific rate assigned by LIA" : "Default LIA marketplace rate"}</p></div>
+          <div className="mt-5 border-t border-gray-100 pt-4"><p className="text-xs font-bold uppercase tracking-wide text-gray-500">Agreed commission</p><p className="mt-1 text-2xl font-bold text-gray-900">{(contracts.commission.basisPoints / 100).toFixed(2).replace(/\.00$/, "")}%</p><p className="mt-1 text-xs text-gray-500">{contracts.commission.source === "store_override" ? `${wording.Business}-specific rate assigned by LIA` : "Default LIA marketplace rate"}</p></div>
         </>}
       </div>
       {contractPreview && <div className="fixed inset-0 z-[120] flex items-end bg-black/60 sm:items-center sm:justify-center sm:p-6"><section className="flex h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:h-[88vh] sm:rounded-2xl"><header className="flex items-center justify-between border-b border-gray-200 px-4 py-3"><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-orange-600">Signed agreement</p><h2 className="truncate font-bold text-gray-900">{contractPreview.fileName}</h2></div><button type="button" onClick={() => setContractPreview(null)} className="ml-3 rounded-full bg-gray-100 p-2" aria-label="Close contract preview"><X className="h-5 w-5"/></button></header><iframe title={`Preview ${contractPreview.fileName}`} src={contractPreview.url} className="min-h-0 flex-1 bg-gray-100"/></section></div>}

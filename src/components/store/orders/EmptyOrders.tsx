@@ -1,4 +1,5 @@
 "use client";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 /*
   Empty state for orders.
@@ -8,6 +9,7 @@ import {motion} from "framer-motion";
 import {Package, ShoppingBag, Truck, Clock} from "lucide-react";
 
 export function EmptyOrders() {
+  const wording = useStoreWording();
   return (
     <motion.div
       initial={{opacity: 0, y: 20}}
@@ -40,13 +42,13 @@ export function EmptyOrders() {
       </h2>
       <p className="text-gray-500 text-sm mb-6 max-w-xs mx-auto">
         When customers place orders, they&apos;ll appear here.
-        Share your store with customers to start receiving orders!
+        Share your {wording.business} with customers to start receiving orders!
       </p>
 
       <div className="mt-8 flex flex-col gap-3 text-sm text-gray-400">
         <div className="flex items-center justify-center gap-2">
           <ShoppingBag className="w-4 h-4" />
-          <span>Share your store link with customers</span>
+          <span>Share your {wording.business} link with customers</span>
         </div>
         <div className="flex items-center justify-center gap-2">
           <Truck className="w-4 h-4" />

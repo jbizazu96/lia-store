@@ -10,6 +10,7 @@ import {
   List,
 } from "lucide-react";
 import {useProductCategories} from "@/hooks/useProductCategories";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 interface ProductFiltersProps {
   searchQuery: string;
@@ -36,6 +37,7 @@ export function ProductFilters({
   viewMode = "grid",
   onViewModeChange,
 }: ProductFiltersProps) {
+  const wording = useStoreWording();
   const categories = useProductCategories();
   return (
     <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
@@ -45,7 +47,7 @@ export function ProductFilters({
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
           <input
             type="text"
-            placeholder="Search products by name, category..."
+            placeholder={`Search ${wording.items} by name, category...`}
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-transparent text-base sm:text-sm"
@@ -79,13 +81,13 @@ export function ProductFilters({
           <option value="all">All Status</option>
           <option value="active">Active</option>
           <option value="inactive">Inactive</option>
-          <option value="out_of_stock">Out of Stock</option>
-          <option value="low_stock">Low Stock</option>
+          <option value="out_of_stock">{wording.outOfStock}</option>
+          <option value="low_stock">{wording.lowStock}</option>
           <option value="image_issues">Image Issues</option>
         </select>
 
         <select value={sort} onChange={(event) => onSortChange(event.target.value)} className="min-w-[145px] rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm focus:ring-2 focus:ring-orange-500">
-          <option value="name">Name A–Z</option><option value="stock_asc">Stock: Low first</option><option value="stock_desc">Stock: High first</option><option value="price_asc">Price: Low first</option><option value="price_desc">Price: High first</option><option value="updated_desc">Recently updated</option>
+          <option value="name">Name A–Z</option><option value="stock_asc">{wording.stockLowFirst}</option><option value="stock_desc">{wording.stockHighFirst}</option><option value="price_asc">Price: Low first</option><option value="price_desc">Price: High first</option><option value="updated_desc">Recently updated</option>
         </select>
 
         {/* View Toggle */}

@@ -1,4 +1,5 @@
 "use client";
+import {useStoreWording} from "@/hooks/useStoreWording";
 
 /*
   Store payment and payout settings section.
@@ -175,6 +176,7 @@ export function PaymentSection({
   storeData,
   setStoreData,
 }: PaymentSectionProps) {
+  const wording = useStoreWording();
 
     /*
     Read Stripe's return state from the settings page URL.
@@ -619,7 +621,7 @@ export function PaymentSection({
                   ? "You can accept customer orders and receive platform payouts."
                   : storeData.stripeAccountId
                     ? "Review or update your Stripe payout information."
-                    : "Stripe setup is completed during store onboarding."}
+                    : `Stripe setup is completed during ${wording.business} onboarding.`}
               </p>
             </div>
 
@@ -661,8 +663,8 @@ export function PaymentSection({
           </p>
 
           <p className="mt-3 text-xs text-gray-400">
-            LIA will display additional payout controls here after the
-            store completes Stripe onboarding.
+            LIA will display additional payout controls here after the{" "}
+            {wording.business} completes Stripe onboarding.
           </p>
         </div>
       </div>
