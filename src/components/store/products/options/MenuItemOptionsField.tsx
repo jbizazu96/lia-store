@@ -38,7 +38,7 @@ interface MenuItemOptionsFieldProps {
 }
 
 export function choiceSummary(group: OptionGroup): string {
-  return group.choices.map((choice) => `${choice.name}${choice.price > 0 ? ` +$${choice.price.toFixed(2)}` : ""}${choice.available ? "" : " (sold out)"}`).join(" · ");
+  return group.choices.map((choice) => `${choice.name}${choice.price > 0 ? ` +$${choice.price.toFixed(2)}` : ""}`).join(" · ");
 }
 
 /* Keeps a setting valid for the group: known choices in group order, limits in range. */
