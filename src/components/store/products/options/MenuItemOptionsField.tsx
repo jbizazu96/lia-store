@@ -13,7 +13,7 @@
 
 import {useEffect, useState} from "react";
 import Link from "next/link";
-import {ArrowDown, ArrowUp, ListPlus, LoaderCircle, Pencil, Plus, X} from "lucide-react";
+import {ArrowDown, ArrowUp, ListPlus, LoaderCircle, Pencil, Plus, Trash2, X} from "lucide-react";
 import {MENU_OPTION_LIMITS} from "@/config/storeKinds";
 import {storeOptionGroupService} from "@/services/store/storeOptionGroupService";
 import {
@@ -22,6 +22,7 @@ import {
   optionGroupRule,
   type ItemOptionSetting,
   type ItemOptionSettings,
+  type OptionChoice,
   type OptionGroup,
 } from "@/types/optionGroup";
 import {OptionGroupEditor} from "./OptionGroupEditor";
@@ -52,54 +53,115 @@ function cleanSetting(group: OptionGroup, setting: ItemOptionSetting): ItemOptio
 const priceText = (price: number) => price > 0 ? price.toFixed(2) : "";
 
 /* Popup where the store picks this item's choices, their prices, and the rule for one group. */
+interface NewChoiceRow {
+  key: string;
+  name: string;
+  priceInput: string;
+}
+
+let newChoiceCounter = 0;
+const newChoiceRow = (): NewChoiceRow => ({key: `new-${newChoiceCounter++}`, name: "", priceInput: ""});
+
 function ItemGroupSettingsDialog({group, setting, onSave, onClose}: {
   group: OptionGroup;
   setting: ItemOptionSetting;
-  onSave: (setting: ItemOptionSetting) => void;
+  /* updatedGroup is set when new choices were added to the group. */
+  onSave: (setting: ItemOptionSetting, updatedGroup?: OptionGroup) => void;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(setting);
   const [priceInputs, setPriceInputs] = useState<Record<string, string>>(() => Object.fromEntries(group.choices.flatMap((choice) => choice.id ? [[choice.id, priceText(setting.prices?.[choice.id] ?? choice.price)]] : [])));
-  const [priceError, setPriceError] = useState("");
-  const offered = draft.choiceIds.length;
-  const required = draft.minSelections > 0;
+  const [newRows, setNewRows] = useState<NewChoiceRow[]>([]);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const filledNew = newRows.filter((row) => row.name.trim());
+  const offered = draft.choiceIds.length + filledNew.length;
+  const maxSelections = Math.min(Math.max(1, draft.maxSelections), Math.max(1, offered));
+  const minSelections = Math.min(Math.max(0, draft.minSelections), maxSelections);
+  const required = minSelections > 0;
   const counts = Array.from({length: Math.max(1, offered)}, (_, index) => index + 1);
+  const roomForMore = group.choices.length + newRows.length < MENU_OPTION_LIMITS.choicesPerGroup;
+
+  const close = () => {if (!saving) onClose();};
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {if (event.key === "Escape") onClose();};
+    const onKey = (event: KeyboardEvent) => {if (event.key === "Escape" && !saving) onClose();};
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, saving]);
 
   const toggleChoice = (choiceId: string, checked: boolean) => {
+    setError("");
     const choiceIds = checked ? [...draft.choiceIds, choiceId] : draft.choiceIds.filter((id) => id !== choiceId);
-    setDraft(cleanSetting(group, {...draft, choiceIds}));
+    setDraft({...draft, choiceIds});
+  };
+
+  const updateNew = (key: string, change: Partial<NewChoiceRow>) => {
+    setError("");
+    setNewRows((current) => current.map((row) => row.key === key ? {...row, ...change} : row));
+  };
+
+  const readPrice = (text: string): number | null => {
+    const price = text.trim() === "" ? 0 : Number(text);
+    if (!Number.isFinite(price) || price < 0 || price > MENU_OPTION_LIMITS.maxChoicePrice) return null;
+    return Math.round(price * 100) / 100;
   };
 
   /* Only prices that differ from the group's are kept on this item. */
-  const save = () => {
+  const save = async () => {
+    setError("");
+    const priceError = `Extra prices must be between $0 and $${MENU_OPTION_LIMITS.maxChoicePrice}.`;
     const prices: Record<string, number> = {};
     for (const choice of group.choices) {
       if (!choice.id || !draft.choiceIds.includes(choice.id)) continue;
-      const text = (priceInputs[choice.id] ?? "").trim();
-      const price = text === "" ? 0 : Number(text);
-      if (!Number.isFinite(price) || price < 0 || price > MENU_OPTION_LIMITS.maxChoicePrice) {
-        setPriceError(`Extra prices must be between $0 and $${MENU_OPTION_LIMITS.maxChoicePrice}.`);
+      const price = readPrice(priceInputs[choice.id] ?? "");
+      if (price === null) {setError(priceError); return;}
+      if (price !== choice.price) prices[choice.id] = price;
+    }
+    if (draft.choiceIds.length + filledNew.length === 0) {setError("Tick at least one choice, or remove the group from this item."); return;}
+
+    let finalGroup = group;
+    let choiceIds = draft.choiceIds;
+    if (filledNew.length > 0) {
+      const names = [...group.choices.map((choice) => choice.name), ...filledNew.map((row) => row.name)].map((name) => name.trim().toLowerCase());
+      if (new Set(names).size !== names.length) {setError("Two choices have the same name."); return;}
+      const added: OptionChoice[] = [];
+      for (const row of filledNew) {
+        const price = readPrice(row.priceInput);
+        if (price === null) {setError(priceError); return;}
+        added.push({name: row.name.trim(), price, available: true});
+      }
+      setSaving(true);
+      try {
+        const saved = await storeOptionGroupService.save({
+          id: group.id,
+          name: group.name,
+          minSelections: group.minSelections,
+          maxSelections: group.maxSelections,
+          choices: [...group.choices, ...added],
+        });
+        finalGroup = {...saved, usedByCount: group.usedByCount, usedBy: group.usedBy};
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "The new choice could not be added.");
+        setSaving(false);
         return;
       }
-      const rounded = Math.round(price * 100) / 100;
-      if (rounded !== choice.price) prices[choice.id] = rounded;
+      setSaving(false);
+      const addedNames = new Set(added.map((choice) => choice.name.toLowerCase()));
+      const newIds = finalGroup.choices.flatMap((choice) => choice.id && addedNames.has(choice.name.toLowerCase()) ? [choice.id] : []);
+      choiceIds = [...choiceIds, ...newIds];
     }
-    const base = {choiceIds: draft.choiceIds, minSelections: draft.minSelections, maxSelections: draft.maxSelections};
-    onSave(Object.keys(prices).length > 0 ? {...base, prices} : base);
+    const next = cleanSetting(finalGroup, {choiceIds, minSelections, maxSelections, ...(Object.keys(prices).length > 0 ? {prices} : {})});
+    onSave(next, finalGroup === group ? undefined : finalGroup);
   };
 
-  return <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 sm:items-center sm:p-4" onClick={onClose}>
+  return <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 sm:items-center sm:p-4" onClick={close}>
     <div role="dialog" aria-modal="true" aria-labelledby="item-group-title" onClick={(event) => event.stopPropagation()} className="relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl">
-      <button type="button" onClick={onClose} className="absolute right-4 top-4 rounded-full p-2 text-gray-500 hover:bg-gray-100" aria-label="Close"><X className="h-5 w-5" /></button>
+      <button type="button" onClick={close} disabled={saving} className="absolute right-4 top-4 rounded-full p-2 text-gray-500 hover:bg-gray-100" aria-label="Close"><X className="h-5 w-5" /></button>
       <h2 id="item-group-title" className="pr-10 text-lg font-bold text-gray-900">{group.name}</h2>
       <p className="mt-1 text-sm text-gray-500">Ticked choices show to customers on this item; unticked ones don&apos;t. Prices here are for this item only. Leave a price empty for no extra charge.</p>
-      {priceError && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{priceError}</p>}
+      {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
 
       <ul className="mt-4 divide-y divide-gray-100 rounded-xl border border-gray-200">
         {group.choices.map((choice) => {
@@ -109,34 +171,43 @@ function ItemGroupSettingsDialog({group, setting, onSave, onClose}: {
           const lastOne = checked && offered === 1;
           return <li key={choiceId} className="flex items-center gap-2 px-3 py-2 text-sm">
             <label className={`flex min-w-0 flex-1 items-center gap-3 py-0.5 ${lastOne ? "cursor-not-allowed" : "cursor-pointer"}`} title={lastOne ? "Keep at least one choice, or remove the group from this item" : undefined}>
-              <input type="checkbox" checked={checked} disabled={lastOne} onChange={(event) => toggleChoice(choiceId, event.target.checked)} className="h-4 w-4 shrink-0 accent-green-600" />
+              <input type="checkbox" checked={checked} disabled={lastOne || saving} onChange={(event) => toggleChoice(choiceId, event.target.checked)} className="h-4 w-4 shrink-0 accent-green-600" />
               <span className={`min-w-0 flex-1 truncate ${checked ? "text-gray-800" : "text-gray-400"}`}>{choice.name}</span>
-              {!choice.available && <span className="shrink-0 rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold text-gray-500">Sold out</span>}
             </label>
             {checked ? <div className="relative w-24 shrink-0">
               <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-gray-400">+$</span>
-              <input aria-label={`${choice.name} extra price on this item`} type="number" min="0" max={MENU_OPTION_LIMITS.maxChoicePrice} step="0.01" inputMode="decimal" value={priceInputs[choiceId] ?? ""} onChange={(event) => {setPriceError(""); setPriceInputs((current) => ({...current, [choiceId]: event.target.value}));}} placeholder="0.00" className="w-full rounded-lg border border-gray-200 bg-white py-1.5 pl-8 pr-2 text-sm" />
+              <input aria-label={`${choice.name} extra price on this item`} type="number" min="0" max={MENU_OPTION_LIMITS.maxChoicePrice} step="0.01" inputMode="decimal" value={priceInputs[choiceId] ?? ""} disabled={saving} onChange={(event) => {setError(""); setPriceInputs((current) => ({...current, [choiceId]: event.target.value}));}} placeholder="0.00" className="w-full rounded-lg border border-gray-200 bg-white py-1.5 pl-8 pr-2 text-sm" />
             </div> : <span className="w-24 shrink-0 text-right text-xs text-gray-400">Not offered</span>}
           </li>;
         })}
+        {newRows.map((row, index) => <li key={row.key} className="flex items-center gap-2 px-3 py-2 text-sm">
+          <input aria-label={`New choice ${index + 1} name`} value={row.name} disabled={saving} onChange={(event) => updateNew(row.key, {name: event.target.value})} maxLength={MENU_OPTION_LIMITS.nameLength} placeholder="e.g., Chicken" className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm" />
+          <div className="relative w-24 shrink-0">
+            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-gray-400">+$</span>
+            <input aria-label={`New choice ${index + 1} extra price`} type="number" min="0" max={MENU_OPTION_LIMITS.maxChoicePrice} step="0.01" inputMode="decimal" value={row.priceInput} disabled={saving} onChange={(event) => updateNew(row.key, {priceInput: event.target.value})} placeholder="0.00" className="w-full rounded-lg border border-gray-200 bg-white py-1.5 pl-8 pr-2 text-sm" />
+          </div>
+          <button type="button" disabled={saving} onClick={() => setNewRows((current) => current.filter((item) => item.key !== row.key))} className="shrink-0 rounded p-1 text-red-400 hover:bg-red-50" aria-label="Remove new choice"><Trash2 className="h-4 w-4" /></button>
+        </li>)}
       </ul>
+      {roomForMore && <button type="button" disabled={saving} onClick={() => setNewRows((current) => [...current, newChoiceRow()])} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"><Plus className="h-4 w-4" />Add choice</button>}
+      {newRows.length > 0 && <p className="mt-1 text-xs text-gray-500">New choices join this group&apos;s list and are ticked on this item. Other items show them as not offered until you tick them there.</p>}
 
       <div className="mt-4 rounded-xl border border-gray-200 p-3">
         <label className="flex cursor-pointer items-center justify-between gap-3">
           <span className="text-sm font-semibold text-gray-800">Customers must choose</span>
-          <input type="checkbox" checked={required} onChange={(event) => setDraft(cleanSetting(group, {...draft, minSelections: event.target.checked ? 1 : 0}))} className="h-5 w-5 accent-green-600" />
+          <input type="checkbox" checked={required} disabled={saving} onChange={(event) => setDraft({...draft, minSelections: event.target.checked ? 1 : 0})} className="h-5 w-5 accent-green-600" />
         </label>
         <div className="mt-3 flex flex-wrap items-center gap-1.5 text-sm text-gray-700">
-          {required && <><span>At least</span><select aria-label="At least" value={draft.minSelections} onChange={(event) => {const value = Number(event.target.value); setDraft(cleanSetting(group, {...draft, minSelections: value, maxSelections: Math.max(value, draft.maxSelections)}));}} className="rounded-lg border border-gray-200 bg-white px-2 py-1">{counts.map((count) => <option key={count} value={count}>{count}</option>)}</select><span>and</span></>}
+          {required && <><span>At least</span><select aria-label="At least" value={minSelections} disabled={saving} onChange={(event) => {const value = Number(event.target.value); setDraft({...draft, minSelections: value, maxSelections: Math.max(value, maxSelections)});}} className="rounded-lg border border-gray-200 bg-white px-2 py-1">{counts.map((count) => <option key={count} value={count}>{count}</option>)}</select><span>and</span></>}
           <span>{required ? "up to" : "Up to"}</span>
-          <select aria-label="Up to" value={draft.maxSelections} onChange={(event) => {const value = Number(event.target.value); setDraft(cleanSetting(group, {...draft, maxSelections: value, minSelections: Math.min(draft.minSelections, value)}));}} className="rounded-lg border border-gray-200 bg-white px-2 py-1">{counts.map((count) => <option key={count} value={count}>{count}</option>)}</select>
+          <select aria-label="Up to" value={maxSelections} disabled={saving} onChange={(event) => {const value = Number(event.target.value); setDraft({...draft, maxSelections: value, minSelections: Math.min(minSelections, value)});}} className="rounded-lg border border-gray-200 bg-white px-2 py-1">{counts.map((count) => <option key={count} value={count}>{count}</option>)}</select>
         </div>
-        <p className="mt-2 text-xs text-gray-500">{optionGroupRule(draft)}</p>
+        <p className="mt-2 text-xs text-gray-500">{optionGroupRule({minSelections, maxSelections})}</p>
       </div>
 
       <div className="mt-5 flex gap-3">
-        <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
-        <button type="button" onClick={save} className="flex-1 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700">Save</button>
+        <button type="button" onClick={close} disabled={saving} className="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
+        <button type="button" onClick={() => void save()} disabled={saving} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">{saving && <LoaderCircle className="h-4 w-4 animate-spin" />}Save</button>
       </div>
     </div>
   </div>;
@@ -258,7 +329,11 @@ export function MenuItemOptionsField({groupIds, onGroupIdsChange, settings, onSe
     {choosing && <ItemGroupSettingsDialog
       group={choosing}
       setting={settingFor(choosing)}
-      onSave={(next) => {onSettingsChange({...settings, [choosing.id]: next}); setChoosing(null);}}
+      onSave={(next, updatedGroup) => {
+        if (updatedGroup) setGroups((current) => current.map((item) => item.id === updatedGroup.id ? updatedGroup : item));
+        onSettingsChange({...settings, [choosing.id]: next});
+        setChoosing(null);
+      }}
       onClose={() => setChoosing(null)}
     />}
     {editing !== undefined && <OptionGroupEditor group={editing} onSaved={saved} onClose={() => setEditing(undefined)} />}
