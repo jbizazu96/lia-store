@@ -228,3 +228,78 @@ export function mapItemOptionSettings(value: unknown): ItemOptionSettings {
   });
   return settings;
 }
+
+/*
+|--------------------------------------------------------------------------
+| Item-Owned Options
+|--------------------------------------------------------------------------
+|
+| Each menu item keeps its own copy of every group it uses: the group's
+| name, the item's rule, and the item's own choices with the item's own
+| prices. A saved group is only a starting list of choice names. `id` is
+| the group the copy came from. Must match itemMenuOptions in
+| functions/src/services/store/optionGroupPolicy.ts.
+|
+*/
+
+export interface ItemMenuChoice {
+  /* Missing until the server saves a choice added on this item. */
+  id?: string;
+  name: string;
+  /* Added to the item price, in dollars. */
+  price: number;
+}
+
+export interface ItemMenuOption {
+  id: string;
+  name: string;
+  minSelections: number;
+  maxSelections: number;
+  choices: ItemMenuChoice[];
+}
+
+/* Reads an item's saved copy. undefined means the item was saved before copies existed. */
+export function mapItemMenuOptions(value: unknown): ItemMenuOption[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.flatMap((raw) => {
+    if (!raw || typeof raw !== "object") return [];
+    const group = raw as Record<string, unknown>;
+    if (typeof group.id !== "string" || !Array.isArray(group.choices)) return [];
+    const choices = group.choices.flatMap((rawChoice) => {
+      if (!rawChoice || typeof rawChoice !== "object") return [];
+      const choice = rawChoice as Record<string, unknown>;
+      if (typeof choice.name !== "string" || !choice.name) return [];
+      return [{
+        ...(typeof choice.id === "string" ? {id: choice.id} : {}),
+        name: choice.name,
+        price: typeof choice.price === "number" && Number.isFinite(choice.price) ? Math.max(0, choice.price) : 0,
+      }];
+    });
+    if (choices.length === 0) return [];
+    const maxSelections = Math.min(Math.max(1, Number(group.maxSelections) || 1), choices.length);
+    return [{
+      id: group.id,
+      name: typeof group.name === "string" && group.name ? group.name : "Options",
+      minSelections: Math.min(Math.max(0, Number(group.minSelections) || 0), maxSelections),
+      maxSelections,
+      choices,
+    }];
+  });
+}
+
+/* Builds an older item's own copy from the saved groups it points at. */
+export function legacyItemMenuOptions(groupIds: string[], groups: OptionGroup[], settings: ItemOptionSettings): ItemMenuOption[] {
+  const byId = new Map(groups.map((group) => [group.id, group]));
+  return groupIds.flatMap((groupId) => {
+    const group = byId.get(groupId);
+    const applied = group ? applyItemOptionSetting(group, settings[groupId]) : null;
+    if (!group || !applied) return [];
+    return [{
+      id: group.id,
+      name: group.name,
+      minSelections: applied.minSelections,
+      maxSelections: applied.maxSelections,
+      choices: applied.choices.map((choice) => ({...(choice.id ? {id: choice.id} : {}), name: choice.name, price: choice.price})),
+    }];
+  });
+}

@@ -5,9 +5,9 @@
 | Option Groups Page
 |--------------------------------------------------------------------------
 |
-| Restaurants manage saved option groups here: create and edit groups,
-| mark single choices sold out, and delete groups. Every change applies to
-| all menu items that use the group.
+| Restaurants manage saved option groups here: a group is a starting list
+| of choice names. Each menu item keeps its own choices, prices, and rule,
+| so editing or deleting a group never changes items that already use it.
 |
 */
 
@@ -46,29 +46,12 @@ export default function OptionGroupsPage() {
     return () => {active = false;};
   }, [isRestaurant]);
 
-  const toggleChoice = async (group: OptionGroup, choiceId: string, available: boolean) => {
-    const key = `${group.id}:${choiceId}`;
-    setBusy(key); setError("");
-    const apply = (value: boolean) => setGroups((current) => current.map((item) => item.id === group.id
-      ? {...item, choices: item.choices.map((choice) => choice.id === choiceId ? {...choice, available: value} : choice)}
-      : item));
-    apply(available);
-    try {
-      await storeOptionGroupService.setChoiceAvailable(group.id, choiceId, available);
-    } catch (reason) {
-      apply(!available);
-      setError(reason instanceof Error ? reason.message : "The choice could not be updated.");
-    } finally {
-      setBusy("");
-    }
-  };
-
   const remove = async (group: OptionGroup) => {
     const count = group.usedByCount ?? 0;
     const confirmed = await confirm({
       title: `Delete "${group.name}"?`,
       message: count > 0
-        ? `It will be removed from ${count} menu item${count === 1 ? "" : "s"}: ${(group.usedBy ?? []).join(", ")}${count > (group.usedBy?.length ?? 0) ? ", and more" : ""}. This cannot be undone.`
+        ? `Menu items that use it keep their own choices and prices (${(group.usedBy ?? []).join(", ")}${count > (group.usedBy?.length ?? 0) ? ", and more" : ""}). You just won't be able to add it to new items. This cannot be undone.`
         : "No menu items use it. This cannot be undone.",
       confirmLabel: "Delete group",
       cancelLabel: "Keep group",
@@ -79,7 +62,7 @@ export default function OptionGroupsPage() {
     try {
       const result = await storeOptionGroupService.remove(group.id);
       setGroups((current) => current.filter((item) => item.id !== group.id));
-      showSuccess(result.itemsUpdated > 0 ? `Group deleted and removed from ${result.itemsUpdated} menu item${result.itemsUpdated === 1 ? "" : "s"}.` : "Group deleted.");
+      showSuccess(result.itemsUpdated > 0 ? `Group deleted. ${result.itemsUpdated} older menu item${result.itemsUpdated === 1 ? " that still read it was" : "s that still read it were"} updated.` : "Group deleted.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "The group could not be deleted.");
     } finally {
@@ -104,7 +87,7 @@ export default function OptionGroupsPage() {
       <div>
         <Link href="/store/products" className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-orange-600"><ArrowLeft className="h-4 w-4" />Back to {wording.catalog.toLowerCase()}</Link>
         <h1 className="text-2xl font-bold text-gray-800">Option groups</h1>
-        <p className="text-sm text-gray-500">Proteins, sides, and extras you can attach to any menu item. Untick a choice when it sells out.</p>
+        <p className="text-sm text-gray-500">Lists of proteins, sides, and extras to add to menu items. Each item picks its own choices and sets its own prices.</p>
       </div>
       {!readOnly && <button type="button" onClick={() => setEditing(null)} className="inline-flex items-center gap-2 self-start rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:shadow-lg sm:self-auto"><Plus className="h-4 w-4" />New option group</button>}
     </div>
@@ -135,14 +118,7 @@ export default function OptionGroupsPage() {
             </div>}
           </div>
           <ul className="mt-4 divide-y divide-gray-100">
-            {group.choices.map((choice) => <li key={choice.id ?? choice.name} className="flex items-center gap-3 py-2 text-sm">
-              <span className={`min-w-0 flex-1 truncate ${choice.available ? "text-gray-800" : "text-gray-400 line-through"}`}>{choice.name}</span>
-              <span className="whitespace-nowrap tabular-nums text-gray-500">{choice.price > 0 ? `+$${choice.price.toFixed(2)}` : "No charge"}</span>
-              <label className={`flex items-center gap-2 whitespace-nowrap text-xs font-semibold ${choice.available ? "text-green-700" : "text-red-600"}`}>
-                <input type="checkbox" checked={choice.available} disabled={readOnly || !choice.id || busy === `${group.id}:${choice.id}`} onChange={(event) => choice.id && void toggleChoice(group, choice.id, event.target.checked)} className="h-4 w-4 accent-green-600" />
-                {choice.available ? "Available" : "Sold out"}
-              </label>
-            </li>)}
+            {group.choices.map((choice) => <li key={choice.id ?? choice.name} className="py-2 text-sm text-gray-800">{choice.name}</li>)}
           </ul>
         </section>)}
       </div>}

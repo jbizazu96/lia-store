@@ -154,6 +154,8 @@ ProductFormData = {
 
   optionGroupSettings: {},
 
+  menuOptions: [],
+
   allowSpecialInstructions: true,
 };
 
@@ -1297,10 +1299,10 @@ export function ProductForm({
       {/* Restaurant options: proteins, sides, extras */}
       {wording.kind === "restaurant" && (
         <MenuItemOptionsField
-          groupIds={formData.optionGroupIds}
-          onGroupIdsChange={(ids) => updateField("optionGroupIds", ids)}
-          settings={formData.optionGroupSettings}
-          onSettingsChange={(settings) => updateField("optionGroupSettings", settings)}
+          menuOptions={formData.menuOptions}
+          onMenuOptionsChange={(options) => updateField("menuOptions", options)}
+          legacyGroupIds={formData.optionGroupIds}
+          legacySettings={formData.optionGroupSettings}
           allowSpecialInstructions={formData.allowSpecialInstructions}
           onAllowSpecialInstructionsChange={(allowed) => updateField("allowSpecialInstructions", allowed)}
           disabled={loading}

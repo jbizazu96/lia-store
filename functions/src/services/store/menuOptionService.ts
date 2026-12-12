@@ -3,9 +3,13 @@
 | Menu Option Service
 |--------------------------------------------------------------------------
 |
-| Loads a restaurant's saved option groups for one menu item. Used when the
-| customer catalog copy is rebuilt and when checkout prices a cart, so both
-| read the same groups the same way.
+| The option groups one menu item offers. Used when the customer catalog
+| copy is rebuilt and when checkout prices a cart, so both read them the
+| same way.
+|
+| Items keep their own copy in products.menuOptions. Items saved before
+| that still point at saved groups (optionGroupIds plus
+| optionGroupSettings) until the store saves them again.
 |
 */
 
@@ -14,6 +18,7 @@ import {MENU_OPTION_LIMITS} from "../../common/storeKinds";
 import {
   OPTION_ID_PATTERN,
   applyItemOptionSettings,
+  storedItemMenuOptions,
   storedItemOptionSettings,
   storedOptionGroup,
   type StoreOptionGroup,
@@ -26,9 +31,14 @@ export function attachedOptionGroupIds(value: unknown): string[] {
   return [...new Set(ids)].slice(0, MENU_OPTION_LIMITS.groupsPerItem);
 }
 
+/* True when the item has its own copy of its options. */
+export function hasOwnMenuOptions(product: Record<string, unknown>): boolean {
+  return Array.isArray(product.menuOptions);
+}
+
 /*
- * Groups in the item's order, as this item offers them (its own choices
- * and limits). Groups deleted since are left out.
+ * Older items: saved groups in the item's order, filtered by the item's
+ * settings. Groups deleted since are left out.
  */
 export async function loadItemOptionGroups(storeId: string, groupIds: string[], itemSettings?: unknown): Promise<StoreOptionGroup[]> {
   if (!storeId || groupIds.length === 0) return [];
@@ -38,4 +48,10 @@ export async function loadItemOptionGroups(storeId: string, groupIds: string[], 
   );
   const groups = snapshots.flatMap((snapshot) => snapshot.exists ? [storedOptionGroup(snapshot.id, snapshot.data() ?? {})] : []);
   return applyItemOptionSettings(groups, storedItemOptionSettings(itemSettings));
+}
+
+/* The groups this item offers, in order. */
+export async function itemMenuGroups(storeId: string, product: Record<string, unknown>): Promise<StoreOptionGroup[]> {
+  if (hasOwnMenuOptions(product)) return storedItemMenuOptions(product.menuOptions);
+  return loadItemOptionGroups(storeId, attachedOptionGroupIds(product.optionGroupIds), product.optionGroupSettings);
 }

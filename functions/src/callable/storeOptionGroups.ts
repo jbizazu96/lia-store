@@ -8,9 +8,11 @@
 | store data at stores/{storeId}/optionGroups/{groupId}; Firestore rules
 | give browsers no access, so every read and write passes through here.
 |
-| Customers see groups through the public product copy, which is rebuilt
-| here whenever a group changes. Checkout re-reads the groups to price
-| every order, so the copy is display data only.
+| A group is a starting list of choice names. Each menu item keeps its own
+| copy (products.menuOptions) with its own choices, prices, and rule, so
+| editing or deleting a group never changes an item that has its copy.
+| Older items that still point at a group (no menuOptions yet) are
+| refreshed here until the store saves them again.
 |
 */
 
@@ -72,13 +74,15 @@ export async function existingStoreOptionGroupIds(storeId: string, ids: string[]
   return ids.filter((_, index) => snapshots[index].exists);
 }
 
-/*
- * Rebuilds the customer copy of every menu item using this group so names,
- * prices, and sold-out marks reach customers right after a save.
- */
+/* Older items that still read this group directly (no copy of their own). */
+async function itemsReadingGroup(storeId: string, groupId: string) {
+  const products = await db.collection("products").where("optionGroupIds", "array-contains", groupId).select("storeId", "menuOptions").get();
+  return products.docs.filter((product) => product.data().storeId === storeId && !Array.isArray(product.data().menuOptions));
+}
+
+/* Rebuilds the customer copy of older items that read this group directly. */
 async function refreshItemsUsingGroup(storeId: string, groupId: string): Promise<void> {
-  const products = await db.collection("products").where("optionGroupIds", "array-contains", groupId).select("storeId").get();
-  const ids = products.docs.filter((product) => product.data().storeId === storeId).map((product) => product.id);
+  const ids = (await itemsReadingGroup(storeId, groupId)).map((product) => product.id);
   for (let index = 0; index < ids.length; index += 10) {
     await Promise.all(ids.slice(index, index + 10).map((id) => synchronizeProductPublicProfile(id)));
   }
@@ -165,9 +169,8 @@ export const mutateStoreOptionGroup = onCall({region: "us-central1"}, async (req
 
   if (action === "delete") {
     if (!(await reference.get()).exists) return {success: true, itemsUpdated: 0};
-    /* Group IDs are random, so one array-contains query finds every use. */
-    const products = await db.collection("products").where("optionGroupIds", "array-contains", groupId).get();
-    const owned = products.docs.filter((product) => product.data().storeId === store.id);
+    /* Items with their own copy keep their options; only older items lose the group. */
+    const owned = await itemsReadingGroup(store.id, groupId);
     const writer = db.bulkWriter();
     owned.forEach((product) => writer.update(product.ref, {
       optionGroupIds: FieldValue.arrayRemove(groupId),

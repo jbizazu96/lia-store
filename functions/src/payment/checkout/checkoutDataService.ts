@@ -44,10 +44,11 @@ import {
   type TrustedCheckoutStore,
 } from "./checkoutPaymentTypes";
 import {resolveStoreKind, type StoreKind} from "../../common/storeKinds";
-import {attachedOptionGroupIds} from "../../services/store/menuOptionService";
+import {attachedOptionGroupIds, hasOwnMenuOptions} from "../../services/store/menuOptionService";
 import {
   MenuChoiceError,
   applyItemOptionSettings,
+  storedItemMenuOptions,
   storedItemOptionSettings,
   menuChoiceSelections,
   menuSpecialInstructions,
@@ -591,17 +592,22 @@ function mapTrustedItem(
   */
   let choices: NonNullable<TrustedCheckoutItem["choices"]> = [];
   let extraAmount = 0;
-  /* The groups as this item offers them: its own choices and limits. */
-  const groups = menu.storeKind === "restaurant"
-    ? applyItemOptionSettings(
+  /*
+    The groups as this item offers them. Items keep their own copy
+    (choices, prices, rule); older items still point at saved groups.
+  */
+  const groups = menu.storeKind !== "restaurant"
+    ? []
+    : hasOwnMenuOptions(product)
+      ? storedItemMenuOptions(product.menuOptions)
+      : applyItemOptionSettings(
       attachedOptionGroupIds(product.optionGroupIds)
         .flatMap((groupId) => {
           const group = menu.groupsById.get(groupId);
           return group ? [group] : [];
         }),
       storedItemOptionSettings(product.optionGroupSettings)
-    )
-    : [];
+    );
 
   if (menu.storeKind !== "restaurant" && (input.choices.length > 0 || input.specialInstructions)) {
     throw new CheckoutDataError(
@@ -821,8 +827,9 @@ async function loadTrustedCheckoutData(
   );
 
   /*
-    Restaurant items: load every saved group the requested items use, in
-    one read. Groups are private store data, never taken from the browser.
+    Older restaurant items (without their own copy of their options):
+    load the saved groups they point at, in one read. Groups and items are
+    private store data, never taken from the browser.
   */
   const storeKind =
     resolveStoreKind(storeSnapshot.data()?.storeKind);
@@ -833,7 +840,9 @@ async function loadTrustedCheckoutData(
     const groupIds = [
       ...new Set(
         productSnapshots.flatMap((snapshot) =>
-          attachedOptionGroupIds(snapshot.data()?.optionGroupIds)
+          hasOwnMenuOptions(snapshot.data() ?? {})
+            ? []
+            : attachedOptionGroupIds(snapshot.data()?.optionGroupIds)
         )
       ),
     ];

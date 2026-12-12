@@ -12,7 +12,7 @@
 |
 */
 
-import type {ItemOptionSettings} from "./optionGroup";
+import type {ItemMenuOption, ItemOptionSettings} from "./optionGroup";
 import type {
   Promotion,
 } from "@/types/promotion";
@@ -67,8 +67,14 @@ export interface ProductFormData {
   /* Restaurant menu items only. */
   optionGroupIds: string[];
 
-  /* This item's choices and limits for each attached group. */
+  /* Older items only: choices and limits for each attached group. */
   optionGroupSettings: ItemOptionSettings;
+
+  /*
+   * This item's own options: choices, prices, and rules. undefined until an
+   * older item (saved before items kept their own copy) is converted.
+   */
+  menuOptions?: ItemMenuOption[];
 
   allowSpecialInstructions: boolean;
 }

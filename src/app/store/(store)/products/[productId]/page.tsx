@@ -390,8 +390,10 @@ async ({
 
         promotion:
           data.promotion,
-        optionGroupIds: data.optionGroupIds,
-        optionGroupSettings: data.optionGroupSettings,
+        /* Older items not yet converted keep pointing at their groups. */
+        ...(data.menuOptions
+          ? {menuOptions: data.menuOptions}
+          : {optionGroupIds: data.optionGroupIds, optionGroupSettings: data.optionGroupSettings}),
         allowSpecialInstructions: data.allowSpecialInstructions,
       },
       product.stock,

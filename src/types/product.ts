@@ -20,7 +20,7 @@
 
 import type { Promotion } from "./promotion";
 import type { StoreKind } from "@/config/storeKinds";
-import type { ItemOptionSettings, MenuOptionGroup } from "./optionGroup";
+import type { ItemMenuOption, ItemOptionSettings, MenuOptionGroup } from "./optionGroup";
 
 
 
@@ -350,8 +350,11 @@ export interface Product {
   /** Restaurant menu items: let customers add a short note. */
   allowSpecialInstructions?: boolean;
 
-  /** Restaurant menu items: this item's choices and limits per group. */
+  /** Restaurant menu items saved before menuOptions: choices and limits per group. */
   optionGroupSettings?: ItemOptionSettings;
+
+  /** Restaurant menu items: this item's own options (choices, prices, rules). */
+  menuOptions?: ItemMenuOption[];
 
   /** Customer catalog: the store's kind. Restaurant items open the item page. */
   storeKind?: StoreKind;

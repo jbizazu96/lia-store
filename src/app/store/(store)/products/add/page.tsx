@@ -322,8 +322,9 @@ async ({
 
           promotion:
             data.promotion,
-          optionGroupIds: data.optionGroupIds,
-          optionGroupSettings: data.optionGroupSettings,
+          ...(data.menuOptions
+            ? {menuOptions: data.menuOptions}
+            : {optionGroupIds: data.optionGroupIds, optionGroupSettings: data.optionGroupSettings}),
           allowSpecialInstructions: data.allowSpecialInstructions,
 
           imageStatus:

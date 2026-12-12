@@ -361,3 +361,53 @@ export function applyItemOptionSettings(groups: StoreOptionGroup[], settings: It
     return applied ? [applied] : [];
   });
 }
+
+/*
+|--------------------------------------------------------------------------
+| Item-Owned Options
+|--------------------------------------------------------------------------
+|
+| Each menu item keeps its own copy of every group it uses, in
+| products.menuOptions: the group's name, the item's rule, and the item's
+| own choices with the item's own prices. A saved group is only a starting
+| list of choice names; editing or deleting it never changes an item that
+| already has its own copy. Checkout and the customer copy read this field.
+|
+| The copy's `id` is the group it came from, so "used by" counts still work.
+|
+*/
+
+/* Checks the options a store sends with a menu item and returns them as saved. */
+export function itemMenuOptions(value: unknown, newId: () => string): StoreOptionGroup[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > MENU_OPTION_LIMITS.groupsPerItem) {
+    throw new HttpsError("invalid-argument", `An item can have up to ${MENU_OPTION_LIMITS.groupsPerItem} option groups.`);
+  }
+  const seenGroups = new Set<string>();
+  return value.map((raw) => {
+    const groupId = text(record(raw).id, 40);
+    if (!OPTION_ID_PATTERN.test(groupId) || seenGroups.has(groupId)) {
+      throw new HttpsError("invalid-argument", "The options on this item are invalid. Reload the page and try again.");
+    }
+    seenGroups.add(groupId);
+    const group = normalizedOptionGroup(raw, newId);
+    /* Sold-out is not tracked per item; untick a choice to stop offering it. */
+    return {id: groupId, ...group, choices: group.choices.map((choice) => ({...choice, available: true}))};
+  });
+}
+
+/* Reads an item's saved copy defensively; anything odd is left out. */
+export function storedItemMenuOptions(value: unknown): StoreOptionGroup[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  return value.slice(0, MENU_OPTION_LIMITS.groupsPerItem).flatMap((raw) => {
+    const data = record(raw);
+    const id = text(data.id, 40);
+    if (!OPTION_ID_PATTERN.test(id) || seen.has(id)) return [];
+    seen.add(id);
+    const group = storedOptionGroup(id, data);
+    if (group.choices.length === 0) return [];
+    const maxSelections = Math.min(group.maxSelections, group.choices.length);
+    return [{...group, maxSelections, minSelections: Math.min(group.minSelections, maxSelections)}];
+  });
+}

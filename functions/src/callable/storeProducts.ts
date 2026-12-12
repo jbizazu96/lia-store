@@ -28,7 +28,7 @@ import {requireStoreWorkspaceAccess} from "../services/store/storeAccessService"
 import {synchronizeProductPublicProfile} from "../triggers/productPublicProfileSync";
 import {MENU_OPTION_LIMITS, categoryStoreKinds, resolveStoreKind, restaurantStock, type StoreKind} from "../common/storeKinds";
 import {existingStoreOptionGroupIds} from "./storeOptionGroups";
-import {itemOptionSettings} from "../services/store/optionGroupPolicy";
+import {itemMenuOptions, itemOptionSettings} from "../services/store/optionGroupPolicy";
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
@@ -211,6 +211,8 @@ function editableProductData(
   if (requireCompleteProduct || product.allowSpecialInstructions !== undefined) data.allowSpecialInstructions = product.allowSpecialInstructions !== false;
   /* Per-item choices and limits for each attached group (checked in checkOptions). */
   if (requireCompleteProduct || product.optionGroupSettings !== undefined) data.optionGroupSettings = product.optionGroupSettings ?? {};
+  /* The item's own copy of its options (checked in checkOptions). */
+  if (product.menuOptions !== undefined) data.menuOptions = product.menuOptions;
 
   if (!requireCompleteProduct && Object.keys(data).length === 0) {
     throw new HttpsError("invalid-argument", "Provide at least one editable product field.");
@@ -447,6 +449,19 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
       delete data.optionGroupIds;
       delete data.allowSpecialInstructions;
       delete data.optionGroupSettings;
+      delete data.menuOptions;
+      return;
+    }
+    if (data.menuOptions !== undefined) {
+      /*
+       * The item keeps its own options. Group IDs are derived from them so
+       * "used by" counts still work; the older per-group settings are
+       * cleared because the copy replaces them.
+       */
+      const menuOptions = itemMenuOptions(data.menuOptions, () => db.collection("_").doc().id);
+      data.menuOptions = menuOptions;
+      data.optionGroupIds = menuOptions.map((group) => group.id);
+      data.optionGroupSettings = {};
       return;
     }
     if (Array.isArray(data.optionGroupIds)) data.optionGroupIds = await existingStoreOptionGroupIds(store.id, data.optionGroupIds as string[]);

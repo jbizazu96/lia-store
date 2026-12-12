@@ -22,7 +22,7 @@ import {
   createCatalogSearchTokens,
 } from "../services/catalog/catalogSearchTokens";
 import {resolveStoreKind} from "../common/storeKinds";
-import {attachedOptionGroupIds, loadItemOptionGroups} from "../services/store/menuOptionService";
+import {itemMenuGroups} from "../services/store/menuOptionService";
 import type {StoreOptionGroup} from "../services/store/optionGroupPolicy";
 
 export type PublicCatalogData = Record<string, unknown>;
@@ -60,11 +60,11 @@ function publicStoreSearchSummary(
 /*
  * Restaurant items carry their option groups so the customer item page can
  * show them without reading private store data. Checkout never trusts this
- * copy; it re-reads the groups to price the order.
+ * copy; it re-reads the private item to price the order.
  */
 async function itemOptionGroups(data: Data, store: Data): Promise<StoreOptionGroup[]> {
   if (resolveStoreKind(store.storeKind) !== "restaurant") return [];
-  return loadItemOptionGroups(text(data.storeId), attachedOptionGroupIds(data.optionGroupIds), data.optionGroupSettings);
+  return itemMenuGroups(text(data.storeId), data);
 }
 
 function publicProduct(

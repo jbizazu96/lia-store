@@ -35,7 +35,7 @@ import type {
   ProductImageVariants,
 } from "@/types/product";
 import type {Category} from "@/types/category";
-import { mapItemOptionSettings, mapMenuOptionGroups } from "@/types/optionGroup";
+import { mapItemMenuOptions, mapItemOptionSettings, mapMenuOptionGroups } from "@/types/optionGroup";
 
 function isCustomerVisibleProduct(product: Product): boolean {
   return product.isAvailable && (
@@ -422,6 +422,9 @@ primaryImageId:
     : [],
 
   optionGroupSettings: mapItemOptionSettings(data.optionGroupSettings),
+
+  /* The item's own options; undefined for items saved before they existed. */
+  menuOptions: mapItemMenuOptions(data.menuOptions),
 
   /**
    * Creation timestamp.
