@@ -68,4 +68,18 @@ describe("per-item option settings", () => {
     expect(() => itemOptionSettings({protein: {choiceIds: ["goat"], minSelections: 0, maxSelections: 2}}, ["protein"])).toThrow("Up to");
     expect(() => itemOptionSettings({protein: {choiceIds: ["bad id!"], minSelections: 0, maxSelections: 1}}, ["protein"])).toThrow();
   });
+
+  it("charges a dish's own price for a choice and the group's price otherwise", () => {
+    const soupSetting = {protein: {choiceIds: ["goat", "beef"], minSelections: 1, maxSelections: 1, prices: {goat: 5, lamb: 9}}};
+    const checked = itemOptionSettings(soupSetting, ["protein"]);
+    expect(checked.protein.prices).toEqual({goat: 5});
+    const [soup] = applyItemOptionSettings([protein], checked);
+    expect(soup.choices.map((choice) => choice.price)).toEqual([5, 2]);
+    expect(resolveMenuChoices("Egusi soup", [soup], [{groupId: "protein", choiceId: "goat"}]).extraAmount).toBe(500);
+    const [plain] = applyItemOptionSettings([protein], egusi);
+    expect(resolveMenuChoices("Egusi soup", [plain], [{groupId: "protein", choiceId: "goat"}]).extraAmount).toBe(300);
+    expect(applyItemOptionSetting(protein, checked.protein)).toEqual(serverApply(protein, checked.protein));
+    expect(() => itemOptionSettings({protein: {...soupSetting.protein, prices: {goat: 101}}}, ["protein"])).toThrow("Extra prices");
+    expect(() => itemOptionSettings({protein: {...soupSetting.protein, prices: {goat: -1}}}, ["protein"])).toThrow("Extra prices");
+  });
 });

@@ -157,7 +157,8 @@ export function cartLineId(productId: string, choices: Pick<CartItemChoice, "gro
 |--------------------------------------------------------------------------
 |
 | A group is the shared list of choices and prices. Each menu item picks
-| which choices it offers and whether the group is required there. Must
+| which choices it offers, whether the group is required there, and may
+| set its own extra price for a choice. Must
 | match applyItemOptionSetting in functions/src/services/store/
 | optionGroupPolicy.ts.
 |
@@ -167,6 +168,8 @@ export interface ItemOptionSetting {
   choiceIds: string[];
   minSelections: number;
   maxSelections: number;
+  /* This item's own extra price per choice ID, in dollars. Others use the group's price. */
+  prices?: Record<string, number>;
 }
 
 export type ItemOptionSettings = Record<string, ItemOptionSetting>;
@@ -186,7 +189,12 @@ export function applyItemOptionSetting<T extends Pick<OptionGroup, "choices" | "
   setting?: ItemOptionSetting,
 ): T | null {
   const choices = setting
-    ? group.choices.filter((choice) => choice.id !== undefined && setting.choiceIds.includes(choice.id))
+    ? group.choices
+      .filter((choice) => choice.id !== undefined && setting.choiceIds.includes(choice.id))
+      .map((choice) => {
+        const price = choice.id ? setting.prices?.[choice.id] : undefined;
+        return typeof price === "number" && Number.isFinite(price) && price >= 0 ? {...choice, price} : choice;
+      })
     : group.choices;
   if (choices.length === 0) return null;
   const wantedMax = setting && Number.isInteger(setting.maxSelections) ? setting.maxSelections : group.maxSelections;
@@ -204,10 +212,18 @@ export function mapItemOptionSettings(value: unknown): ItemOptionSettings {
     if (!raw || typeof raw !== "object") return;
     const setting = raw as Record<string, unknown>;
     if (!Array.isArray(setting.choiceIds)) return;
+    const choiceIds = setting.choiceIds.filter((id): id is string => typeof id === "string");
+    const prices: Record<string, number> = {};
+    if (setting.prices && typeof setting.prices === "object" && !Array.isArray(setting.prices)) {
+      Object.entries(setting.prices as Record<string, unknown>).forEach(([choiceId, price]) => {
+        if (choiceIds.includes(choiceId) && typeof price === "number" && Number.isFinite(price) && price >= 0) prices[choiceId] = price;
+      });
+    }
     settings[groupId] = {
-      choiceIds: setting.choiceIds.filter((id): id is string => typeof id === "string"),
+      choiceIds,
       minSelections: typeof setting.minSelections === "number" ? setting.minSelections : 0,
       maxSelections: typeof setting.maxSelections === "number" ? setting.maxSelections : 1,
+      ...(Object.keys(prices).length > 0 ? {prices} : {}),
     };
   });
   return settings;

@@ -89,7 +89,7 @@ export function OptionGroupEditor({group, onSaved, onClose}: OptionGroupEditorPr
     <div role="dialog" aria-modal="true" aria-labelledby="option-group-title" onClick={(event) => event.stopPropagation()} className="relative max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl">
       <button type="button" onClick={onClose} disabled={saving} className="absolute right-4 top-4 rounded-full p-2 text-gray-500 hover:bg-gray-100" aria-label="Close"><X className="h-5 w-5" /></button>
       <h2 id="option-group-title" className="pr-10 text-xl font-bold text-gray-900">{group ? "Edit option group" : "New option group"}</h2>
-      <p className="mt-1 text-sm text-gray-500">{group?.usedByCount ? `Names, prices, and sold-out apply to all ${group.usedByCount} menu item${group.usedByCount === 1 ? "" : "s"} using this group. Each item keeps its own ticked choices and required setting.` : "List every choice once, like all your proteins. Each menu item then ticks the ones it offers."}</p>
+      <p className="mt-1 text-sm text-gray-500">{group?.usedByCount ? `Names and sold-out apply to all ${group.usedByCount} menu item${group.usedByCount === 1 ? "" : "s"} using this group. Prices here are the usual prices; an item with its own price for a choice keeps it. Each item keeps its own ticked choices and required setting.` : "List every choice once, like all your proteins. Each menu item then ticks the ones it offers."}</p>
 
       {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
 

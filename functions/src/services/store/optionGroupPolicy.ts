@@ -241,7 +241,9 @@ export function cartLineId(productId: string, choices: Pick<MenuChoiceSelection,
 | protein": goat, beef, lamb, fish, chicken). Each menu item picks which
 | of those choices it offers and whether the group is required there, so
 | egusi soup can offer goat, beef, and lamb while potatoes offer fish and
-| chicken. Sold-out stays on the group: beef that runs out is out for
+| chicken. An item may also set its own extra price for a choice (goat
+| +$3 on egusi soup, +$2 elsewhere); without one, the group's price
+| applies. Sold-out stays on the group: beef that runs out is out for
 | every dish.
 |
 */
@@ -251,9 +253,31 @@ export interface ItemOptionSetting {
   choiceIds: string[];
   minSelections: number;
   maxSelections: number;
+  /* This item's own extra price per choice ID, in dollars. Others use the group's price. */
+  prices?: Record<string, number>;
 }
 
 export type ItemOptionSettings = Record<string, ItemOptionSetting>;
+
+/* Item prices for ticked choices only, rounded to cents; strict throws on a bad price. */
+function itemChoicePrices(value: unknown, choiceIds: string[], strict: boolean): Record<string, number> | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) {
+    if (strict) throw new HttpsError("invalid-argument", "The option settings on this item are invalid.");
+    return undefined;
+  }
+  const prices: Record<string, number> = {};
+  for (const [choiceId, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (!choiceIds.includes(choiceId)) continue;
+    const price = typeof raw === "number" ? raw : Number.NaN;
+    if (!Number.isFinite(price) || price < 0 || price > MENU_OPTION_LIMITS.maxChoicePrice) {
+      if (strict) throw new HttpsError("invalid-argument", `Extra prices must be between $0 and $${MENU_OPTION_LIMITS.maxChoicePrice}.`);
+      continue;
+    }
+    prices[choiceId] = Math.round(price * 100) / 100;
+  }
+  return Object.keys(prices).length > 0 ? prices : undefined;
+}
 
 /* Checks the settings a store sends with a menu item. Only attached groups are kept. */
 export function itemOptionSettings(value: unknown, attachedGroupIds: string[]): ItemOptionSettings {
@@ -285,7 +309,8 @@ export function itemOptionSettings(value: unknown, attachedGroupIds: string[]): 
     if (maxSelections > unique.length) {
       throw new HttpsError("invalid-argument", "\"Up to\" can't be more than the choices this item offers.");
     }
-    settings[groupId] = {choiceIds: unique, minSelections, maxSelections};
+    const prices = itemChoicePrices(setting.prices, unique, true);
+    settings[groupId] = prices ? {choiceIds: unique, minSelections, maxSelections, prices} : {choiceIds: unique, minSelections, maxSelections};
   }
   return settings;
 }
@@ -296,10 +321,13 @@ export function storedItemOptionSettings(value: unknown): ItemOptionSettings {
   Object.entries(record(value)).forEach(([groupId, raw]) => {
     const setting = record(raw);
     if (!OPTION_ID_PATTERN.test(groupId) || !Array.isArray(setting.choiceIds)) return;
+    const choiceIds = setting.choiceIds.filter((id): id is string => typeof id === "string");
+    const prices = itemChoicePrices(setting.prices, choiceIds, false);
     settings[groupId] = {
-      choiceIds: setting.choiceIds.filter((id): id is string => typeof id === "string"),
+      choiceIds,
       minSelections: wholeNumber(setting.minSelections),
       maxSelections: wholeNumber(setting.maxSelections),
+      ...(prices ? {prices} : {}),
     };
   });
   return settings;
@@ -312,7 +340,12 @@ export function storedItemOptionSettings(value: unknown): ItemOptionSettings {
  */
 export function applyItemOptionSetting(group: StoreOptionGroup, setting?: ItemOptionSetting): StoreOptionGroup | null {
   const choices = setting
-    ? group.choices.filter((choice) => setting.choiceIds.includes(choice.id))
+    ? group.choices
+      .filter((choice) => setting.choiceIds.includes(choice.id))
+      .map((choice) => {
+        const price = setting.prices?.[choice.id];
+        return typeof price === "number" && Number.isFinite(price) && price >= 0 ? {...choice, price} : choice;
+      })
     : group.choices;
   if (choices.length === 0) return null;
   const wantedMax = setting && Number.isInteger(setting.maxSelections) ? setting.maxSelections : group.maxSelections;
