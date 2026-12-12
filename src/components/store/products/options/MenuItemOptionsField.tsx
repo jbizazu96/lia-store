@@ -48,50 +48,67 @@ function cleanSetting(group: OptionGroup, setting: ItemOptionSetting): ItemOptio
   return {choiceIds, minSelections, maxSelections};
 }
 
-function ItemGroupSettings({group, setting, onChange, disabled}: {
+/* Popup where the store picks this item's choices and rule for one group. */
+function ItemGroupSettingsDialog({group, setting, onSave, onClose}: {
   group: OptionGroup;
   setting: ItemOptionSetting;
-  onChange: (setting: ItemOptionSetting) => void;
-  disabled: boolean;
+  onSave: (setting: ItemOptionSetting) => void;
+  onClose: () => void;
 }) {
-  const offered = setting.choiceIds.length;
-  const required = setting.minSelections > 0;
+  const [draft, setDraft] = useState(setting);
+  const offered = draft.choiceIds.length;
+  const required = draft.minSelections > 0;
   const counts = Array.from({length: Math.max(1, offered)}, (_, index) => index + 1);
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {if (event.key === "Escape") onClose();};
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   const toggleChoice = (choiceId: string, checked: boolean) => {
-    const choiceIds = checked ? [...setting.choiceIds, choiceId] : setting.choiceIds.filter((id) => id !== choiceId);
-    onChange(cleanSetting(group, {...setting, choiceIds}));
+    const choiceIds = checked ? [...draft.choiceIds, choiceId] : draft.choiceIds.filter((id) => id !== choiceId);
+    setDraft(cleanSetting(group, {...draft, choiceIds}));
   };
 
-  return <div className="mt-3 space-y-3 border-t border-gray-100 pt-3">
-    <div>
-      <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Choices on this item</p>
-      <div className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
+  return <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 sm:items-center sm:p-4" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-labelledby="item-group-title" onClick={(event) => event.stopPropagation()} className="relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl">
+      <button type="button" onClick={onClose} className="absolute right-4 top-4 rounded-full p-2 text-gray-500 hover:bg-gray-100" aria-label="Close"><X className="h-5 w-5" /></button>
+      <h2 id="item-group-title" className="pr-10 text-lg font-bold text-gray-900">{group.name}</h2>
+      <p className="mt-1 text-sm text-gray-500">Choose what this item offers. Other items using this group keep their own choices.</p>
+
+      <ul className="mt-4 divide-y divide-gray-100 rounded-xl border border-gray-200">
         {group.choices.map((choice) => {
           if (!choice.id) return null;
           const choiceId = choice.id;
-          const checked = setting.choiceIds.includes(choiceId);
+          const checked = draft.choiceIds.includes(choiceId);
           const lastOne = checked && offered === 1;
-          return <label key={choiceId} className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-sm ${checked ? "border-orange-200 bg-orange-50/50" : "border-gray-200"} ${disabled || lastOne ? "cursor-not-allowed" : "cursor-pointer"}`} title={lastOne ? "Keep at least one choice, or remove the group from this item" : undefined}>
-            <input type="checkbox" checked={checked} disabled={disabled || lastOne} onChange={(event) => toggleChoice(choiceId, event.target.checked)} className="h-4 w-4 accent-orange-600" />
-            <span className="min-w-0 flex-1 truncate font-medium text-gray-800">{choice.name}</span>
+          return <li key={choiceId}><label className={`flex items-center gap-3 px-3 py-2.5 text-sm ${lastOne ? "cursor-not-allowed" : "cursor-pointer hover:bg-gray-50"}`} title={lastOne ? "Keep at least one choice, or remove the group from this item" : undefined}>
+            <input type="checkbox" checked={checked} disabled={lastOne} onChange={(event) => toggleChoice(choiceId, event.target.checked)} className="h-4 w-4 accent-green-600" />
+            <span className="min-w-0 flex-1 truncate text-gray-800">{choice.name}</span>
             {choice.price > 0 && <span className="shrink-0 text-xs text-gray-500">+${choice.price.toFixed(2)}</span>}
             {!choice.available && <span className="shrink-0 rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold text-gray-500">Sold out</span>}
-          </label>;
+          </label></li>;
         })}
-      </div>
-    </div>
+      </ul>
 
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-gray-700">
-      <label className="flex cursor-pointer items-center gap-2">
-        <input type="checkbox" checked={required} disabled={disabled} onChange={(event) => onChange(cleanSetting(group, {...setting, minSelections: event.target.checked ? 1 : 0}))} className="h-4 w-4 accent-orange-600" />
-        <span className="font-semibold text-gray-800">Customers must choose</span>
-      </label>
-      <span className="flex flex-wrap items-center gap-1.5">
-        {required && <><span>at least</span><select aria-label={`${group.name}: at least`} value={setting.minSelections} disabled={disabled} onChange={(event) => {const value = Number(event.target.value); onChange(cleanSetting(group, {...setting, minSelections: value, maxSelections: Math.max(value, setting.maxSelections)}));}} className="rounded-lg border border-gray-200 bg-white px-2 py-1">{counts.map((count) => <option key={count} value={count}>{count}</option>)}</select><span>and</span></>}
-        <span>up to</span>
-        <select aria-label={`${group.name}: up to`} value={setting.maxSelections} disabled={disabled} onChange={(event) => {const value = Number(event.target.value); onChange(cleanSetting(group, {...setting, maxSelections: value, minSelections: Math.min(setting.minSelections, value)}));}} className="rounded-lg border border-gray-200 bg-white px-2 py-1">{counts.map((count) => <option key={count} value={count}>{count}</option>)}</select>
-      </span>
+      <div className="mt-4 rounded-xl border border-gray-200 p-3">
+        <label className="flex cursor-pointer items-center justify-between gap-3">
+          <span className="text-sm font-semibold text-gray-800">Customers must choose</span>
+          <input type="checkbox" checked={required} onChange={(event) => setDraft(cleanSetting(group, {...draft, minSelections: event.target.checked ? 1 : 0}))} className="h-5 w-5 accent-green-600" />
+        </label>
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-sm text-gray-700">
+          {required && <><span>At least</span><select aria-label="At least" value={draft.minSelections} onChange={(event) => {const value = Number(event.target.value); setDraft(cleanSetting(group, {...draft, minSelections: value, maxSelections: Math.max(value, draft.maxSelections)}));}} className="rounded-lg border border-gray-200 bg-white px-2 py-1">{counts.map((count) => <option key={count} value={count}>{count}</option>)}</select><span>and</span></>}
+          <span>{required ? "up to" : "Up to"}</span>
+          <select aria-label="Up to" value={draft.maxSelections} onChange={(event) => {const value = Number(event.target.value); setDraft(cleanSetting(group, {...draft, maxSelections: value, minSelections: Math.min(draft.minSelections, value)}));}} className="rounded-lg border border-gray-200 bg-white px-2 py-1">{counts.map((count) => <option key={count} value={count}>{count}</option>)}</select>
+        </div>
+        <p className="mt-2 text-xs text-gray-500">{optionGroupRule(draft)}</p>
+      </div>
+
+      <div className="mt-5 flex gap-3">
+        <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
+        <button type="button" onClick={() => onSave(draft)} className="flex-1 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700">Save</button>
+      </div>
     </div>
   </div>;
 }
@@ -102,6 +119,7 @@ export function MenuItemOptionsField({groupIds, onGroupIdsChange, settings, onSe
   const [error, setError] = useState("");
   const [picking, setPicking] = useState(false);
   const [editing, setEditing] = useState<OptionGroup | null | undefined>(undefined);
+  const [choosing, setChoosing] = useState<OptionGroup | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -129,6 +147,8 @@ export function MenuItemOptionsField({groupIds, onGroupIdsChange, settings, onSe
   const attach = (group: OptionGroup) => {
     onGroupIdsChange([...groupIds, group.id]);
     onSettingsChange({...settings, [group.id]: defaultItemOptionSetting(group)});
+    /* Ask right away which of the group's choices this item offers. */
+    setChoosing(group);
   };
 
   const detach = (groupId: string) => {
@@ -159,7 +179,7 @@ export function MenuItemOptionsField({groupIds, onGroupIdsChange, settings, onSe
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h3 className="font-bold text-gray-800">Options</h3>
-        <p className="mt-1 text-sm text-gray-500">Proteins, sides, and extras customers choose for this item. Tick the choices this item offers; other items using the same group keep their own.</p>
+        <p className="mt-1 text-sm text-gray-500">Proteins, sides, and extras customers choose for this item.</p>
       </div>
       <Link href="/store/products/options" className="text-sm font-semibold text-orange-600 hover:text-orange-700">Manage option groups</Link>
     </div>
@@ -174,10 +194,10 @@ export function MenuItemOptionsField({groupIds, onGroupIdsChange, settings, onSe
           const shown = applyItemOptionSetting(group, setting) ?? group;
           return <li key={group.id} className="rounded-xl border border-gray-200 p-3">
             <div className="flex items-start gap-2">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2"><p className="font-semibold text-gray-800">{group.name}</p><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${shown.minSelections > 0 ? "bg-orange-50 text-orange-700" : "bg-green-50 text-green-700"}`}>{optionGroupRule(shown)}</span></div>
-                <p className="mt-1 text-xs text-gray-500">{setting.choiceIds.length} of {group.choices.length} choices on this item</p>
-              </div>
+              <button type="button" disabled={disabled} onClick={() => setChoosing(group)} className="min-w-0 flex-1 rounded-lg text-left hover:bg-gray-50 disabled:hover:bg-transparent" aria-label={`Choose ${group.name} choices for this item`}>
+                <span className="flex flex-wrap items-center gap-2"><span className="font-semibold text-gray-800">{group.name}</span><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${shown.minSelections > 0 ? "bg-orange-50 text-orange-700" : "bg-green-50 text-green-700"}`}>{optionGroupRule(shown)}</span></span>
+                <span className="mt-1 block text-xs leading-5 text-gray-500">{choiceSummary(shown)}</span>
+              </button>
               <div className="flex shrink-0 items-center">
                 <button type="button" disabled={disabled || index === 0} onClick={() => move(index, -1)} className="rounded p-1.5 text-gray-400 hover:bg-gray-100 disabled:opacity-30" aria-label={`Move ${group.name} up`}><ArrowUp className="h-4 w-4" /></button>
                 <button type="button" disabled={disabled || index === attached.length - 1} onClick={() => move(index, 1)} className="rounded p-1.5 text-gray-400 hover:bg-gray-100 disabled:opacity-30" aria-label={`Move ${group.name} down`}><ArrowDown className="h-4 w-4" /></button>
@@ -185,12 +205,6 @@ export function MenuItemOptionsField({groupIds, onGroupIdsChange, settings, onSe
                 <button type="button" disabled={disabled} onClick={() => detach(group.id)} className="rounded p-1.5 text-red-400 hover:bg-red-50" aria-label={`Remove ${group.name} from this item`}><X className="h-4 w-4" /></button>
               </div>
             </div>
-            <ItemGroupSettings
-              group={group}
-              setting={setting}
-              disabled={disabled}
-              onChange={(next) => onSettingsChange({...settings, [group.id]: next})}
-            />
           </li>;
         })}
       </ol>
@@ -212,6 +226,12 @@ export function MenuItemOptionsField({groupIds, onGroupIdsChange, settings, onSe
       <span><b className="block text-gray-800">Allow special instructions</b><span className="text-xs text-gray-500">Customers can add a short note, like &quot;no onions&quot; (up to {MENU_OPTION_LIMITS.specialInstructionsLength} characters).</span></span>
     </label>
 
+    {choosing && <ItemGroupSettingsDialog
+      group={choosing}
+      setting={settingFor(choosing)}
+      onSave={(next) => {onSettingsChange({...settings, [choosing.id]: next}); setChoosing(null);}}
+      onClose={() => setChoosing(null)}
+    />}
     {editing !== undefined && <OptionGroupEditor group={editing} onSaved={saved} onClose={() => setEditing(undefined)} />}
   </div>;
 }
