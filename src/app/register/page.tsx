@@ -59,6 +59,16 @@ export default function RegisterPage() {
     if (native) {
       setAccountType("customer");
       setStep("form");
+      return;
+    }
+    /* Links on the home page already say who is joining. */
+    const joiningAs = new URLSearchParams(window.location.search).get("as");
+    if (joiningAs === "customer" || joiningAs === "driver") {
+      setAccountType(joiningAs);
+      setStep("form");
+    } else if (joiningAs === "store") {
+      setAccountType("store_owner");
+      setStep("business-kind");
     }
   }, []);
 

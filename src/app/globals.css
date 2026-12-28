@@ -120,3 +120,21 @@ html.native-keyboard-open .safe-area-fixed-bottom {
   visibility: hidden;
   pointer-events: none;
 }
+
+/* Home page: an order travelling along the road from the store to the door. */
+.lia-road-order {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lia-road-order {
+    animation: lia-road-order 7s ease-in-out infinite;
+  }
+}
+
+@keyframes lia-road-order {
+  0% { offset-distance: var(--road-start); opacity: 0; }
+  5% { opacity: 1; }
+  80% { offset-distance: var(--road-end); opacity: 1; }
+  81%, 100% { offset-distance: var(--road-end); opacity: 0; }
+}

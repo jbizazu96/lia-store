@@ -1,6 +1,8 @@
 import Link from "next/link";
 import {ChevronRight, FileText, RotateCcw, ShieldCheck, Trash2} from "lucide-react";
 import {LegalHubBackLink} from "@/components/legal/LegalHubBackLink";
+import {PublicPage} from "@/components/public/PublicPage";
+import {textLink} from "@/components/public/publicStyles";
 import {legalDocumentHref, legalReturnPath} from "@/services/navigation/legalReturnPath";
 
 const documents = [
@@ -11,24 +13,29 @@ const documents = [
 ] as const;
 
 export const metadata = {
-  title: "Legal Documents | LIA Marketplace",
+  title: "Legal Documents",
   alternates: {canonical: "/legal"},
 };
 
 export default async function LegalPage({searchParams}: {searchParams: Promise<{returnTo?: string}>}) {
   const returnTo = legalReturnPath((await searchParams).returnTo);
-  return <main className="min-h-screen bg-white pb-10">
-    <header className="sticky top-0 z-20 border-b border-slate-100 bg-white/95 backdrop-blur-xl">
-      <div className="relative mx-auto flex max-w-xl items-center justify-center px-4 py-4">
-        <LegalHubBackLink returnTo={returnTo}/><h1 className="text-xl font-black">Legal documents</h1>
-      </div>
-    </header>
-    <div className="mx-auto max-w-xl space-y-5 px-4 py-6">
-      <section className="rounded-2xl bg-gradient-to-br from-orange-50 via-amber-50 to-white p-5 shadow-[0_12px_35px_rgba(249,115,22,.08)]">
-        <p className="text-xs font-bold uppercase tracking-[.12em] text-orange-700">LIA Marketplace</p><h2 className="mt-2 text-xl font-black">Policies built for transparency</h2><p className="mt-2 text-sm leading-6 text-slate-600">These documents are publicly available whether or not you have a LIA account.</p>
-      </section>
-      <div className="space-y-3">{documents.map(({title, description, href, icon: Icon}) => <Link key={title} href={legalDocumentHref(href, returnTo)} className="flex items-center gap-4 rounded-xl border border-slate-200 p-4 transition hover:border-orange-200 hover:bg-orange-50/40"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><Icon className="h-5 w-5"/></span><span className="min-w-0 flex-1"><span className="block font-black">{title}</span><span className="mt-1 block text-sm leading-5 text-slate-600">{description}</span></span><ChevronRight className="h-5 w-5 shrink-0 text-slate-400"/></Link>)}</div>
-      <p className="px-1 text-xs leading-5 text-slate-500">Legal and support questions can be sent to <a className="font-bold text-orange-700" href="mailto:info@liamarketplace.com">info@liamarketplace.com</a>.</p>
-    </div>
-  </main>;
+  return (
+    <PublicPage title="Legal documents" subtitle="Anyone can read these, with or without a LIA account." back={<LegalHubBackLink returnTo={returnTo} />}>
+      <ul className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        {documents.map(({title, description, href, icon: Icon}) => (
+          <li key={title} className="border-b border-slate-100 last:border-0">
+            <Link href={legalDocumentHref(href, returnTo)} className="flex items-center gap-4 p-5 outline-none transition-colors hover:bg-orange-50/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500 sm:p-6">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-100 text-orange-700"><Icon aria-hidden="true" className="h-6 w-6" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-lg font-semibold">{title}</span>
+                <span className="mt-0.5 block text-sm leading-6 text-slate-600">{description}</span>
+              </span>
+              <ChevronRight aria-hidden="true" className="h-5 w-5 shrink-0 text-slate-400" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-6 text-center text-sm text-slate-600">Questions? <a href="mailto:info@liamarketplace.com" className={textLink}>info@liamarketplace.com</a></p>
+    </PublicPage>
+  );
 }

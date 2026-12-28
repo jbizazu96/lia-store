@@ -4,6 +4,7 @@ import {useEffect} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {ArrowLeft} from "lucide-react";
+import {backLinkClass} from "@/components/public/PublicPage";
 
 const storageKey = "lia.legal.returnTo";
 
@@ -21,5 +22,5 @@ export function LegalHubBackLink({returnTo}: {returnTo: string}) {
     if (!remembered?.startsWith("/") || remembered.startsWith("//")) return;
     event.preventDefault();
     router.push(remembered);
-  }} aria-label="Back" className="absolute left-4 flex h-10 w-10 items-center justify-center rounded-full hover:bg-slate-100"><ArrowLeft className="h-5 w-5"/></Link>;
+  }} className={backLinkClass}><ArrowLeft aria-hidden="true" className="h-4 w-4" /> Back</Link>;
 }
