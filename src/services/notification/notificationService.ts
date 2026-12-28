@@ -57,6 +57,7 @@ export class NotificationService {
     options: {
       pageSize?: number;
       cursor?: {createdAt: Date; id: string} | null;
+      unreadOnly?: boolean;
     } = {},
   ): Promise<{
     notifications: Notification[];
@@ -67,6 +68,7 @@ export class NotificationService {
     const currentUid = this.requireCurrentUser(uid);
     const requestedSize = Math.min(50, Math.max(1, options.pageSize ?? 25));
     const constraints = [
+      ...(options.unreadOnly ? [where("read", "==", false)] : []),
       orderBy("createdAt", "desc"),
       orderBy(documentId(), "desc"),
       ...(options.cursor

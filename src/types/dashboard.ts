@@ -54,14 +54,18 @@ export interface DashboardStats {
   todayOrders: number;
 
   /*
-   * Weekly order growth percentage.
+   * Weekly order growth percentage. Null when last week had no orders by
+   * the same point.
    */
-  weeklyGrowth: number;
+  weeklyGrowth: number | null;
 
   /*
    * Calendar-week net-earnings growth against the previous week.
    */
-  earningsGrowth: number;
+  earningsGrowth: number | null;
+
+  /* Missing from servers that still compare with the whole previous week. */
+  growthBasis?: "same_point";
 }
 
 /*

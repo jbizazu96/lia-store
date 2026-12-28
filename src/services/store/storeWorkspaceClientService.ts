@@ -123,6 +123,68 @@ export interface StoreWorkspacePayout {
   method: string;
 }
 
+export interface StoreEarnings {
+  totalEarnings: number;
+  grossStoreEarnings: number;
+  storeCommission: number;
+  refundDeductions: number;
+  grossMerchandiseSales: number;
+  salesTax: number;
+  availableBalance: number | null;
+  stripePendingBalance: number | null;
+  pendingBalance: number;
+  weeklyEarnings: number; monthlyEarnings: number;
+  timeZone: string;
+  stripe: {
+    accountId: string | null;
+    status: string;
+    isReady: boolean;
+    payoutsEnabled: boolean;
+    requiresAction: boolean;
+  };
+  stripeProcessingFeesPaidBy: "lia_platform";
+  payouts: StoreWorkspacePayout[];
+}
+
+export type StoreAnalyticsPeriod = "week" | "month" | "year";
+
+/** Missing from servers that still compare with the whole earlier period. */
+export type GrowthBasis = "same_point";
+
+export interface StoreAnalytics {
+  period: StoreAnalyticsPeriod;
+  timeZone: string;
+  periodStart: string;
+  periodEnd: string;
+  totalOrders: number;
+  completedOrders: number;
+  cancelledOrders: number;
+  openOrders: number;
+  grossMerchandiseSales: number;
+  refundedMerchandise: number;
+  netMerchandiseSales: number;
+  salesTax: number;
+  refundedSalesTax: number;
+  netSalesTax: number;
+  storeCommission: number;
+  grossStoreEarnings: number;
+  storeRefundImpact: number;
+  netStoreEarnings: number;
+  completedPayouts: number;
+  customerRefundTotal: number;
+  refundCount: number;
+  averageOrderValue: number;
+  totalCustomers: number;
+  averageRating: number;
+  peakHours: number[];
+  orderSeries: Array<{label: string; value: number}>;
+  /** Null when the earlier period had nothing to compare with. */
+  orderGrowth: number | null;
+  revenueGrowth: number | null;
+  growthBasis?: GrowthBasis;
+  topProducts: Array<{name: string; sales: number}>;
+}
+
 interface SettingsResponse {
   store: StoreWorkspaceStore;
   user: StoreWorkspaceUser;
@@ -191,62 +253,9 @@ export const storeWorkspaceClientService = {
     );
   },
 
-  getFinancials: () => call<{
-    earnings: {
-      totalEarnings: number;
-      grossStoreEarnings: number;
-      storeCommission: number;
-      refundDeductions: number;
-      grossMerchandiseSales: number;
-      salesTax: number;
-      availableBalance: number | null;
-      stripePendingBalance: number | null;
-      pendingBalance: number;
-      weeklyEarnings: number; monthlyEarnings: number;
-      timeZone: string;
-      stripe: {
-        accountId: string | null;
-        status: string;
-        isReady: boolean;
-        payoutsEnabled: boolean;
-        requiresAction: boolean;
-      };
-      stripeProcessingFeesPaidBy: "lia_platform";
-      payouts: StoreWorkspacePayout[];
-    };
-    }>("getStoreWorkspaceFinancials"),
+  getFinancials: () => call<{earnings: StoreEarnings}>("getStoreWorkspaceFinancials"),
 
-  getAnalytics: (period: "week" | "month" | "year") => call<{
-    period: "week" | "month" | "year";
-    timeZone: string;
-    periodStart: string;
-    periodEnd: string;
-    totalOrders: number;
-    completedOrders: number;
-    cancelledOrders: number;
-    openOrders: number;
-    grossMerchandiseSales: number;
-    refundedMerchandise: number;
-    netMerchandiseSales: number;
-    salesTax: number;
-    refundedSalesTax: number;
-    netSalesTax: number;
-    storeCommission: number;
-    grossStoreEarnings: number;
-    storeRefundImpact: number;
-    netStoreEarnings: number;
-    completedPayouts: number;
-    customerRefundTotal: number;
-    refundCount: number;
-    averageOrderValue: number;
-    totalCustomers: number;
-    averageRating: number;
-    peakHours: number[];
-    orderSeries: Array<{label: string; value: number}>;
-    orderGrowth: number;
-    revenueGrowth: number;
-    topProducts: Array<{name: string; sales: number}>;
-  }>("getStoreWorkspaceAnalytics", {period}),
+  getAnalytics: (period: StoreAnalyticsPeriod) => call<StoreAnalytics>("getStoreWorkspaceAnalytics", {period}),
 
   getPayouts: (
     pageSize = 25,

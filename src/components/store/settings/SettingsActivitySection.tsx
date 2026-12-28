@@ -1,31 +1,61 @@
 "use client";
-import {useStoreWording} from "@/hooks/useStoreWording";
 
-import {useEffect, useState} from "react";
-import {History, RotateCcw} from "lucide-react";
+import {useCallback, useEffect, useState} from "react";
+import {PagedList} from "@/components/store/PagedList";
+import {FormCard} from "@/components/store/StoreFormFields";
 import {storeWorkspaceClientService, type StoreSettingsAuditEntry} from "@/services/store/storeWorkspaceClientService";
+import {formatOrderDate} from "@/utils/orderDisplay";
+import {changedFieldLabels} from "@/utils/storeSettings";
+import {SettingsLoadError, SettingsLoading} from "./SettingsStates";
+
+const ACTIONS: Record<string, string> = {
+  settings_profile_updated: "Profile updated",
+  settings_business_updated: "Business info updated",
+  settings_schedule_updated: "Opening hours updated",
+  settings_fulfillment_updated: "Delivery and pickup updated",
+  settings_notifications_updated: "Notifications updated",
+};
 
 function actionLabel(action: string): string {
-  return action.replace(/^settings_/, "").replace(/_updated$/, " updated").replaceAll("_", " ");
+  const words = action.replace(/^settings_/, "").replaceAll("_", " ");
+  return ACTIONS[action] ?? words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 export function SettingsActivitySection() {
-  const wording = useStoreWording();
-  const [entries, setEntries] = useState<StoreSettingsAuditEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [entries, setEntries] = useState<StoreSettingsAuditEntry[] | null>(null);
   const [error, setError] = useState("");
 
-  const load = async () => {
-    setLoading(true); setError("");
-    try { setEntries((await storeWorkspaceClientService.getSettingsAudit()).entries); }
-    catch { setError("Settings activity could not be loaded."); }
-    finally { setLoading(false); }
-  };
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      setEntries((await storeWorkspaceClientService.getSettingsAudit()).entries);
+    } catch {
+      setError("Recent changes could not be loaded.");
+    }
+  }, []);
 
-  useEffect(() => { queueMicrotask(() => void load()); }, []);
+  useEffect(() => {
+    queueMicrotask(() => void load());
+  }, [load]);
 
-  return <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-    <div className="flex items-center gap-3"><History className="h-5 w-5 text-gray-400" /><div><h3 className="font-bold text-gray-800">Settings activity</h3><p className="text-xs text-gray-500">The 25 most recent settings changes made by this {wording.business} account.</p></div></div>
-    {loading ? <p className="mt-5 text-sm text-gray-500">Loading activity…</p> : error ? <div className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}<button type="button" onClick={() => void load()} className="ml-3 inline-flex items-center gap-1 font-bold"><RotateCcw className="h-3.5 w-3.5" />Retry</button></div> : entries.length === 0 ? <p className="mt-5 rounded-xl bg-gray-50 p-4 text-sm text-gray-500">No settings activity has been recorded yet.</p> : <ol className="mt-5 divide-y divide-gray-100">{entries.map((entry) => <li key={entry.id} className="py-3"><div className="flex items-start justify-between gap-4"><div><p className="text-sm font-semibold capitalize text-gray-800">{actionLabel(entry.action)}</p><p className="mt-1 text-xs text-gray-500">{entry.changedFields.length ? entry.changedFields.join(", ") : "No field changes"}</p></div><time className="shrink-0 text-xs text-gray-400">{entry.createdAt ? new Date(entry.createdAt).toLocaleString() : "Pending"}</time></div></li>)}</ol>}
-  </section>;
+  return (
+    <FormCard title="Settings updates" description="Check here if something looks different from what you remember.">
+      {error ? <SettingsLoadError message={error} onRetry={() => void load()} /> : !entries ? <SettingsLoading label="Loading recent changes" /> : entries.length === 0 ? <p className="text-sm text-slate-500">No changes yet.</p> : (
+        <PagedList label="Settings update pages" items={entries}>{(pageEntries) => <ol className="space-y-5">
+          {pageEntries.map((entry) => (
+            <li key={entry.id} className="flex gap-3">
+              <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-orange-500" />
+              <div className="min-w-0 flex-1 sm:flex sm:items-start sm:justify-between sm:gap-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-slate-900">{actionLabel(entry.action)}</p>
+                  <p className="mt-0.5 text-sm text-slate-500">{changedFieldLabels(entry.changedFields).join(", ") || "Saved with no changes"}</p>
+                </div>
+                <time dateTime={entry.createdAt ?? undefined} className="mt-0.5 block shrink-0 text-xs text-slate-500">{entry.createdAt ? formatOrderDate(new Date(entry.createdAt)) : "Just now"}</time>
+              </div>
+            </li>
+          ))}
+        </ol>}</PagedList>
+      )}
+    </FormCard>
+  );
 }

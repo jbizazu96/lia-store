@@ -18,7 +18,8 @@ import { BrandedLoader } from "@/components/ui/BrandedLoader";
 import {
   RoleGuard,
 } from "@/components/auth/RoleGuard";
-import {AlertTriangle, RefreshCw} from "lucide-react";
+import {RefreshCw, TriangleAlert} from "lucide-react";
+import {StatusPage, statusPrimaryButton} from "@/components/store/onboarding/StatusPage";
 import {getStoreEntryDestination} from "@/services/store/storeEntryNavigation";
 
 function StorePageContent() {
@@ -54,16 +55,9 @@ function StorePageContent() {
 
   if (error) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-gray-50 p-5">
-        <section className="w-full max-w-md rounded-2xl border border-red-100 bg-white p-7 text-center shadow-sm">
-          <AlertTriangle className="mx-auto h-10 w-10 text-red-500" />
-          <h1 className="mt-4 text-xl font-bold text-gray-900">Store workspace unavailable</h1>
-          <p className="mt-2 text-sm leading-6 text-gray-600">{error}</p>
-          <button type="button" onClick={() => void checkStore()} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white">
-            <RefreshCw className="h-4 w-4" /> Retry
-          </button>
-        </section>
-      </main>
+      <StatusPage icon={TriangleAlert} tone="problem" title="We couldn’t open your store" message={error} actions={
+        <button type="button" onClick={() => void checkStore()} className={statusPrimaryButton}><RefreshCw aria-hidden="true" className="h-4 w-4" /> Try again</button>
+      } />
     );
   }
 

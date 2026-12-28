@@ -1,112 +1,106 @@
 "use client";
-import {useStoreWording} from "@/hooks/useStoreWording";
 
 /*
 |--------------------------------------------------------------------------
 | Store Order Card
 |--------------------------------------------------------------------------
 |
-| Displays a summary of one customer order.
-|
-| The Order has already been mapped into the application's
-| domain model, so this component only displays data.
+| Displays a summary of one customer order as a row in the store order list.
 |
 */
 
-import {
-  formatOrderCurrency,
-  formatOrderDate,
-  displayOrderNumber,
-} from "@/utils/orderDisplay";
-import type { Order } from "@/types/order";
-import {motion} from "framer-motion";
 import Link from "next/link";
-import {Eye, MapPin, User, DollarSign, Package} from "lucide-react";
-import {StatusBadge} from "./StatusBadge";
-import {OrderInvestigationNotice} from "./OrderInvestigationNotice";
+import {ArrowRight, Bike, ChevronRight, ShoppingBag} from "lucide-react";
 import {ScheduledFulfillmentNotice} from "@/components/orders/ScheduledFulfillmentNotice";
+import type {StoreWording} from "@/config/storeWording";
+import type {Order} from "@/types/order";
+import {formatMoney} from "@/utils/formatMoney";
+import {displayOrderNumber, formatOrderDate} from "@/utils/orderDisplay";
+import {OrderInvestigationNotice} from "./OrderInvestigationNotice";
+import {StatusBadge} from "./StatusBadge";
 
 interface OrderCardProps {
   order: Order;
-  index: number;
+  wording: Pick<StoreWording, "business">;
   hideFinancials?: boolean;
+  /** False for staff who can only read orders. */
+  canManage?: boolean;
 }
 
-export function OrderCard({order, index, hideFinancials = false}: OrderCardProps) {
-  const wording = useStoreWording();
-  const grossStoreAmount = order.storeFinancials?.grossStoreAmount ??
-    order.pricing.subtotal + order.pricing.tax;
+export function OrderCard({order, wording, hideFinancials = false, canManage = true}: OrderCardProps) {
+  const isPickup = order.fulfillmentType === "pickup";
+  const isFinished = order.status === "completed" || order.status === "cancelled";
+  const needsAcceptance = order.status === "pending" && canManage;
+  const netEarning = order.storeFinancials?.netStoreEarning;
+  const hasNetEarning = netEarning !== null && netEarning !== undefined;
+  const amount = hasNetEarning
+    ? netEarning
+    : order.storeFinancials?.grossStoreAmount ?? order.pricing.subtotal + order.pricing.tax;
   const unitCount = order.items.reduce((total, item) => total + Math.max(0, item.quantity || 0), 0);
-  const financialAmount = order.storeFinancials?.netStoreEarning ?? grossStoreAmount;
-  const financialLabel = order.storeFinancials?.netStoreEarning === null || order.storeFinancials?.netStoreEarning === undefined
-    ? `Gross ${wording.business} amount`
-    : `Net ${wording.business} earning`;
+  const itemSummary = order.items.map((item) => `${item.quantity}× ${item.name}`).join(", ");
+  const FulfillmentIcon = isPickup ? ShoppingBag : Bike;
 
   return (
     <Link
       href={`/store/store-orders/${order.id}`}
-      className="block rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2"
       aria-label={`View details for order ${displayOrderNumber(order.orderNumber)}`}
+      className={`group block px-4 py-4 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500 sm:px-5 ${
+        needsAcceptance ? "bg-orange-50/60 hover:bg-orange-50" : "hover:bg-slate-50"
+      }`}
     >
-      <motion.div
-        initial={{opacity: 0, y: 20}}
-        animate={{opacity: 1, y: 0}}
-        transition={{delay: index * 0.03}}
-        className="cursor-pointer rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-      >
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-        {/* Order Info */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-3 mb-2 flex-wrap">
-            <span className="font-mono text-sm font-bold text-gray-600">
-              {displayOrderNumber(order.orderNumber)}
-            </span>
-            <StatusBadge status={order.status} size="sm" />
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${order.fulfillmentType === "pickup" ? "bg-purple-50 text-purple-700" : "bg-blue-50 text-blue-700"}`}>
-              {order.fulfillmentType === "pickup" ? "Customer pickup" : "Delivery"}
-            </span>
-            <OrderInvestigationNotice
-              investigation={order.liaInvestigation}
-              compact
-            />
-            <ScheduledFulfillmentNotice order={order} compact />
-            <span className="text-sm text-gray-400">
-              {formatOrderDate(order.payment?.paidAt ?? order.createdAt)}
-            </span>
+      <div className="flex items-start gap-3 sm:gap-4 lg:items-center">
+        <span
+          className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold uppercase sm:flex ${
+            needsAcceptance ? "bg-orange-600 text-white" : "bg-orange-50 text-orange-700"
+          }`}
+        >
+          {order.customer.name.trim().charAt(0) || "C"}
+        </span>
+
+        <div className="grid min-w-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_9.5rem] lg:items-center lg:gap-5">
+          <div className="min-w-0">
+            <p className="truncate font-semibold text-slate-900">{order.customer.name}</p>
+            <p className="mt-0.5 truncate text-xs text-slate-500">{displayOrderNumber(order.orderNumber)}</p>
+            <p className="mt-0.5 text-xs text-slate-500">{formatOrderDate(order.payment?.paidAt ?? order.createdAt)}</p>
           </div>
 
-          <div className="flex flex-wrap gap-4 text-sm">
-            <div className="flex items-center gap-1.5 text-gray-600">
-              <User className="w-4 h-4" />
-              {order.customer.name}
-            </div>
-            <div className="flex items-center gap-1.5 text-gray-600">
-              <Package className="w-4 h-4" />
-              {order.items.length} {order.items.length === 1 ? wording.item : wording.items} · {unitCount} unit{unitCount === 1 ? "" : "s"}
-            </div>
-            <div className="flex items-center gap-1.5 text-gray-600">
-              <MapPin className="w-4 h-4" />
-              {order.fulfillmentType === "pickup" ? `Pickup at ${wording.business}` : order.customer.address || "Address not set"}
-            </div>
-            {/* ✅ Show calculated store total */}
-            {!hideFinancials && <div className="flex items-center gap-1.5 text-green-600 font-medium">
-              <DollarSign className="w-4 h-4" />
-              <span title={financialLabel}>{formatOrderCurrency(financialAmount)}</span>
-            </div>}
+          <div className="min-w-0 text-sm">
+            <p className="truncate text-slate-700" title={itemSummary}>
+              <span className="font-medium text-slate-900">{unitCount} item{unitCount === 1 ? "" : "s"}</span>
+              {itemSummary && <span className="text-slate-500"> · {itemSummary}</span>}
+            </p>
+            <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
+              <FulfillmentIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+              <span className="shrink-0 font-medium text-slate-700">{isPickup ? "Pickup" : "Delivery"}</span>
+              <span className="truncate">{isPickup ? `at your ${wording.business}` : order.customer.address || "Address not set"}</span>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <StatusBadge status={order.status} size="sm" />
+            <OrderInvestigationNotice investigation={order.liaInvestigation} compact />
+            {!isFinished && <ScheduledFulfillmentNotice order={order} compact />}
           </div>
         </div>
 
-        {/* Actions */}
-        <div className="flex items-center gap-3">
-          <span
-            className="px-4 py-2 bg-orange-50 text-orange-600 text-sm font-medium rounded-xl hover:bg-orange-100 transition flex items-center gap-2"
-          >
-            <Eye className="w-4 h-4" />
-            View Details
-          </span>
+        <div className="flex shrink-0 flex-col items-end gap-3 self-stretch lg:flex-row lg:items-center lg:gap-4">
+          {!hideFinancials && (
+            <div className="text-right lg:w-24">
+              <p className="font-semibold tabular-nums text-slate-900">{formatMoney(amount)}</p>
+              <p className="text-xs text-slate-500">{hasNetEarning ? "Net" : "Before fees"}</p>
+            </div>
+          )}
+          {needsAcceptance ? (
+            <span className="mt-auto inline-flex items-center gap-1 rounded-lg bg-orange-600 px-3 py-2 text-xs font-semibold text-white transition-colors group-hover:bg-orange-700 lg:mt-0 lg:w-[5.5rem] lg:justify-center">
+              Review <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+            </span>
+          ) : (
+            <span className="mt-auto flex justify-end lg:mt-0 lg:w-[5.5rem]">
+              <ChevronRight aria-hidden="true" className="h-5 w-5 text-slate-300 transition-colors group-hover:text-orange-600" />
+            </span>
+          )}
         </div>
       </div>
-      </motion.div>
     </Link>
   );
 }

@@ -7,6 +7,11 @@ import {mapFirestoreOrder, mapOrderData} from "@/mappers/orderMapper";
 import {storeWorkspaceClientService} from "@/services/store/storeWorkspaceClientService";
 import {useStoreWorkspace} from "@/context/StoreWorkspaceContext";
 import type {Order} from "@/types/order";
+import {applyLiveOrders} from "@/utils/storeOrderPage";
+
+export const STORE_ORDERS_PAGE_SIZE = 15;
+const EXPORT_PAGE_SIZE = 50;
+const MAX_EXPORT_REQUESTS = 40;
 
 const activeStatuses = ["pending", "accepted", "preparing", "ready_for_pickup"];
 const emptyStats = {total: 0, pending: 0, accepted: 0, preparing: 0, readyForPickup: 0, outForDelivery: 0, completed: 0, cancelled: 0};
@@ -31,9 +36,13 @@ export function useStoreOrders(options: {status?: string; search?: string; from?
   const [historyOrders, setHistoryOrders] = useState<Order[]>([]);
   const [stats, setStats] = useState(emptyStats);
   const [storeId, setStoreId] = useState<string | null>(null);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [hasNext, setHasNext] = useState(false);
+  /* pageCursors[n] is the last order before page n + 1. */
+  const pageCursors = useRef<Array<string | undefined>>([undefined]);
+  const reloadedForOrder = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [needsStoreSetup, setNeedsStoreSetup] = useState(false);
@@ -42,37 +51,43 @@ export function useStoreOrders(options: {status?: string; search?: string; from?
   const workspaceStoreId = entry?.store?.id ?? null;
   const hasStore = entry?.hasStore === true;
 
-  const loadHistory = useCallback(async (cursor?: string, append = false, showLoading = true) => {
+  const loadPage = useCallback(async (targetPage: number, showLoading = false) => {
     const id = ++requestId.current;
-    if (append) setLoadingMore(true);
-    else if (showLoading) setLoading(true);
+    if (targetPage === 1) pageCursors.current = [undefined];
+    const cursor = pageCursors.current[targetPage - 1];
+    if (showLoading) setLoading(true);
+    else setRefreshing(true);
     try {
-      const options = {pageSize: 25, status, search, ...(from ? {from} : {}), ...(to ? {to} : {}), ...(cursor ? {cursor} : {})};
-      let page;
+      /* One extra order reveals whether another page exists. */
+      const options = {pageSize: STORE_ORDERS_PAGE_SIZE + 1, status, search, ...(from ? {from} : {}), ...(to ? {to} : {}), ...(cursor ? {cursor} : {})};
+      let result;
       try {
-        page = await storeWorkspaceClientService.getOrders(options);
+        result = await storeWorkspaceClientService.getOrders(options);
       } catch (firstError) {
         if (!isTransientDeadline(firstError) || id !== requestId.current) throw firstError;
         await wait(750);
         if (id !== requestId.current) return;
-        page = await storeWorkspaceClientService.getOrders(options);
+        result = await storeWorkspaceClientService.getOrders(options);
       }
       if (id !== requestId.current) return;
-      const mapped = page.orders.map((order) => mapOrderData(order.id, order));
-      setHistoryOrders((current) => append ? [...current, ...mapped] : mapped);
-      setStats(page.stats);
-      setNextCursor(page.nextCursor);
+      const pageOrders = result.orders.slice(0, STORE_ORDERS_PAGE_SIZE);
+      const more = result.orders.length > STORE_ORDERS_PAGE_SIZE;
+      if (more) pageCursors.current[targetPage] = pageOrders[pageOrders.length - 1].id;
+      setHistoryOrders(pageOrders.map((order) => mapOrderData(order.id, order)));
+      setStats(result.stats);
+      setPage(targetPage);
+      setHasNext(more);
       setError(null);
       hasLoadedOnce.current = true;
     } catch (loadError) {
       if (id !== requestId.current) return;
       console.error("Error loading store order history:", loadError);
-      if (!append) setHistoryOrders([]);
+      setHistoryOrders([]);
       setError("Failed to load store orders.");
     } finally {
       if (id === requestId.current) {
         setLoading(false);
-        setLoadingMore(false);
+        setRefreshing(false);
       }
     }
   }, [from, search, status, to]);
@@ -103,7 +118,7 @@ export function useStoreOrders(options: {status?: string; search?: string; from?
       setStoreId(workspaceStoreId);
       setNeedsStoreSetup(false);
     });
-    queueMicrotask(() => void loadHistory(undefined, false, !hasLoadedOnce.current));
+    queueMicrotask(() => void loadPage(1, !hasLoadedOnce.current));
     const activeQuery = query(
           collection(db, "orders"),
           where("store.id", "==", workspaceStoreId),
@@ -119,7 +134,7 @@ export function useStoreOrders(options: {status?: string; search?: string; from?
     return () => {
       unsubscribeOrders?.();
     };
-  }, [hasStore, loadHistory, workspaceLoading, workspaceStoreId]);
+  }, [hasStore, loadPage, workspaceLoading, workspaceStoreId]);
 
   const normalizedSearch = search.toLocaleLowerCase("en-US");
   const fromTime = from ? new Date(from).getTime() : null;
@@ -131,36 +146,49 @@ export function useStoreOrders(options: {status?: string; search?: string; from?
     (!normalizedSearch || [order.id, order.orderNumber, order.customer.name, order.customer.email]
       .join(" ").toLocaleLowerCase("en-US").includes(normalizedSearch)),
   );
-  const mergedOrders = new Map(historyOrders.map((order) => [order.id, order]));
-  visibleActiveOrders.forEach((order) => {
-    const historyOrder = mergedOrders.get(order.id);
-    mergedOrders.set(order.id, {
-      ...historyOrder,
-      ...order,
-      storeFinancials: historyOrder?.storeFinancials,
-    });
-  });
-  const orders = Array.from(mergedOrders.values())
-    .sort((left, right) => {
-      const leftDate = left.payment?.paidAt ?? left.createdAt;
-      const rightDate = right.payment?.paidAt ?? right.createdAt;
-      return rightDate.getTime() - leftDate.getTime();
-    });
-  const loadMore = useCallback(async () => {
-    if (nextCursor && !loadingMore) await loadHistory(nextCursor, true);
-  }, [loadHistory, loadingMore, nextCursor]);
+  const orders = applyLiveOrders(historyOrders, visibleActiveOrders, page === 1);
+
+  /* A new order shifts every page, so reload page 1 once when one arrives. */
+  const newestArrivalId = page === 1 && orders.length > historyOrders.length ? orders[0].id : null;
+  useEffect(() => {
+    if (loading || refreshing || error || !newestArrivalId || reloadedForOrder.current === newestArrivalId) return;
+    reloadedForOrder.current = newestArrivalId;
+    queueMicrotask(() => void loadPage(1));
+  }, [error, loadPage, loading, newestArrivalId, refreshing]);
+
+  /** Every order matching the current filters, for export. */
+  const loadAllOrders = useCallback(async (): Promise<{orders: Order[]; complete: boolean}> => {
+    const all: Order[] = [];
+    let cursor: string | null = null;
+    for (let request = 0; request < MAX_EXPORT_REQUESTS; request += 1) {
+      const result: Awaited<ReturnType<typeof storeWorkspaceClientService.getOrders>> = await storeWorkspaceClientService.getOrders({
+        pageSize: EXPORT_PAGE_SIZE, status, search, ...(from ? {from} : {}), ...(to ? {to} : {}), ...(cursor ? {cursor} : {}),
+      });
+      all.push(...result.orders.map((order) => mapOrderData(order.id, order)));
+      cursor = result.nextCursor;
+      if (!cursor) return {orders: all, complete: true};
+    }
+    return {orders: all, complete: false};
+  }, [from, search, status, to]);
 
   return {
     orders,
     stats,
     storeId,
     loading,
-    loadingMore,
+    refreshing,
     error,
     isAuthenticated,
     needsStoreSetup,
-    hasMore: nextCursor !== null,
-    loadMore,
-    refreshOrders: () => loadHistory(undefined, false, false),
+    page,
+    hasNext,
+    goToNextPage: () => {
+      if (hasNext && !refreshing) void loadPage(page + 1);
+    },
+    goToPreviousPage: () => {
+      if (page > 1 && !refreshing) void loadPage(page - 1);
+    },
+    loadAllOrders,
+    refreshOrders: () => loadPage(page),
   };
 }

@@ -7,6 +7,7 @@
 */
 import { useEffect, useId, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
+import { FormField, inputClass } from "@/components/store/StoreFormFields";
 import {
   addressPartsFor,
   addressSuggestionsAvailable,
@@ -17,14 +18,15 @@ import {
 } from "@/services/maps/addressSuggestions";
 
 interface AddressAutocompleteInputProps {
+  id: string;
   label: string;
   value: string;
-  required?: boolean;
+  error?: string;
   onChange: (value: string) => void;
   onSelect: (parts: AddressParts) => void;
 }
 
-export function AddressAutocompleteInput({ label, value, required, onChange, onSelect }: AddressAutocompleteInputProps) {
+export function AddressAutocompleteInput({ id, label, value, error, onChange, onSelect }: AddressAutocompleteInputProps) {
   const listId = useId();
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [open, setOpen] = useState(false);
@@ -60,9 +62,9 @@ export function AddressAutocompleteInput({ label, value, required, onChange, onS
 
   return (
     <div className="relative">
-      <label className="block text-sm font-medium text-gray-700">
-        {label}{required && " *"}
+      <FormField id={id} label={label} error={error}>{(control) => (
         <input
+          {...control}
           value={value}
           autoComplete="street-address"
           role="combobox"
@@ -79,11 +81,11 @@ export function AddressAutocompleteInput({ label, value, required, onChange, onS
             if (event.key === "Enter" && highlighted >= 0) { event.preventDefault(); void choose(suggestions[highlighted]); }
             if (event.key === "Escape") setOpen(false);
           }}
-          className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
+          className={inputClass}
         />
-      </label>
+      )}</FormField>
       {showList && (
-        <ul id={listId} role="listbox" className="absolute z-30 mt-1 w-full overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg">
+        <ul id={listId} role="listbox" className="absolute z-30 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
           {suggestions.map((suggestion, index) => (
             <li key={suggestion.placeId} role="option" aria-selected={index === highlighted}>
               <button
@@ -93,7 +95,7 @@ export function AddressAutocompleteInput({ label, value, required, onChange, onS
                 className={`flex w-full items-start gap-2 px-3 py-2.5 text-left text-sm hover:bg-orange-50 ${index === highlighted ? "bg-orange-50" : ""}`}
               >
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" />
-                <span><span className="block font-medium text-gray-900">{suggestion.mainText}</span><span className="block text-xs text-gray-500">{suggestion.secondaryText}</span></span>
+                <span><span className="block font-medium text-slate-900">{suggestion.mainText}</span><span className="block text-xs text-slate-500">{suggestion.secondaryText}</span></span>
               </button>
             </li>
           ))}

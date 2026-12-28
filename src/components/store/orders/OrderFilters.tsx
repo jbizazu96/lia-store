@@ -1,19 +1,15 @@
 "use client";
 
 /*
-  Search and filter bar for orders.
+  Search, date and export toolbar for store orders.
 */
 
-import {
-  ORDER_STATUS_CONFIG,
-} from "@/config/orderStatus";
-import {Search, X} from "lucide-react";
+import {useState} from "react";
+import {CalendarDays, Download, Search, X} from "lucide-react";
 
 interface OrderFiltersProps {
   searchQuery: string;
   onSearchChange: (value: string) => void;
-  statusFilter: string;
-  onStatusChange: (value: string) => void;
   onClearFilters: () => void;
   hasFilters: boolean;
   fromDate: string;
@@ -21,29 +17,16 @@ interface OrderFiltersProps {
   onFromDateChange: (value: string) => void;
   onToDateChange: (value: string) => void;
   onExport: () => void;
+  exporting?: boolean;
+  exportDisabled?: boolean;
 }
 
-const statusOptions = [
-  {
-    value: "all",
-    label: "All Statuses",
-  },
-
-  ...Object.entries(
-    ORDER_STATUS_CONFIG
-  ).map(
-    ([value, config]) => ({
-      value,
-      label: config.label,
-    })
-  ),
-];
+const buttonClass = "inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none";
+const inputClass = "h-11 w-full rounded-xl border border-slate-200 bg-white text-base outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100 sm:text-sm";
 
 export function OrderFilters({
   searchQuery,
   onSearchChange,
-  statusFilter,
-  onStatusChange,
   onClearFilters,
   hasFilters,
   fromDate,
@@ -51,51 +34,70 @@ export function OrderFilters({
   onFromDateChange,
   onToDateChange,
   onExport,
+  exporting = false,
+  exportDisabled = false,
 }: OrderFiltersProps) {
+  const hasDates = Boolean(fromDate || toDate);
+  const [showDates, setShowDates] = useState(hasDates);
+
   return (
-    <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
-      <div className="flex flex-col sm:flex-row gap-4">
-        {/* Search */}
-        <div className="flex-1 relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+    <div className="space-y-3">
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="relative min-w-0 flex-1">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
-            type="text"
-            placeholder="Search by pickup code, customer, or order ID..."
+            type="search"
+            aria-label="Search orders"
+            placeholder="Customer, order or pickup code"
             value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-transparent text-base sm:text-sm"
+            onChange={(event) => onSearchChange(event.target.value)}
+            className={`${inputClass} pl-10 pr-4`}
           />
         </div>
-
-        {/* Status Filter */}
-        <select
-          value={statusFilter}
-          onChange={(e) => onStatusChange(e.target.value)}
-          className="px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-500 text-sm min-w-[140px]"
-        >
-          {statusOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-
-        {/* Clear Filters */}
-        {hasFilters && (
+        <div className="flex gap-3">
           <button
-            onClick={onClearFilters}
-            className="px-4 py-2.5 text-sm text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-xl transition flex items-center gap-1.5"
+            type="button"
+            onClick={() => setShowDates((current) => !current)}
+            aria-expanded={showDates}
+            aria-controls="order-date-filters"
+            className={`${buttonClass} ${hasDates ? "border-orange-300 bg-orange-50 text-orange-800" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}
           >
-            <X className="w-4 h-4" />
-            Clear
+            <CalendarDays aria-hidden="true" className="h-4 w-4" /> Dates
           </button>
-        )}
+          <button
+            type="button"
+            onClick={onExport}
+            disabled={exportDisabled || exporting}
+            title="Download all orders matching your filters as a CSV file"
+            className={`${buttonClass} border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}
+          >
+            <Download aria-hidden="true" className="h-4 w-4" /> {exporting ? "Exporting…" : "Export"}
+          </button>
+        </div>
       </div>
-      <div className="mt-3 flex flex-wrap items-end gap-3 border-t border-gray-100 pt-3">
-        <label className="text-xs text-gray-500">Paid from<input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => onFromDateChange(event.target.value)} className="mt-1 block rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700" /></label>
-        <label className="text-xs text-gray-500">Paid through<input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => onToDateChange(event.target.value)} className="mt-1 block rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700" /></label>
-        <button type="button" onClick={onExport} className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Export loaded CSV</button>
-      </div>
+
+      {showDates && (
+        <div id="order-date-filters" className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 sm:flex sm:items-end">
+          <label className="min-w-0 text-xs font-medium text-slate-600">
+            Paid from
+            <input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => onFromDateChange(event.target.value)} className={`${inputClass} mt-1.5 px-3`} />
+          </label>
+          <label className="min-w-0 text-xs font-medium text-slate-600">
+            Paid through
+            <input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => onToDateChange(event.target.value)} className={`${inputClass} mt-1.5 px-3`} />
+          </label>
+        </div>
+      )}
+
+      {hasFilters && (
+        <button
+          type="button"
+          onClick={onClearFilters}
+          className="inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-orange-700 outline-none hover:text-orange-800 focus-visible:ring-2 focus-visible:ring-orange-500"
+        >
+          <X aria-hidden="true" className="h-4 w-4" /> Clear filters
+        </button>
+      )}
     </div>
   );
 }

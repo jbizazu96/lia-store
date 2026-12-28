@@ -5,6 +5,8 @@ export interface StoreAnalyticsRange {
   end: Date;
   previousStart: Date;
   previousEnd: Date;
+  /** The same day and time of day in the previous period, for a fair comparison. */
+  previousComparableEnd: Date;
 }
 
 function parts(date: Date, timeZone: string) {
@@ -61,12 +63,34 @@ export function storeAnalyticsRange(period: StoreAnalyticsPeriod, timeZone: stri
     previousStartDate = new Date(Date.UTC(current.year - 1, 0, 1));
   }
 
+  /* Months differ in length, so a day the previous period lacks (March 31, or
+   * February 29) moves to the start of the next month. */
+  const comparableDay = period === "week"
+    ? new Date(today.getTime() - 7 * 86_400_000)
+    : new Date(Date.UTC(
+      previousStartDate.getUTCFullYear(),
+      period === "year" ? today.getUTCMonth() : previousStartDate.getUTCMonth(),
+      today.getUTCDate(),
+    ));
+  const missingDay = period !== "week" && comparableDay.getUTCDate() !== today.getUTCDate();
+  if (missingDay) comparableDay.setUTCDate(1);
+  const startOf = (day: Date) => zonedStart(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), timeZone);
+  const timeOfDay = missingDay ? 0 : now.getTime() - startOf(today).getTime();
+  const previousEnd = startOf(startDate);
+  const previousComparableEnd = new Date(Math.min(startOf(comparableDay).getTime() + timeOfDay, previousEnd.getTime()));
+
   return {
     start: zonedStart(startDate.getUTCFullYear(), startDate.getUTCMonth() + 1, startDate.getUTCDate(), timeZone),
     end: zonedStart(endDate.getUTCFullYear(), endDate.getUTCMonth() + 1, endDate.getUTCDate(), timeZone),
     previousStart: zonedStart(previousStartDate.getUTCFullYear(), previousStartDate.getUTCMonth() + 1, previousStartDate.getUTCDate(), timeZone),
-    previousEnd: zonedStart(startDate.getUTCFullYear(), startDate.getUTCMonth() + 1, startDate.getUTCDate(), timeZone),
+    previousEnd,
+    previousComparableEnd,
   };
+}
+
+/** Null when the earlier period has nothing to compare with. */
+export function percentageGrowth(current: number, previous: number): number | null {
+  return previous > 0 ? ((current - previous) / previous) * 100 : null;
 }
 
 export function localDateKey(date: Date, timeZone: string, monthly: boolean): string {

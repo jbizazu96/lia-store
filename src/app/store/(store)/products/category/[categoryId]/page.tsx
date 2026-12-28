@@ -3,12 +3,15 @@
 import {use, useEffect, useState} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {ArrowLeft, PackageOpen, Search} from "lucide-react";
-import {BrandedLoader} from "@/components/ui/BrandedLoader";
+import {ArrowLeft, PackageOpen} from "lucide-react";
 import {ProductCard} from "@/components/store/products/ProductCard";
+import {ProductSearchField, ProductSortSelect} from "@/components/store/products/ProductFilters";
+import {ProductPages} from "@/components/store/products/ProductPages";
+import {ProductGridSkeleton, ProductsPageSkeleton} from "@/components/store/products/ProductSkeleton";
+import {useStoreWorkspace} from "@/context/StoreWorkspaceContext";
 import {useProductCategories} from "@/hooks/useProductCategories";
 import {useStoreProductActions} from "@/hooks/useStoreProductActions";
-import {useStoreProducts} from "@/hooks/useStoreProducts";
+import {useStoreProducts, type ProductSort} from "@/hooks/useStoreProducts";
 import {useDebouncedValue} from "@/hooks/useDebouncedValue";
 import {useStoreWording} from "@/hooks/useStoreWording";
 
@@ -29,29 +32,20 @@ export default function StoreCategoryProductsPage({params}: StoreCategoryProduct
   const categoryId = decodeCategoryId(encodedCategoryId);
   const router = useRouter();
   const wording = useStoreWording();
+  const {entry} = useStoreWorkspace();
+  const readOnly = entry?.access.role === "staff" && entry.access.permissions.products === "read";
   const categories = useProductCategories();
   const [searchQuery, setSearchQuery] = useState("");
-  const [sort, setSort] = useState<"name" | "stock_asc" | "stock_desc" | "price_asc" | "price_desc" | "updated_desc">("name");
+  const [sort, setSort] = useState<ProductSort>("name");
   const deferredSearchValue = useDebouncedValue(searchQuery.trim());
   const deferredSearch = deferredSearchValue.length >= 2 ? deferredSearchValue : "";
-  const {
-    products,
-    filteredCount,
-    loading,
-    loadingMore,
-    error,
-    isAuthenticated,
-    needsStoreSetup,
-    hasMore,
-    loadMore,
-    refreshProducts,
-  } = useStoreProducts({
+  const list = useStoreProducts({
     mode: "page",
     category: categoryId,
     search: deferredSearch,
-    pageSize: 30,
     sort,
   });
+  const {products, filteredCount, loading, switching, error, isAuthenticated, needsStoreSetup, refreshProducts} = list;
   const actions = useStoreProductActions(refreshProducts);
 
   useEffect(() => {
@@ -63,50 +57,64 @@ export default function StoreCategoryProductsPage({params}: StoreCategoryProduct
   const category = categories.find((item) => item.id === categoryId);
   const categoryName = category?.name ?? products[0]?.category ?? "Category";
 
-  if (loading) return <BrandedLoader message={`Loading category ${wording.items}`} />;
+  if (loading) return <ProductsPageSkeleton />;
   if (!isAuthenticated || needsStoreSetup) return null;
 
-  return <div className="space-y-6">
-    <div>
-      <Link href="/store/products" className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-gray-500 transition hover:text-orange-600">
-        <ArrowLeft className="h-4 w-4" />Back to {wording.catalog.toLowerCase()}
-      </Link>
-      <h1 className="text-2xl font-bold text-gray-800">{categoryName}</h1>
-      <p className="mt-1 text-sm text-gray-500">{filteredCount} {filteredCount === 1 ? wording.item : wording.items}</p>
-    </div>
+  const renderResults = () => {
+    if (error) {
+      return (
+        <section role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center text-sm text-red-800">
+          <p>{error}</p>
+          <button type="button" onClick={() => void refreshProducts()} className="mt-4 min-h-11 rounded-xl bg-red-600 px-4 font-semibold text-white hover:bg-red-700">Try again</button>
+        </section>
+      );
+    }
+    if (products.length === 0 && switching) return <ProductGridSkeleton />;
+    if (products.length === 0) {
+      return (
+        <section className="rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center">
+          <PackageOpen aria-hidden="true" className="mx-auto h-12 w-12 text-slate-300" />
+          <h3 className="mt-4 font-semibold text-slate-900">{deferredSearch ? `No matching ${wording.items}` : `No ${wording.items} in this category`}</h3>
+          <p className="mt-1 text-sm text-slate-500">{deferredSearch ? `Try a different ${wording.item} name.` : `${wording.Items} assigned to this category will appear here.`}</p>
+        </section>
+      );
+    }
+    return (
+      <ProductPages list={list}>
+        {products.map((product) => (
+          <ProductCard
+            key={product.id}
+            readOnly={readOnly}
+            product={product}
+            onToggleActive={actions.toggleProductActive}
+            onToggleFeatured={actions.toggleProductFeatured}
+            onDelete={actions.deleteProduct}
+            onDuplicate={actions.duplicateProduct}
+            mutating={actions.isMutating(product.id)}
+          />
+        ))}
+      </ProductPages>
+    );
+  };
 
-    <label className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm focus-within:border-orange-300 focus-within:ring-2 focus-within:ring-orange-100">
-      <Search className="h-5 w-5 shrink-0 text-gray-400" />
-      <span className="sr-only">Search {categoryName}</span>
-      <input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={`Search within ${categoryName}`} className="min-w-0 flex-1 bg-transparent text-sm text-gray-800 outline-none placeholder:text-gray-400" />
-    </label>
-    <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm"><option value="name">Name A–Z</option>{wording.countsStock && <><option value="stock_asc">{wording.stockLowFirst}</option><option value="stock_desc">{wording.stockHighFirst}</option></>}<option value="price_asc">Price: Low first</option><option value="price_desc">Price: High first</option><option value="updated_desc">Recently updated</option></select>
+  return (
+    <div className="mx-auto max-w-7xl space-y-5">
+      <header>
+        <Link href="/store/products" className="inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 outline-none transition-colors hover:text-orange-700 focus-visible:ring-2 focus-visible:ring-orange-500">
+          <ArrowLeft aria-hidden="true" className="h-4 w-4" /> All {wording.items}
+        </Link>
+        <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">{categoryName}</h1>
+        <p className="mt-1 text-sm text-slate-500">{filteredCount} {filteredCount === 1 ? wording.item : wording.items}</p>
+      </header>
 
-    {error ? (
-      <section className="rounded-2xl border border-red-100 bg-red-50 p-8 text-center text-sm text-red-700">
-        <p>{error}</p>
-        <button type="button" onClick={() => void refreshProducts()} className="mt-4 rounded-xl bg-red-600 px-4 py-2 font-semibold text-white">Try again</button>
-      </section>
-    ) : <>{actions.actionError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{actions.actionError}</div>}{products.length === 0 ? (
-      <section className="rounded-2xl border border-gray-100 bg-white px-6 py-14 text-center">
-        <PackageOpen className="mx-auto h-12 w-12 text-gray-300" />
-        <h2 className="mt-4 font-bold text-gray-800">{deferredSearch ? `No matching ${wording.items}` : `No ${wording.items} in this category`}</h2>
-        <p className="mt-2 text-sm text-gray-500">{deferredSearch ? `Try a different ${wording.item} name.` : `${wording.Items} assigned to this category will appear here.`}</p>
-      </section>
-    ) : (
-      <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5">
-        {products.map((product) => <ProductCard
-          key={product.id}
-          product={product}
-          categoryName={categoryName}
-          onToggleActive={actions.toggleProductActive}
-          onToggleFeatured={actions.toggleProductFeatured}
-          onDelete={actions.deleteProduct}
-          onDuplicate={actions.duplicateProduct}
-          mutating={actions.isMutating(product.id)}
-        />)}
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <ProductSearchField value={searchQuery} onChange={setSearchQuery} label={`Search ${categoryName}`} />
+        <ProductSortSelect value={sort} onChange={setSort} disabled={Boolean(deferredSearch)} />
       </div>
-    )}</>}
-    {hasMore && <div className="flex justify-center"><button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{loadingMore ? "Loading…" : `Load more ${wording.items}`}</button></div>}
-  </div>;
+
+      {actions.actionError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">{actions.actionError}</p>}
+
+      {renderResults()}
+    </div>
+  );
 }

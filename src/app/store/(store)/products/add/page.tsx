@@ -17,6 +17,7 @@ import type {
 
 import {
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -29,6 +30,7 @@ import {useStoreWording} from "@/hooks/useStoreWording";
 
 import {
   ArrowLeft,
+  CheckCircle2,
 } from "lucide-react";
 
 import {
@@ -51,9 +53,7 @@ import {
   ProductForm,
 } from "@/components/store/products/ProductForm";
 
-import {
-  BrandedLoader,
-} from "@/components/ui/BrandedLoader";
+import {ProductFormSkeleton} from "@/components/store/products/ProductFormSkeleton";
 
 import {useSuccessToast} from "@/context/SuccessToastContext";
 
@@ -163,17 +163,10 @@ export default function AddProductPage() {
     return unsubscribe;
   }, [router, wording]);
 
+  /* The form resets below the fold, so bring the confirmation into view. */
+  const successRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!success) {
-      return;
-    }
-
-    const timeoutId = window.setTimeout(
-      () => setSuccess(null),
-      5000
-    );
-
-    return () => window.clearTimeout(timeoutId);
+    if (success) successRef.current?.scrollIntoView({block: "center"});
   }, [success]);
 
  /*
@@ -428,7 +421,7 @@ async ({
     );
 
     setSuccess(
-      `${wording.Item} added. Image processing will continue in the background.`
+      `“${data.name}” was added. Its photo can take a minute to appear.`
     );
 
     showSuccess(
@@ -477,67 +470,40 @@ async ({
   |--------------------------------------------------------------------------
   */
 
-  if (loadingStore) {
-    return (
-      <BrandedLoader
-        message={`Loading ${wording.Business}`}
-      />
-    );
-  }
+  if (loadingStore) return <ProductFormSkeleton />;
 
   if (!storeId) {
-    return null;
+    return error
+      ? <p role="alert" className="mx-auto max-w-6xl rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">{error}</p>
+      : null;
   }
 
-  /*
-  |--------------------------------------------------------------------------
-  | Page
-  |--------------------------------------------------------------------------
-  */
-
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <Link
-          href="/store/products"
-          className="rounded-xl p-2 transition hover:bg-gray-100"
-          aria-label={`Back to ${wording.catalog.toLowerCase()}`}
-        >
-          <ArrowLeft className="h-5 w-5 text-gray-500" />
+    <div className="mx-auto max-w-6xl space-y-5">
+      <header>
+        <Link href="/store/products" className="inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 outline-none transition-colors hover:text-orange-700 focus-visible:ring-2 focus-visible:ring-orange-500">
+          <ArrowLeft aria-hidden="true" className="h-4 w-4" /> All {wording.items}
         </Link>
+        <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">Add a {wording.item}</h1>
+        <p className="mt-1 text-sm text-slate-500">Start with a photo, a name and a price. You can change anything later.</p>
+      </header>
 
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">
-            Add {wording.ItemTitle}
-          </h1>
-
-          <p className="text-sm text-gray-500">
-            Add a new {wording.item} to your{" "}
-            {wording.business}
+      {success && (
+        <div ref={successRef} role="status" className="flex flex-col gap-3 rounded-2xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-950 sm:flex-row sm:items-center">
+          <p className="flex min-w-0 flex-1 items-start gap-2 font-medium">
+            <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" /> {success} Add another below.
           </p>
-        </div>
-      </div>
-
-      {/* Error */}
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-3">
-          <p className="text-sm text-red-600">
-            {error}
-          </p>
+          <Link href="/store/products" className="shrink-0 rounded-lg font-semibold text-orange-700 outline-none hover:text-orange-800 focus-visible:ring-2 focus-visible:ring-orange-500">View {wording.items}</Link>
         </div>
       )}
 
-      {/* Form */}
-      <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-        <ProductForm
-          key={formKey}
-          onSubmit={handleSubmit}
-          loading={submitting}
-          submitLabel={`Add ${wording.ItemTitle}`}
-          successMessage={success}
-        />
-      </div>
+      <ProductForm
+        key={formKey}
+        onSubmit={handleSubmit}
+        loading={submitting}
+        submitLabel={`Add ${wording.item}`}
+        submitError={error}
+      />
     </div>
   );
 }

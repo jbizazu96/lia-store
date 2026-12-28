@@ -14,6 +14,7 @@
 import {useEffect, useState} from "react";
 import Link from "next/link";
 import {ArrowLeft, ListChecks, LoaderCircle, Pencil, Plus, Trash2} from "lucide-react";
+import {PagedList} from "@/components/store/PagedList";
 import {useStoreWorkspace} from "@/context/StoreWorkspaceContext";
 import {useConfirmation} from "@/context/ConfirmationContext";
 import {useSuccessToast} from "@/context/SuccessToastContext";
@@ -102,8 +103,8 @@ export default function OptionGroupsPage() {
         <p className="mx-auto mt-1 max-w-md text-sm text-gray-400">Create groups like &quot;Choose your protein&quot; or &quot;Choose 2 sides&quot;, then attach them to menu items.</p>
         {!readOnly && <button type="button" onClick={() => setEditing(null)} className="mt-4 rounded-xl bg-orange-500 px-6 py-3 font-semibold text-white hover:bg-orange-600">Create your first group</button>}
       </div>
-      : <div className="grid gap-4 lg:grid-cols-2">
-        {groups.map((group) => <section key={group.id} className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+      : <PagedList label="Option group pages" items={groups}>{(pageGroups) => <div className="grid gap-4 lg:grid-cols-2">
+        {pageGroups.map((group) => <section key={group.id} className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="font-bold text-gray-800">{group.name}</h2>
@@ -121,7 +122,7 @@ export default function OptionGroupsPage() {
             {group.choices.map((choice) => <li key={choice.id ?? choice.name} className="py-2 text-sm text-gray-800">{choice.name}</li>)}
           </ul>
         </section>)}
-      </div>}
+      </div>}</PagedList>}
 
     {editing !== undefined && <OptionGroupEditor group={editing} onSaved={saved} onClose={() => setEditing(undefined)} />}
   </div>;

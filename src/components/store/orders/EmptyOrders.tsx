@@ -1,64 +1,38 @@
-"use client";
-import {useStoreWording} from "@/hooks/useStoreWording";
-
 /*
-  Empty state for orders.
+  Empty states for store orders.
 */
 
-import {motion} from "framer-motion";
-import {Package, ShoppingBag, Truck, Clock} from "lucide-react";
+import {SearchX, ShoppingBag} from "lucide-react";
 
-export function EmptyOrders() {
-  const wording = useStoreWording();
+interface EmptyOrdersProps {
+  business: string;
+  /** Set when filters hide every order, so the owner can reset them. */
+  onClearFilters?: () => void;
+}
+
+export function EmptyOrders({business, onClearFilters}: EmptyOrdersProps) {
+  const Icon = onClearFilters ? SearchX : ShoppingBag;
+
   return (
-    <motion.div
-      initial={{opacity: 0, y: 20}}
-      animate={{opacity: 1, y: 0}}
-      className="text-center py-16"
-    >
-      {/* Empty State Illustration */}
-      <div className="relative w-48 h-48 mx-auto mb-8">
-        <div className="absolute inset-0 bg-orange-100 rounded-full opacity-20 scale-150" />
-        <div className="relative w-full h-full flex items-center justify-center">
-          <Package className="w-24 h-24 text-orange-300" />
-          <motion.div
-            animate={{
-              y: [0, -10, 0],
-            }}
-            transition={{
-              repeat: Infinity,
-              duration: 2,
-              ease: "easeInOut",
-            }}
-            className="absolute -top-2 -right-2 w-12 h-12 bg-orange-500 rounded-full flex items-center justify-center"
-          >
-            <span className="text-2xl">📦</span>
-          </motion.div>
-        </div>
-      </div>
-
-      <h2 className="text-2xl font-bold text-gray-800 mb-2">
-        No orders yet
-      </h2>
-      <p className="text-gray-500 text-sm mb-6 max-w-xs mx-auto">
-        When customers place orders, they&apos;ll appear here.
-        Share your {wording.business} with customers to start receiving orders!
+    <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center">
+      <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-orange-50 text-orange-600">
+        <Icon aria-hidden="true" className="h-7 w-7" />
+      </span>
+      <h3 className="mt-4 text-lg font-semibold text-slate-900">{onClearFilters ? "No matching orders" : "No orders yet"}</h3>
+      <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">
+        {onClearFilters
+          ? "Try another status, search or date range."
+          : `New orders will show up here. Share your ${business} link with customers to get your first one.`}
       </p>
-
-      <div className="mt-8 flex flex-col gap-3 text-sm text-gray-400">
-        <div className="flex items-center justify-center gap-2">
-          <ShoppingBag className="w-4 h-4" />
-          <span>Share your {wording.business} link with customers</span>
-        </div>
-        <div className="flex items-center justify-center gap-2">
-          <Truck className="w-4 h-4" />
-          <span>Manage deliveries in real-time</span>
-        </div>
-        <div className="flex items-center justify-center gap-2">
-          <Clock className="w-4 h-4" />
-          <span>Track order status from start to finish</span>
-        </div>
-      </div>
-    </motion.div>
+      {onClearFilters && (
+        <button
+          type="button"
+          onClick={onClearFilters}
+          className="mt-5 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white outline-none transition-colors hover:bg-orange-700 focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2"
+        >
+          Clear filters
+        </button>
+      )}
+    </div>
   );
 }

@@ -30,7 +30,6 @@ import {
 import {
   grantStoreUploadClaim,
 } from "../services/store/storeUploadClaimService";
-import {PLATFORM_REPORTING_TIME_ZONE} from "../payment/pricing/paymentPricingConfig";
 import {resolveDeliveryZoneForAddress} from "../delivery/deliveryZoneAssignmentService";
 import {createCatalogSearchTokens, normalizeCatalogSearchText} from "../services/catalog/catalogSearchTokens";
 import {requireApprovedStore, requireOwnedStore, requireStoreWorkspaceAccess} from "../services/store/storeAccessService";
@@ -38,10 +37,12 @@ import {enforceCallableAbuseProtection} from "../security/callableAbuseProtectio
 import {hasStoreAddressChanged} from "../services/store/storeSettingsPolicy";
 import {
   localDateKey,
+  percentageGrowth,
   storeAnalyticsRange,
   type StoreAnalyticsPeriod,
 } from "../reporting/storeAnalyticsPeriod";
 import {backfillStorePerformanceSummaries} from "../reporting/storePerformanceSummaryService";
+import {resolveStoreTimeZone, savedSummaryTimeZone} from "../reporting/storeTimeZoneService";
 import {syncStorePublicProfile} from "../services/store/storePublicProfileService";
 import {
   isBusinessTypeAllowed,
@@ -477,10 +478,6 @@ function startOfDayInTimeZone(
   return candidate;
 }
 
-function percentageGrowth(current: number, previous: number) {
-  return previous > 0 ? ((current - previous) / previous) * 100 : current > 0 ? 100 : 0;
-}
-
 function nonNegativeCentAmount(value: unknown): number {
   return typeof value === "number" &&
     Number.isSafeInteger(value) &&
@@ -817,7 +814,7 @@ export const getStoreWorkspaceDashboard = onCall({region: "us-central1", timeout
   const store = await requireApprovedStore(request.auth.uid);
   await ensureStoreOrderIndex(store);
   const storeData = store.data() ?? {};
-  const timeZone = await storeTimeZone(store);
+  const timeZone = await resolveStoreTimeZone(store.data());
   const week = storeAnalyticsRange("week", timeZone);
   const nowParts = datePartsInTimeZone(new Date(), timeZone);
   const todayStart = startOfDayInTimeZone(nowParts.year, nowParts.month, nowParts.day, timeZone);
@@ -828,19 +825,18 @@ export const getStoreWorkspaceDashboard = onCall({region: "us-central1", timeout
     .where("checkoutStatus", "==", "confirmed")
     .where("payment.status", "==", "paid");
   const [lifetime, currentWeek, previousWeek, today, customerCount, recentOrders] = await Promise.all([
-    lifetimePerformance(store),
+    lifetimePerformance(store, timeZone),
     periodPerformance(store, week.start, week.end, timeZone),
-    periodPerformance(store, week.previousStart, week.previousEnd, timeZone),
+    comparablePerformance(store, week.previousStart, week.previousComparableEnd, timeZone),
     periodPerformance(store, todayStart, tomorrowStart, timeZone),
     store.ref.collection("customers").count().get(),
     confirmedOrders.orderBy("payment.paidAt", "desc").limit(4).get(),
   ]);
   const recentFinancials = await storeOrderFinancialSummaries(store.id, recentOrders.docs);
   const recent = recentOrders.docs.map((order) => order.data());
-  const growth = (current: number, previous: number) => previous > 0 ? ((current - previous) / previous) * 100 : current > 0 ? 100 : 0;
   const lifetimeNetEarnings = Math.max(0, lifetime.grossStoreEntitlement - lifetime.storeRefundImpact);
   const weekNetEarnings = Math.max(0, currentWeek.totals.grossStoreEntitlement - currentWeek.totals.storeRefundImpact);
-  const previousWeekNetEarnings = Math.max(0, previousWeek.totals.grossStoreEntitlement - previousWeek.totals.storeRefundImpact);
+  const previousWeekNetEarnings = Math.max(0, previousWeek.grossStoreEntitlement - previousWeek.storeRefundImpact);
 
   return {
     storeName: text(storeData.name) || "Your Store",
@@ -855,8 +851,9 @@ export const getStoreWorkspaceDashboard = onCall({region: "us-central1", timeout
       pendingOrders: lifetime.pendingOrders,
       activeOrders: lifetime.activeOrders,
       todayOrders: today.totals.paidOrders,
-      weeklyGrowth: growth(currentWeek.totals.paidOrders, previousWeek.totals.paidOrders),
-      earningsGrowth: growth(weekNetEarnings, previousWeekNetEarnings),
+      weeklyGrowth: percentageGrowth(currentWeek.totals.paidOrders, previousWeek.paidOrders),
+      earningsGrowth: percentageGrowth(weekNetEarnings, previousWeekNetEarnings),
+      growthBasis: "same_point",
     },
     recentOrders: recent.map((order, index) => {
       const orderId = recentOrders.docs[index].id;
@@ -893,7 +890,7 @@ export const getStoreWorkspaceFinancials = onCall({
   });
   const store = await requireApprovedStore(request.auth.uid);
   const data = store.data() ?? {};
-  const timeZone = await storeTimeZone(store);
+  const timeZone = await resolveStoreTimeZone(store.data());
   const week = storeAnalyticsRange("week", timeZone);
   const month = storeAnalyticsRange("month", timeZone);
   const transfers = db.collection("paymentTransfers")
@@ -906,7 +903,7 @@ export const getStoreWorkspaceFinancials = onCall({
     pendingTransfers,
     transferHistory,
   ] = await Promise.all([
-    lifetimePerformance(store),
+    lifetimePerformance(store, timeZone),
     periodPerformance(store, week.start, week.end, timeZone).then((result) => result.totals),
     periodPerformance(store, month.start, month.end, timeZone).then((result) => result.totals),
     transfers.where("status", "in", ["pending", "eligible", "processing"]).aggregate({ total: AggregateField.sum("amount") }).get(),
@@ -975,19 +972,6 @@ function storedDate(value: unknown): Date | null {
   return null;
 }
 
-async function storeTimeZone(store: FirebaseFirestore.DocumentSnapshot): Promise<string> {
-  const zoneId = text(store.data()?.homeZoneId);
-  if (!zoneId) return PLATFORM_REPORTING_TIME_ZONE;
-  const zone = await db.collection("deliveryZones").doc(zoneId).get();
-  const candidate = text(zone.data()?.timeZone);
-  try {
-    new Intl.DateTimeFormat("en-US", {timeZone: candidate}).format();
-    return candidate;
-  } catch {
-    return PLATFORM_REPORTING_TIME_ZONE;
-  }
-}
-
 type StorePerformanceTotals = {
   paidOrders: number; deliveredOrders: number; cancelledOrders: number;
   openOrders: number; pendingOrders: number; activeOrders: number;
@@ -1031,25 +1015,31 @@ function addPerformanceDocument(target: StorePerformanceTotals, data: Record<str
   Object.keys(customers).forEach((id) => target.customerIds.add(id));
 }
 
-const initializedPerformanceStores = new Set<string>();
+/* A request keeps the store snapshot it started with, so remember which
+ * snapshots were already brought up to date during that request. */
+const preparedPerformanceStores = new WeakMap<FirebaseFirestore.DocumentSnapshot, string>();
 const performanceBackfills = new Map<string, Promise<number>>();
-async function ensureStorePerformanceSummary(store: FirebaseFirestore.DocumentSnapshot) {
-  if (store.data()?.performanceSummaryVersion === 1 || initializedPerformanceStores.has(store.id)) return;
-  let backfill = performanceBackfills.get(store.id);
+
+/* Builds the daily totals the first time, and again if the store's time zone
+ * is no longer the one they were grouped in. */
+async function ensureStorePerformanceSummary(store: FirebaseFirestore.DocumentSnapshot, timeZone: string) {
+  if (savedSummaryTimeZone(store.data()) === timeZone || preparedPerformanceStores.get(store) === timeZone) return;
+  const key = `${store.id}:${timeZone}`;
+  let backfill = performanceBackfills.get(key);
   if (!backfill) {
-    backfill = backfillStorePerformanceSummaries(store.id);
-    performanceBackfills.set(store.id, backfill);
+    backfill = backfillStorePerformanceSummaries(store.id, timeZone);
+    performanceBackfills.set(key, backfill);
   }
   try {
     await backfill;
-    initializedPerformanceStores.add(store.id);
+    preparedPerformanceStores.set(store, timeZone);
   } finally {
-    performanceBackfills.delete(store.id);
+    performanceBackfills.delete(key);
   }
 }
 
-async function lifetimePerformance(store: FirebaseFirestore.DocumentSnapshot) {
-  await ensureStorePerformanceSummary(store);
+async function lifetimePerformance(store: FirebaseFirestore.DocumentSnapshot, timeZone: string) {
+  await ensureStorePerformanceSummary(store, timeZone);
   const snapshot = await store.ref.collection("reporting").doc("lifetime").get();
   const totals = emptyPerformanceTotals();
   if (snapshot.exists) addPerformanceDocument(totals, snapshot.data() ?? {});
@@ -1062,7 +1052,7 @@ async function periodPerformance(
   end: Date,
   timeZone: string,
 ) {
-  await ensureStorePerformanceSummary(store);
+  await ensureStorePerformanceSummary(store, timeZone);
   const startDay = localDateKey(start, timeZone, false);
   const endDay = localDateKey(end, timeZone, false);
   const snapshot = await store.ref.collection("dailyPerformance")
@@ -1072,6 +1062,40 @@ async function periodPerformance(
   const totals = emptyPerformanceTotals();
   snapshot.docs.forEach((document) => addPerformanceDocument(totals, document.data()));
   return {totals, documents: snapshot.docs};
+}
+
+/* Earlier-period totals up to an exact moment. Daily summaries cover the whole
+ * days; the last, partial day is added order by order. */
+async function comparablePerformance(
+  store: FirebaseFirestore.DocumentSnapshot,
+  start: Date,
+  end: Date,
+  timeZone: string,
+): Promise<StorePerformanceTotals> {
+  const {totals} = await periodPerformance(store, start, end, timeZone);
+  const day = datePartsInTimeZone(end, timeZone);
+  const dayStart = startOfDayInTimeZone(day.year, day.month, day.day, timeZone);
+  if (dayStart >= end) return totals;
+
+  const orders = await db.collection("orders")
+    .where("store.id", "==", store.id)
+    .where("checkoutStatus", "==", "confirmed")
+    .where("payment.status", "==", "paid")
+    .where("payment.paidAt", ">=", dayStart)
+    .where("payment.paidAt", "<", end)
+    .orderBy("payment.paidAt", "desc")
+    .select()
+    .get();
+  const contributions = await documentsByReferences(
+    orders.docs.map((order) => db.collection("storePerformanceContributions").doc(order.id)),
+  );
+  const dayKey = localDateKey(end, timeZone, false);
+  contributions.forEach((contribution) => {
+    const data = contribution.data();
+    /* An order summarized under an earlier day is already in the totals. */
+    if (data && text(data.day) >= dayKey) addPerformanceDocument(totals, data);
+  });
+  return totals;
 }
 
 async function documentsByReferences(references: FirebaseFirestore.DocumentReference[]) {
@@ -1100,15 +1124,15 @@ export const getStoreWorkspaceAnalytics = onCall({region: "us-central1", timeout
   const requestedPeriod = text(input.period);
   const period: StoreAnalyticsPeriod = requestedPeriod === "month" || requestedPeriod === "year" ? requestedPeriod : "week";
   const store = await requireApprovedStore(request.auth.uid);
-  const timeZone = await storeTimeZone(store);
-  const {start, end, previousStart, previousEnd} = storeAnalyticsRange(period, timeZone);
+  const timeZone = await resolveStoreTimeZone(store.data());
+  const {start, end, previousStart, previousComparableEnd} = storeAnalyticsRange(period, timeZone);
   const completedTransfers = db.collection("paymentTransfers")
     .where("recipient.id", "==", store.id)
     .where("recipient.type", "==", "store")
     .where("status", "==", "completed");
   const [current, previous, completedPayouts] = await Promise.all([
     periodPerformance(store, start, end, timeZone),
-    periodPerformance(store, previousStart, previousEnd, timeZone),
+    comparablePerformance(store, previousStart, previousComparableEnd, timeZone),
     completedTransfers.where("completedAt", ">=", start.toISOString()).where("completedAt", "<", end.toISOString()).aggregate({total: AggregateField.sum("amount")}).get(),
   ]);
   const buckets = new Map<string, number>();
@@ -1127,7 +1151,7 @@ export const getStoreWorkspaceAnalytics = onCall({region: "us-central1", timeout
     else cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
   const accounting = current.totals;
-  const previousAccounting = previous.totals;
+  const previousAccounting = previous;
   const orderCount = accounting.paidOrders;
   const netMerchandise = Math.max(0, accounting.grossMerchandise - accounting.refundedMerchandise);
   const netStoreEarnings = Math.max(0, accounting.grossStoreEntitlement - accounting.storeRefundImpact);
@@ -1162,6 +1186,7 @@ export const getStoreWorkspaceAnalytics = onCall({region: "us-central1", timeout
     orderSeries: series,
     orderGrowth: percentageGrowth(orderCount, previousAccounting.paidOrders),
     revenueGrowth: percentageGrowth(netStoreEarnings, previousNetStoreEarnings),
+    growthBasis: "same_point",
     topProducts: Object.values(accounting.productSales).sort((left, right) => right.sales - left.sales).slice(0, 5),
   };
 });

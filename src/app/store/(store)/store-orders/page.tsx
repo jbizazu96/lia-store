@@ -21,6 +21,7 @@ import {useStoreWording} from "@/hooks/useStoreWording";
 
 import {
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -30,10 +31,7 @@ import {
 } from "next/navigation";
 
 import {
-  AnimatePresence,
-} from "framer-motion";
-
-import {
+  STORE_ORDERS_PAGE_SIZE,
   useStoreOrders,
 } from "@/hooks/useStoreOrders";
 
@@ -50,13 +48,12 @@ import {
   OrderCard,
 } from "@/components/store/orders/OrderCard";
 
+import {StorePagination} from "@/components/store/StorePagination";
 import {
   OrderFilters,
 } from "@/components/store/orders/OrderFilters";
 
-import {
-  OrderStats,
-} from "@/components/store/orders/OrderStats";
+import {OrderStatusTabs} from "@/components/store/orders/OrderStatusTabs";
 import {useDebouncedValue} from "@/hooks/useDebouncedValue";
 
 /*
@@ -94,12 +91,15 @@ export default function StoreOrdersPage() {
     orders,
     stats,
     loading,
-    loadingMore,
+    refreshing,
     error,
     isAuthenticated,
     needsStoreSetup,
-    hasMore,
-    loadMore,
+    page,
+    hasNext,
+    goToNextPage,
+    goToPreviousPage,
+    loadAllOrders,
     refreshOrders,
   } = useStoreOrders({status: statusFilter, search: deferredSearch, from, to});
   const clearFilters = () => {
@@ -108,9 +108,49 @@ export default function StoreOrdersPage() {
     setFromDate("");
     setToDate("");
   };
-  const exportLoadedOrders = () => {
+  const listRef = useRef<HTMLDivElement>(null);
+  const shownPage = useRef(page);
+  const [exporting, setExporting] = useState(false);
+  const [exportMessage, setExportMessage] = useState("");
+
+  /* Start each new page from its first order. */
+  useEffect(() => {
+    if (shownPage.current === page) return;
+    shownPage.current = page;
+    listRef.current?.scrollIntoView({block: "start"});
+  }, [page]);
+
+  const statusTotals: Record<string, number> = {
+    all: stats.total,
+    pending: stats.pending,
+    accepted: stats.accepted,
+    preparing: stats.preparing,
+    ready_for_pickup: stats.readyForPickup,
+    out_for_delivery: stats.outForDelivery,
+    completed: stats.completed,
+    cancelled: stats.cancelled,
+  };
+  const totalCount = deferredSearch || fromDate || toDate ? null : statusTotals[statusFilter] ?? null;
+
+  const exportOrders = async () => {
+    setExporting(true);
+    setExportMessage("");
+    try {
+      const result = await loadAllOrders();
+      downloadOrders(result.orders);
+      if (!result.complete) {
+        setExportMessage(`Only the newest ${result.orders.length.toLocaleString("en-US")} orders were exported. Choose dates to export older ones.`);
+      }
+    } catch (exportError) {
+      console.error("Error exporting store orders:", exportError);
+      setExportMessage("Orders could not be exported. Please try again.");
+    } finally {
+      setExporting(false);
+    }
+  };
+  const downloadOrders = (ordersToExport: typeof orders) => {
     const quote = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
-    const rows = orders.map((order) => [
+    const rows = ordersToExport.map((order) => [
       order.orderNumber,
       order.payment?.paidAt?.toISOString() ?? order.createdAt.toISOString(),
       order.customer.name,
@@ -217,86 +257,66 @@ export default function StoreOrdersPage() {
   */
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">
-            {wording.Business} Orders
-          </h1>
+    <div className="mx-auto max-w-7xl space-y-5">
+      <header>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Orders</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          {stats.pending > 0
+            ? `${stats.pending.toLocaleString("en-US")} new order${stats.pending === 1 ? "" : "s"} waiting to be accepted`
+            : "No new orders to accept"}
+        </p>
+      </header>
 
-          <p className="text-sm text-gray-500">
-            Manage all your {wording.business} orders
-          </p>
-        </div>
-      </div>
+      {readOnly && (
+        <p className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900">
+          You can view orders but not change them. Ask the {wording.business} owner for permission to manage orders.
+        </p>
+      )}
 
-      {/* Statistics */}
-      {readOnly && <div className="rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm font-semibold text-blue-800">Read-only order access. Contact the {wording.business} owner to request order-management permission.</div>}
-      <OrderStats {...stats} />
+      <OrderStatusTabs counts={stats} value={statusFilter} onChange={setStatusFilter} />
 
-      {/* Filters */}
       <OrderFilters
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        statusFilter={statusFilter}
-        onStatusChange={setStatusFilter}
         onClearFilters={clearFilters}
         hasFilters={hasFilters}
         fromDate={fromDate}
         toDate={toDate}
         onFromDateChange={setFromDate}
         onToDateChange={setToDate}
-        onExport={exportLoadedOrders}
+        onExport={() => void exportOrders()}
+        exporting={exporting}
+        exportDisabled={orders.length === 0}
       />
 
-      {/* Orders */}
-      {orders.length === 0 && hasFilters ? (
-        <div className="rounded-2xl border border-gray-100 bg-white p-12 text-center">
-          <p className="text-lg text-gray-500">
-            No orders found
-          </p>
+      {exportMessage && <p role="status" className="text-sm text-slate-700">{exportMessage}</p>}
 
-          <p className="text-sm text-gray-400">
-            {hasFilters
-              ? "Try adjusting your filters"
-              : "Orders will appear here"}
-          </p>
-
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="mt-4 text-sm font-medium text-orange-600 hover:text-orange-700"
-            >
-              Clear all filters
-            </button>
-          )}
-        </div>
-      ) : orders.length === 0 ? (
-        <EmptyOrders />
-      ) : (
-        <div className="space-y-3">
-          <p className="text-sm text-gray-400">
-            Showing{" "}
-            {orders.length} loaded order{orders.length === 1 ? "" : "s"}
-          </p>
-
-          <AnimatePresence mode="popLayout">
-            {orders.map(
-              (order, index) => (
-                <OrderCard
-                  key={order.id}
-                  order={order}
-                  index={index}
-                  hideFinancials={staffUser}
-                />
-              )
-            )}
-          </AnimatePresence>
-          {hasMore && <div className="flex justify-center pt-3"><button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{loadingMore ? "Loading…" : "Load more orders"}</button></div>}
-        </div>
-      )}
+      <div ref={listRef} aria-busy={refreshing} className={`scroll-mt-20 md:scroll-mt-8 space-y-4 transition-opacity ${refreshing ? "opacity-50" : ""}`}>
+        {orders.length === 0 ? (
+          <EmptyOrders business={wording.business} onClearFilters={hasFilters ? clearFilters : undefined} />
+        ) : (
+          <>
+            <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+              {orders.map((order) => (
+                <li key={order.id}>
+                  <OrderCard order={order} wording={wording} hideFinancials={staffUser} canManage={!readOnly} />
+                </li>
+              ))}
+            </ul>
+            <StorePagination
+              label="Order pages"
+              page={page}
+              pageSize={STORE_ORDERS_PAGE_SIZE}
+              visibleCount={orders.length}
+              totalCount={totalCount}
+              hasNext={hasNext}
+              disabled={refreshing}
+              onPrevious={goToPreviousPage}
+              onNext={goToNextPage}
+            />
+          </>
+        )}
+      </div>
     </div>
   );
 }

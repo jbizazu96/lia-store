@@ -140,13 +140,13 @@ function ItemOptionDialog({option, template, isNew, onSave, onClose}: {
         {rows.map((row, index) => <li key={row.key} className="flex items-center gap-2 px-3 py-2 text-sm">
           {row.itemOnly
             ? <span className="flex min-w-0 flex-1 items-center gap-3">
-              <input type="checkbox" checked readOnly disabled className="h-4 w-4 shrink-0 accent-green-600" aria-hidden="true" />
+              <input type="checkbox" checked readOnly disabled className="h-4 w-4 shrink-0 accent-orange-600" aria-hidden="true" />
               {row.draft
                 ? <input aria-label={`New choice ${index + 1} name`} value={row.name} onChange={(event) => update(row.key, {name: event.target.value})} maxLength={MENU_OPTION_LIMITS.nameLength} placeholder="e.g., Chicken" className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm" />
                 : <span className="min-w-0 flex-1 truncate text-gray-800">{row.name}</span>}
             </span>
             : <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-0.5">
-              <input type="checkbox" checked={row.offered} onChange={(event) => update(row.key, {offered: event.target.checked})} className="h-4 w-4 shrink-0 accent-green-600" />
+              <input type="checkbox" checked={row.offered} onChange={(event) => update(row.key, {offered: event.target.checked})} className="h-4 w-4 shrink-0 accent-orange-600" />
               <span className={`min-w-0 flex-1 truncate ${row.offered ? "text-gray-800" : "text-gray-400"}`}>{row.name}</span>
             </label>}
           {row.offered ? <div className="relative w-24 shrink-0">
@@ -163,7 +163,7 @@ function ItemOptionDialog({option, template, isNew, onSave, onClose}: {
       <div className="mt-4 rounded-xl border border-gray-200 p-3">
         <label className="flex cursor-pointer items-center justify-between gap-3">
           <span className="text-sm font-semibold text-gray-800">Customers must choose</span>
-          <input type="checkbox" checked={required} onChange={(event) => setMinDraft(event.target.checked ? 1 : 0)} className="h-5 w-5 accent-green-600" />
+          <input type="checkbox" checked={required} onChange={(event) => setMinDraft(event.target.checked ? 1 : 0)} className="h-5 w-5 accent-orange-600" />
         </label>
         <div className="mt-3 flex flex-wrap items-center gap-1.5 text-sm text-gray-700">
           {required && <><span>At least</span><select aria-label="At least" value={minSelections} onChange={(event) => {const value = Number(event.target.value); setMinDraft(value); if (value > maxSelections) setMaxDraft(value);}} className="rounded-lg border border-gray-200 bg-white px-2 py-1">{counts.map((count) => <option key={count} value={count}>{count}</option>)}</select><span>and</span></>}
@@ -175,7 +175,7 @@ function ItemOptionDialog({option, template, isNew, onSave, onClose}: {
 
       <div className="mt-5 flex gap-3">
         <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
-        <button type="button" onClick={save} className="flex-1 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700">{isNew ? "Add to item" : "Save"}</button>
+        <button type="button" onClick={save} className="flex-1 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700">{isNew ? "Add to item" : "Save"}</button>
       </div>
     </div>
   </div>;
@@ -231,10 +231,10 @@ export function MenuItemOptionsField({menuOptions, onMenuOptionsChange, legacyGr
     onMenuOptionsChange(next);
   };
 
-  return <div className="space-y-4 rounded-2xl border border-gray-100 bg-white p-5">
+  return <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h3 className="font-bold text-gray-800">Options</h3>
+        <h3 className="text-base font-semibold text-slate-900">Options</h3>
         <p className="mt-1 text-sm text-gray-500">Proteins, sides, and extras customers choose for this item. Tap a group to set this item&apos;s choices and prices.</p>
       </div>
       <Link href="/store/products/options" className="text-sm font-semibold text-orange-600 hover:text-orange-700">Manage option groups</Link>
@@ -248,7 +248,7 @@ export function MenuItemOptionsField({menuOptions, onMenuOptionsChange, legacyGr
         {options.map((option, index) => <li key={option.id} className="rounded-xl border border-gray-200 p-3">
           <div className="flex items-start gap-2">
             <button type="button" disabled={locked} onClick={() => setOpen({option, isNew: false})} className="min-w-0 flex-1 rounded-lg text-left hover:bg-gray-50 disabled:hover:bg-transparent" aria-label={`Change ${option.name} on this item`}>
-              <span className="flex flex-wrap items-center gap-2"><span className="font-semibold text-gray-800">{option.name}</span><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${option.minSelections > 0 ? "bg-orange-50 text-orange-700" : "bg-green-50 text-green-700"}`}>{optionGroupRule(option)}</span></span>
+              <span className="flex flex-wrap items-center gap-2"><span className="font-semibold text-gray-800">{option.name}</span><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${option.minSelections > 0 ? "bg-orange-50 text-orange-700" : "bg-slate-100 text-slate-600"}`}>{optionGroupRule(option)}</span></span>
               <span className="mt-1 block text-xs leading-5 text-gray-500">{choiceSummary(option)}</span>
             </button>
             <div className="flex shrink-0 items-center">

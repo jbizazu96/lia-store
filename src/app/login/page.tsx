@@ -5,7 +5,6 @@
 */
 import {useEffect, useState} from "react";
 import {useRouter} from "next/navigation";
-import {motion} from "framer-motion";
 
 /*
   Firebase Authentication methods.
@@ -26,6 +25,7 @@ import {auth, functions} from "@/lib/firebase";
 /*
   Components.
 */
+import {AuthPage} from "@/components/auth/AuthPage";
 import {LoginForm} from "@/components/login/LoginForm";
 import {PasswordResetModal} from "@/components/login/PasswordResetModal";
 import {AddressModal} from "@/components/login/AddressModal";
@@ -58,7 +58,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("accountDeletion") === "review") {
@@ -99,13 +98,6 @@ export default function LoginPage() {
   const [addressLoading, setAddressLoading] = useState(false);
   const [addressError, setAddressError] = useState("");
   const [addressGeocoding, setAddressGeocoding] = useState(false);
-
-  /*
-    Toggle password visibility.
-  */
-  const togglePasswordVisibility = () => {
-    setShowPassword(!showPassword);
-  };
 
   /*
   Handle post-login routing based on account type.
@@ -457,35 +449,26 @@ export default function LoginPage() {
 
   return (
     <>
-      <main className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-orange-50 to-green-50">
-        <motion.div
-          initial={{opacity: 0, y: 20}}
-          animate={{opacity: 1, y: 0}}
-          transition={{duration: 0.5}}
-          className="w-full max-w-md bg-white rounded-3xl shadow-2xl p-8"
-        >
-          <LoginForm
-            email={email}
-            setEmail={setEmail}
-            password={password}
-            setPassword={setPassword}
-            loading={loading}
-            error={error}
-            showPassword={showPassword}
-            onLogin={handleLogin}
-            onGoogleLogin={handleGoogleLogin}
-            onAppleLogin={handleAppleLogin}
-            onForgotPassword={() => setShowResetModal(true)}
-            onTogglePassword={togglePasswordVisibility}
-          />
-        </motion.div>
-      </main>
+      <AuthPage title="Welcome back" subtitle="Sign in to your LIA account" tagline="One sign-in for shoppers, stores and drivers.">
+        <LoginForm
+          email={email}
+          setEmail={setEmail}
+          password={password}
+          setPassword={setPassword}
+          loading={loading}
+          error={error}
+          onLogin={handleLogin}
+          onGoogleLogin={handleGoogleLogin}
+          onAppleLogin={handleAppleLogin}
+          onForgotPassword={() => setShowResetModal(true)}
+        />
+      </AuthPage>
 
       {/* Password Reset Modal */}
-      <PasswordResetModal
-        isOpen={showResetModal}
+      {showResetModal ? <PasswordResetModal
+        initialEmail={email}
         onClose={() => setShowResetModal(false)}
-      />
+      /> : null}
 
       {/* Address Modal */}
       <AddressModal

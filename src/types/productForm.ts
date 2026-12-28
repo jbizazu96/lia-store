@@ -120,6 +120,11 @@ export interface ProductGalleryImageSelection {
   previewUrl: string;
 
   /**
+   * Saved photo URL kept while it is replaced or removed, so it can be undone.
+   */
+  savedPreviewUrl?: string;
+
+  /**
    * Tracks whether an existing gallery image was intentionally removed.
    */
   markedForRemoval?: boolean;

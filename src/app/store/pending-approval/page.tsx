@@ -4,7 +4,7 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {doc, onSnapshot} from "firebase/firestore";
 import {
-  AlertTriangle,
+  Check,
   CheckCircle2,
   Clock3,
   FilePenLine,
@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import {useRouter} from "next/navigation";
 import {RoleGuard} from "@/components/auth/RoleGuard";
+import {StatusPage, statusPrimaryButton, statusSecondaryButton} from "@/components/store/onboarding/StatusPage";
 import {BrandedLoader} from "@/components/ui/BrandedLoader";
 import {auth, db} from "@/lib/firebase";
 import {customerLogoutService} from "@/services/auth/customerLogoutService";
@@ -23,6 +24,32 @@ import {
 } from "@/services/store/storeWorkspaceClientService";
 
 type StoreLifecycle = NonNullable<StoreWorkspaceEntry["store"]>;
+
+const REVIEW_STEPS = [
+  {title: "Application sent", text: "We have everything you filled in."},
+  {title: "LIA reviews it", text: "We check your details and photos."},
+  {title: "You add your products", text: "Your dashboard opens so you can get ready."},
+  {title: "Customers can find you", text: "LIA turns your store on as a separate, final step."},
+];
+
+function ReviewSteps() {
+  return (
+    <ol className="mt-6">
+      {REVIEW_STEPS.map(({title, text}, index) => (
+        <li key={title} aria-current={index === 1 ? "step" : undefined} className="relative flex gap-4 pb-5 last:pb-0">
+          {index < REVIEW_STEPS.length - 1 && <span aria-hidden="true" className={`absolute bottom-0 left-[15px] top-8 border-l-2 border-dashed ${index === 0 ? "border-orange-500" : "border-slate-300"}`} />}
+          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${index === 0 ? "bg-green-100 text-green-700" : index === 1 ? "bg-orange-600 text-white ring-4 ring-orange-100" : "bg-slate-100 text-slate-600"}`}>
+            {index === 0 ? <Check aria-label="Done" strokeWidth={3} className="h-4 w-4" /> : index + 1}
+          </span>
+          <span>
+            <span className={`block leading-8 ${index === 1 ? "font-bold text-slate-900" : "font-medium text-slate-800"}`}>{title}</span>
+            <span className="block text-sm text-slate-500">{text}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 function PendingApprovalContent() {
   const router = useRouter();
@@ -96,50 +123,46 @@ function PendingApprovalContent() {
       } : current);
     }, (listenerError) => {
       console.error("Unable to listen for store approval updates:", listenerError);
-      setError("Live approval updates are temporarily unavailable. Select Retry to refresh your status.");
+      setError("Live approval updates are temporarily unavailable. Select “Check again” to refresh your status.");
     });
   }, [router]);
 
   const presentation = useMemo(() => {
     if (store?.status === "rejected") return {
-      icon: AlertTriangle,
-      iconClass: "bg-red-100 text-red-600",
-      eyebrow: "Application decision",
-      title: "Changes are required",
-      message: "LIA could not approve this version of your application. Review the reason below, correct the application, and submit it again.",
+      icon: FilePenLine,
+      tone: "problem" as const,
+      title: "A few changes are needed",
+      message: "We couldn’t approve your application yet. Read the reason below, fix it, and send it again.",
       reason: store.rejectionReason,
     };
     if (store?.status === "suspended") return {
       icon: ShieldAlert,
-      iconClass: "bg-red-100 text-red-600",
-      eyebrow: "Store access suspended",
-      title: "Your workspace is unavailable",
-      message: "LIA has suspended this store. Contact LIA Support if you need clarification or believe this needs review.",
+      tone: "problem" as const,
+      title: "Your store is suspended",
+      message: "You can’t use your store workspace right now. Contact LIA Support if you have questions or think this needs another look.",
       reason: store.suspensionReason,
     };
     if (store?.approvalRevoked) return {
       icon: RefreshCw,
-      iconClass: "bg-amber-100 text-amber-700",
-      eyebrow: "Approval removed",
-      title: "Your store is under review",
-      message: "Store access and customer visibility have been turned off. An administrator must approve the store again before access returns.",
+      tone: "brand" as const,
+      title: "We’re reviewing your store again",
+      message: "Customers can’t see your store, and you can’t open your workspace, until LIA approves it again.",
       reason: null,
     };
     if (store?.isApproved) return {
       icon: CheckCircle2,
-      iconClass: "bg-green-100 text-green-700",
-      eyebrow: "Application approved",
-      title: "Your store is ready",
-      message: "Opening your store dashboard now.",
+      tone: "success" as const,
+      title: "Your store is approved",
+      message: "Opening your dashboard now.",
       reason: null,
     };
     return {
       icon: Clock3,
-      iconClass: "bg-amber-100 text-amber-600",
-      eyebrow: "Store onboarding submitted",
-      title: "Waiting for approval",
-      message: "The LIA team is reviewing your store. Once approved, you can access the dashboard and prepare your catalog. Customer visibility remains a separate activation step.",
+      tone: "brand" as const,
+      title: "Thanks! We’re reviewing your store",
+      message: "There’s nothing more to do right now. This page opens your dashboard by itself once you’re approved.",
       reason: null,
+      showSteps: true,
     };
   }, [store]);
 
@@ -163,38 +186,39 @@ function PendingApprovalContent() {
 
   if (loading && !store) return <BrandedLoader message="Loading application status" />;
 
-  const StatusIcon = presentation.icon;
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-orange-50 via-white to-green-50 p-5">
-      <section className="w-full max-w-lg rounded-2xl bg-white p-7 text-center shadow-xl sm:p-8">
-        <div className={`mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full ${presentation.iconClass}`}>
-          <StatusIcon className="h-8 w-8" />
-        </div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-orange-600">{presentation.eyebrow}</p>
-        <h1 className="mt-2 text-2xl font-bold text-gray-900">{presentation.title}</h1>
-        <p className="mt-4 text-sm leading-6 text-gray-600">{presentation.message}</p>
-        {presentation.reason && (
-          <div className="mt-5 rounded-xl border border-red-100 bg-red-50 p-4 text-left">
-            <p className="text-xs font-bold uppercase tracking-wide text-red-700">Reason from LIA</p>
-            <p className="mt-1 text-sm leading-6 text-red-800">{presentation.reason}</p>
-          </div>
-        )}
-        {error && <p className="mt-5 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-        <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+    <StatusPage
+      icon={presentation.icon}
+      tone={presentation.tone}
+      title={presentation.title}
+      message={presentation.message}
+      actions={
+        <>
           {store?.status === "rejected" && (
-            <button type="button" disabled={reopening} onClick={() => void reopenApplication()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">
-              <FilePenLine className="h-4 w-4" /> {reopening ? "Opening…" : "Correct and resubmit"}
+            <button type="button" disabled={reopening} onClick={() => void reopenApplication()} className={statusPrimaryButton}>
+              <FilePenLine aria-hidden="true" className="h-4 w-4" /> {reopening ? "Opening…" : "Fix and send again"}
             </button>
           )}
-          <button type="button" onClick={() => void loadStatus()} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-60">
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh status
-          </button>
-          <button type="button" onClick={() => void signOut()} className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50">
-            <LogOut className="h-4 w-4" /> Sign out
-          </button>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <button type="button" onClick={() => void loadStatus()} disabled={loading} className={statusSecondaryButton}>
+              <RefreshCw aria-hidden="true" className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Check again
+            </button>
+            <button type="button" onClick={() => void signOut()} className={statusSecondaryButton}>
+              <LogOut aria-hidden="true" className="h-4 w-4" /> Sign out
+            </button>
+          </div>
+        </>
+      }
+    >
+      {presentation.showSteps && <ReviewSteps />}
+      {presentation.reason && (
+        <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4">
+          <p className="text-sm font-semibold text-red-800">Reason from LIA</p>
+          <p className="mt-1 leading-6 text-red-900">{presentation.reason}</p>
         </div>
-      </section>
-    </main>
+      )}
+      {error && <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+    </StatusPage>
   );
 }
 

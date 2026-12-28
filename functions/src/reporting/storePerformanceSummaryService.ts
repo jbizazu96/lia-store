@@ -1,6 +1,7 @@
 import * as admin from "firebase-admin";
 import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import {localDateKey, localHour} from "./storeAnalyticsPeriod";
+import {resolveStoreTimeZone} from "./storeTimeZoneService";
 
 if (admin.apps.length === 0) admin.initializeApp();
 const db = getFirestore("default");
@@ -86,7 +87,7 @@ async function buildContribution(orderId: string): Promise<StorePerformanceContr
     db.collection("paymentSettlements").doc(orderId).get(),
     db.collection("paymentRefunds").where("orderId", "==", orderId).get(),
   ]);
-  const timeZone = text(store.data()?.timeZone) || "America/Chicago";
+  const timeZone = await resolveStoreTimeZone(store.data());
   const paidAt = date(payment.paidAt) ?? date(data.createdAt) ?? new Date();
   const pricing = record(data.pricing);
   const merchandise = cents(pricing.subtotalAmount);
@@ -189,22 +190,22 @@ export async function synchronizeStorePerformanceSummary(orderId: string): Promi
       const nextForStore = next.storeId === storeId ? next : emptyContribution();
       transaction.set(reference, {storeId, ...applyDelta(snapshots[refs.length + offset].data() ?? {}, previousForStore, nextForStore, false)}, {merge: true});
     });
-    for (const storeId of lifetimeIds) {
-      transaction.set(db.collection("stores").doc(storeId), {
-        performanceSummaryVersion: 1,
-        performanceSummaryUpdatedAt: FieldValue.serverTimestamp(),
-      }, {merge: true});
-    }
     if (next.storeId) transaction.set(contributionRef, {...next, updatedAt: FieldValue.serverTimestamp()});
     else transaction.delete(contributionRef);
   });
 }
 
-export async function backfillStorePerformanceSummaries(storeId: string): Promise<number> {
+/**
+ * Rebuilds every order's share of the daily totals. An order already counted
+ * moves from its old day to the right one, so running this again is safe.
+ * Only this marks the totals as complete; syncing one order must not.
+ */
+export async function backfillStorePerformanceSummaries(storeId: string, timeZone: string): Promise<number> {
   const orders = await db.collection("orders").where("store.id", "==", storeId).where("checkoutStatus", "==", "confirmed").where("payment.status", "==", "paid").get();
   for (const order of orders.docs) await synchronizeStorePerformanceSummary(order.id);
   await db.collection("stores").doc(storeId).set({
     performanceSummaryVersion: 1,
+    performanceSummaryTimeZone: timeZone,
     performanceSummaryUpdatedAt: FieldValue.serverTimestamp(),
   }, {merge: true});
   return orders.size;

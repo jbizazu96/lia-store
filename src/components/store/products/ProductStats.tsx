@@ -1,99 +1,44 @@
 "use client";
 
 /*
-  Quick stats bar showing product metrics.
+  Headline product numbers. Counts that can be filtered live in ProductStatusTabs.
 */
 
-import {motion} from "framer-motion";
-import {Package, DollarSign, Tag, TrendingUp, ShoppingBag} from "lucide-react";
+import {Boxes, CircleDollarSign, Package, PackageX, Star} from "lucide-react";
 import {useStoreWording} from "@/hooks/useStoreWording";
+import type {StoreProductStats} from "@/hooks/useStoreProducts";
+import {formatMoney} from "@/utils/formatMoney";
 
-interface ProductStatsProps {
-  totalProducts: number;
-  activeProducts: number;
-  featuredProducts: number;
-  totalValue: number;
-  totalStock: number;
-  outOfStockProducts: number;
-  imageIssueProducts: number;
-}
-
-export function ProductStats({
-  totalProducts,
-  activeProducts,
-  featuredProducts,
-  totalValue,
-  totalStock,
-  outOfStockProducts,
-  imageIssueProducts,
-}: ProductStatsProps) {
+export function ProductStats({stats}: {stats: StoreProductStats}) {
   const wording = useStoreWording();
-  const inventoryValue = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  }).format(totalValue);
+  const number = (value: number) => value.toLocaleString("en-US");
 
-  const stats = [
-    {
-      label: `Total ${wording.ItemsTitle}`,
-      value: totalProducts,
-      icon: Package,
-      bgColor: "bg-blue-50",
-      textColor: "text-blue-600",
-    },
-    {
-      label: "Enabled",
-      value: activeProducts,
-      icon: Tag,
-      bgColor: "bg-green-50",
-      textColor: "text-green-600",
-    },
-    {
-      label: "Featured",
-      value: featuredProducts,
-      icon: TrendingUp,
-      bgColor: "bg-orange-50",
-      textColor: "text-orange-600",
-    },
-    {
-      label: wording.totalStock,
-      value: totalStock,
-      icon: ShoppingBag,
-      bgColor: "bg-purple-50",
-      textColor: "text-purple-600",
-    },
-    {
-      label: wording.inventoryValue,
-      value: inventoryValue,
-      icon: DollarSign,
-      bgColor: "bg-indigo-50",
-      textColor: "text-indigo-600",
-    },
-    {label: wording.outOfStock, value: outOfStockProducts, icon: Package, bgColor: "bg-red-50", textColor: "text-red-600"},
-    {label: "Image Issues", value: imageIssueProducts, icon: Package, bgColor: "bg-amber-50", textColor: "text-amber-600"},
-  ].filter((stat) => wording.countsStock || (stat.label !== wording.totalStock && stat.label !== wording.inventoryValue));
+  const cards = wording.countsStock
+    ? [
+      {label: `Total ${wording.items}`, value: number(stats.totalProducts), icon: Package},
+      {label: "Units in stock", value: number(stats.totalStock), icon: Boxes},
+      {label: "Inventory value", value: formatMoney(stats.totalValue), icon: CircleDollarSign},
+      {label: "Featured", value: number(stats.featuredProducts), icon: Star},
+    ]
+    : [
+      {label: `Total ${wording.items}`, value: number(stats.totalProducts), icon: Package},
+      {label: wording.outOfStock, value: number(stats.outOfStockProducts), icon: PackageX},
+      {label: "Featured", value: number(stats.featuredProducts), icon: Star},
+    ];
 
   return (
-    <div className={`grid grid-cols-2 gap-2 sm:grid-cols-4 ${wording.countsStock ? "xl:grid-cols-7" : "xl:grid-cols-5"}`}>
-      {stats.map((stat, index) => (
-        <motion.div
-          key={stat.label}
-          initial={{opacity: 0, y: 20}}
-          animate={{opacity: 1, y: 0}}
-          transition={{delay: index * 0.05}}
-          className="min-w-0 overflow-hidden rounded-xl border border-gray-100 bg-white p-2.5 shadow-sm"
-        >
-          <div className="flex min-w-0 items-start justify-between gap-1.5">
-            <div className="min-w-0">
-              <p className="text-[11px] leading-tight text-gray-500">{stat.label}</p>
-              <p className="mt-0.5 truncate text-lg font-bold tabular-nums text-gray-800" title={String(stat.value)}>{stat.value}</p>
-            </div>
-            <div className={`${stat.bgColor} shrink-0 rounded-lg p-1.5`}>
-              <stat.icon className={`h-3.5 w-3.5 ${stat.textColor}`} />
-            </div>
+    <dl className={`grid grid-cols-2 gap-3 sm:gap-4 ${cards.length === 4 ? "lg:grid-cols-4" : "sm:grid-cols-3"}`}>
+      {cards.map((card) => (
+        <div key={card.label} className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4">
+          <span aria-hidden="true" className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600 sm:flex">
+            <card.icon className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <dt className="text-sm text-slate-500">{card.label}</dt>
+            <dd className="mt-0.5 break-words text-lg font-bold tabular-nums tracking-tight text-slate-900 sm:text-xl">{card.value}</dd>
           </div>
-        </motion.div>
+        </div>
       ))}
-    </div>
+    </dl>
   );
 }

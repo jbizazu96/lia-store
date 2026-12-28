@@ -1,36 +1,20 @@
 "use client";
 
 /*
-  Compact product card with proper image fit.
-  Shows stock with color indicators and quick action buttons.
+  Product card for the store workspace: photo, price, stock and quick actions.
 */
 
-import {
-  productImageSelector,
-} from "@/services/product/productImageSelector";
-import {
-  promotionService,
-} from "@/services/promotion/promotionService";
-import {useEffect, useRef, useState} from "react";
-import {motion, AnimatePresence} from "framer-motion";
+import {useRef, useState} from "react";
 import Image from "next/image";
 import Link from "next/link";
+import {Archive, Copy, Loader2, MoreVertical, Package, Pencil, Star} from "lucide-react";
+import {useDismissOnOutsideInteraction} from "@/hooks/useDismissOnOutsideInteraction";
 import {useStoreWording} from "@/hooks/useStoreWording";
-import {
-  Edit2,
-  Trash2,
-  Star,
-  Package,
-  DollarSign,
-  MoreVertical,
-  Copy,
-} from "lucide-react";
-import type {
-  Product,
-} from "@/types/product";
-import {
-  formatProductName,
-} from "@/utils/productDisplay";
+import {productImageSelector} from "@/services/product/productImageSelector";
+import {promotionService} from "@/services/promotion/promotionService";
+import type {Product} from "@/types/product";
+import {formatMoney} from "@/utils/formatMoney";
+import {formatProductName} from "@/utils/productDisplay";
 
 interface ProductCardProps {
   product: Product;
@@ -38,12 +22,15 @@ interface ProductCardProps {
   onToggleFeatured: (id: string, current: boolean) => void;
   onDelete: (id: string) => void;
   onDuplicate?: (product: Product) => void;
-  categoryName?: string;
   mutating?: boolean;
   selected?: boolean;
   onSelectionChange?: (selected: boolean) => void;
   readOnly?: boolean;
 }
+
+const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-orange-500";
+const menuItemClass = "flex min-h-11 w-full items-center gap-2.5 px-3.5 text-left text-sm font-medium outline-none transition-colors";
+const badgeClass = "max-w-full truncate rounded-full px-2 py-0.5 text-xs font-semibold";
 
 export function ProductCard({
   product,
@@ -51,7 +38,6 @@ export function ProductCard({
   onToggleFeatured,
   onDelete,
   onDuplicate,
-  categoryName,
   mutating = false,
   selected = false,
   onSelectionChange,
@@ -60,251 +46,150 @@ export function ProductCard({
   const wording = useStoreWording();
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  useDismissOnOutsideInteraction(menuRef, showMenu, () => setShowMenu(false));
 
-  useEffect(() => {
-    if (!showMenu) return;
-
-    const closeMenu = (event: PointerEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) {
-        setShowMenu(false);
-      }
-    };
-
-    const closeOnScroll = () => setShowMenu(false);
-
-    document.addEventListener("pointerdown", closeMenu);
-    window.addEventListener("scroll", closeOnScroll, true);
-
-    return () => {
-      document.removeEventListener("pointerdown", closeMenu);
-      window.removeEventListener("scroll", closeOnScroll, true);
-    };
-  }, [showMenu]);
-
-  // Format price
-  const formatPrice = (price: number) => {
-    return `$${price.toFixed(2)}`;
-  };
-
-  // Check if product is on sale
-  const discountedProductPrice = promotionService.getDiscountedPrice(
-    product.price,
-    product.promotion
-  );
-  const isOnSale = discountedProductPrice < product.price;
-  const hasActivePromotion = promotionService.isActive(product.promotion);
+  const name = formatProductName(product.name);
+  const editHref = `/store/products/${product.id}`;
+  const salePrice = promotionService.getDiscountedPrice(product.price, product.promotion);
+  const isOnSale = salePrice < product.price;
+  const hasPromotion = promotionService.isActive(product.promotion);
   const isOutOfStock = product.stock <= 0;
-  const lowStockThreshold = product.lowStockThreshold ?? 10;
+  const isLowStock = !isOutOfStock && product.stock <= (product.lowStockThreshold ?? 10);
+  const optionCount = wording.countsStock ? 0 : product.optionGroupIds?.length ?? 0;
+  const imageFailed = product.imageStatus === "failed";
+  const imageProcessing = Boolean(product.imageStatus) && !["ready", "none", "failed"].includes(product.imageStatus ?? "");
 
-  // Get stock color based on quantity
-  const getStockColor = (stock: number) => {
-    if (stock > lowStockThreshold) return "bg-green-500 text-white";
-    if (stock > 0) return "bg-orange-500 text-white";
-    return "bg-red-500 text-white";
-  };
+  const stockLabel = isOutOfStock
+    ? wording.outOfStock
+    : wording.countsStock
+      ? `${product.stock.toLocaleString("en-US")} in stock`
+      : isLowStock ? wording.lowStock : wording.inStock;
+  const stockTone = isOutOfStock ? "font-semibold text-red-700" : isLowStock ? "font-semibold text-amber-700" : "text-slate-500";
 
-  // Get stock label
-  const getStockLabel = (stock: number) => {
-    if (stock > lowStockThreshold) return wording.inStock;
-    if (stock > 0) return wording.lowStock;
-    return wording.outOfStock;
-  };
-
-  // Toggle menu
-  const toggleMenu = () => setShowMenu(!showMenu);
+  const photo = product.imageUrl ? (
+    <Image
+      src={productImageSelector.getUrl(product, "card")}
+      alt=""
+      fill
+      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 240px"
+      className={`object-contain p-4 transition-transform duration-200 motion-safe:group-hover:scale-[1.03] ${isOutOfStock || !product.isAvailable ? "opacity-50 grayscale" : ""}`}
+    />
+  ) : (
+    <Package aria-hidden="true" className="absolute inset-0 m-auto h-10 w-10 text-slate-300" />
+  );
 
   return (
-    <motion.div
-      initial={{opacity: 0, scale: 0.95}}
-      animate={{opacity: 1, scale: 1}}
-      whileHover={{y: -2}}
-      className={`relative overflow-visible rounded-xl border shadow-sm transition hover:shadow-md ${isOutOfStock ? "border-slate-300 bg-slate-100 opacity-70" : "border-gray-100 bg-white"}`}
+    <article
+      aria-label={name}
+      className={`group relative flex h-full flex-col rounded-2xl border bg-white transition-[border-color,box-shadow] hover:shadow-md ${
+        selected ? "border-orange-500 ring-1 ring-orange-500" : "border-slate-200/80 hover:border-slate-300"
+      }`}
     >
-      {/* Image - Fixed ratio with object-cover */}
-      <div className={`relative w-full aspect-square overflow-visible rounded-t-xl ${isOutOfStock ? "bg-slate-200" : "bg-gray-50"}`}>
-        {!readOnly && onSelectionChange && <label className="absolute bottom-1.5 right-1.5 z-30 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow"><input type="checkbox" checked={selected} onChange={(event) => onSelectionChange(event.target.checked)} className="h-4 w-4 accent-orange-500" aria-label={`Select ${product.name}`} /></label>}
-        {product.imageUrl ? (
-          <Image
-            src={productImageSelector.getUrl(
-              product,
-              "card"
-            )}
-            alt={formatProductName(product.name)}
-            fill
-            className={`object-contain p-2 ${isOutOfStock ? "grayscale" : ""}`}
-            sizes="(max-width: 640px) 33vw, (max-width: 1024px) 25vw, 20vw"
-            priority={false}
+      <div className="relative aspect-square overflow-hidden rounded-t-2xl border-b border-slate-100 bg-white">
+        {readOnly ? photo : <Link href={editHref} tabIndex={-1} aria-hidden="true" className="absolute inset-0">{photo}</Link>}
+        <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex flex-wrap gap-1">
+          {!product.isAvailable && <span className={`${badgeClass} bg-slate-800 text-white`}>Inactive</span>}
+          {hasPromotion
+            ? <span className={`${badgeClass} bg-orange-600 text-white`}>{promotionService.getLabel(product.promotion)}</span>
+            : isOnSale && <span className={`${badgeClass} bg-orange-600 text-white`}>Sale</span>}
+          {imageFailed && <span className={`${badgeClass} bg-red-600 text-white`}>Image failed</span>}
+          {imageProcessing && <span className={`${badgeClass} bg-slate-100 text-slate-700`}>Image processing</span>}
+        </div>
+      </div>
+
+      {!readOnly && onSelectionChange && (
+        <label className="absolute left-1 top-1 z-10 flex h-11 w-11 cursor-pointer items-center justify-center">
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={(event) => onSelectionChange(event.target.checked)}
+            aria-label={`Select ${name}`}
+            className="h-5 w-5 cursor-pointer rounded accent-orange-600"
           />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <Package className="w-10 h-10 text-gray-300" />
+        </label>
+      )}
+
+      {!readOnly && (
+        <div ref={menuRef} className="absolute right-1.5 top-1.5 z-20">
+          <button
+            type="button"
+            onClick={() => setShowMenu((current) => !current)}
+            disabled={mutating}
+            aria-label={`Actions for ${name}`}
+            aria-expanded={showMenu}
+            className={`flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 ${focusRing}`}
+          >
+            <MoreVertical aria-hidden="true" className="h-5 w-5" />
+          </button>
+          {showMenu && (
+            <div className="absolute right-0 top-11 w-36 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
+              <Link href={editHref} className={`${menuItemClass} text-slate-700 hover:bg-slate-50 focus-visible:bg-slate-100`}>
+                <Pencil aria-hidden="true" className="h-4 w-4" /> Edit
+              </Link>
+              {onDuplicate && (
+                <button type="button" onClick={() => {onDuplicate(product); setShowMenu(false);}} className={`${menuItemClass} text-slate-700 hover:bg-slate-50 focus-visible:bg-slate-100`}>
+                  <Copy aria-hidden="true" className="h-4 w-4" /> Duplicate
+                </button>
+              )}
+              <button type="button" onClick={() => {onDelete(product.id); setShowMenu(false);}} className={`${menuItemClass} border-t border-slate-100 text-red-700 hover:bg-red-50 focus-visible:bg-red-50`}>
+                <Archive aria-hidden="true" className="h-4 w-4" /> Archive
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="flex flex-1 flex-col p-3.5">
+        <h3 title={name} className="line-clamp-2 min-h-10 text-sm font-medium leading-5 text-slate-900">
+          {readOnly ? name : <Link href={editHref} className={`rounded hover:text-orange-700 ${focusRing}`}>{name}</Link>}
+        </h3>
+        <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
+          <span className="text-base font-bold tabular-nums text-slate-900">{formatMoney(isOnSale ? salePrice : product.price)}</span>
+          {isOnSale && <span className="text-xs tabular-nums text-slate-500 line-through">{formatMoney(product.price)}</span>}
+          {wording.showsSize && product.size && product.size.value > 0 && <span className="text-xs text-slate-500">{product.size.value} {product.size.unit}</span>}
+        </p>
+        <p className={`mt-1 text-xs ${stockTone}`}>
+          {stockLabel}
+          {optionCount > 0 && <span className="font-normal text-slate-500"> · {optionCount} option group{optionCount === 1 ? "" : "s"}</span>}
+        </p>
+        {!readOnly && imageFailed && <Link href={editHref} className={`mt-2 rounded text-xs font-semibold text-red-700 underline ${focusRing}`}>Retry image upload</Link>}
+
+        {!readOnly && (
+          <div className="mt-auto flex items-center justify-between pt-3">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={product.isAvailable}
+              aria-label={`${name} is active`}
+              onClick={() => onToggleActive(product.id, product.isAvailable)}
+              disabled={mutating}
+              className={`-ml-1 inline-flex min-h-10 items-center gap-2 rounded-lg px-1 text-xs font-medium text-slate-700 ${focusRing}`}
+            >
+              <span aria-hidden="true" className={`relative h-5 w-9 rounded-full transition-colors ${product.isAvailable ? "bg-orange-600" : "bg-slate-300"}`}>
+                <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${product.isAvailable ? "translate-x-4" : ""}`} />
+              </span>
+              {product.isAvailable ? "Active" : "Inactive"}
+            </button>
+            <button
+              type="button"
+              aria-pressed={product.featured}
+              aria-label={`Feature ${name}`}
+              title={product.featured ? "Remove from featured" : "Add to featured"}
+              onClick={() => onToggleFeatured(product.id, product.featured)}
+              disabled={mutating}
+              className={`-mr-1.5 flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-orange-50 ${product.featured ? "text-orange-600" : "text-slate-400 hover:text-orange-600"} ${focusRing}`}
+            >
+              <Star aria-hidden="true" className={`h-5 w-5 ${product.featured ? "fill-current" : ""}`} />
+            </button>
           </div>
         )}
-
-        {/* Product status badges */}
-        <div className="absolute left-1.5 top-1.5 z-10 flex max-w-[70%] flex-wrap gap-1">
-          {product.featured && (
-            <div className="flex items-center gap-0.5 rounded-full bg-yellow-400 px-1.5 py-0.5 text-[10px] font-bold text-white">
-              <Star className="h-2.5 w-2.5 fill-white" />
-              Featured
-            </div>
-          )}
-
-          {isOnSale && (
-            <div className="rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-              Sale
-            </div>
-          )}
-
-          {hasActivePromotion && (
-            <div className="max-w-[100px] truncate rounded-full bg-orange-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
-              {promotionService.getLabel(product.promotion)}
-            </div>
-          )}
-          {product.imageStatus && product.imageStatus !== "ready" && product.imageStatus !== "none" && (
-            <div className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold text-white ${product.imageStatus === "failed" ? "bg-red-600" : "bg-sky-600"}`}>
-              {product.imageStatus === "failed" ? "Image failed" : "Image processing"}
-            </div>
-          )}
-        </div>
-
-        {/* Stock Badge - Bottom Left with color */}
-        <div className={`absolute bottom-1.5 left-1.5 px-1.5 py-0.5 text-[10px] font-medium rounded-full flex items-center gap-1 ${getStockColor(product.stock)}`}>
-          <Package className="w-2.5 h-2.5" />
-          {wording.countsStock && <>
-          <span>{product.stock}</span>
-          <span className="opacity-80">•</span>
-          </>}
-          <span>{getStockLabel(product.stock)}</span>
-        </div>
-
-        {/* Three-dot Menu */}
-        {!readOnly && <div ref={menuRef} className="absolute right-1.5 top-1.5 z-30">
-          <button
-            onClick={toggleMenu}
-            disabled={mutating}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/95 shadow-md backdrop-blur-sm transition hover:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-1"
-            aria-label={`${wording.Item} actions`}
-            aria-expanded={showMenu}
-          >
-            <MoreVertical className="h-5 w-5 text-gray-700" />
-          </button>
-
-          <AnimatePresence>
-            {showMenu && (
-              <motion.div
-                initial={{opacity: 0, scale: 0.95, y: -5}}
-                animate={{opacity: 1, scale: 1, y: 0}}
-                exit={{opacity: 0, scale: 0.95, y: -5}}
-                className="absolute right-0 top-10 z-50 w-44 rounded-xl border border-gray-200 bg-white py-1.5 shadow-xl"
-              >
-                <Link
-                  href={`/store/products/${product.id}`}
-                  className="flex min-h-10 items-center gap-2 px-3 py-2 text-sm text-gray-700 transition hover:bg-gray-50"
-                  onClick={() => setShowMenu(false)}
-                >
-                  <Edit2 className="h-4 w-4" />
-                  Edit
-                </Link>
-                <button
-                  onClick={() => {
-                    onDuplicate?.(product);
-                    setShowMenu(false);
-                  }}
-                  className="flex min-h-10 w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 transition hover:bg-gray-50"
-                >
-                  <Copy className="h-4 w-4" />
-                  Duplicate
-                </button>
-                <div className="border-t border-gray-100 my-0.5" />
-                <button
-                  onClick={() => {
-                    onDelete(product.id);
-                    setShowMenu(false);
-                  }}
-                  className="flex min-h-10 w-full items-center gap-2 px-3 py-2 text-sm text-red-600 transition hover:bg-red-50"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  Archive
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>}
       </div>
 
-      {/* Info - Compact */}
-      <div className="p-2.5">
-        {/* Name & Category */}
-        <div className="mb-1">
-          <h3 className="font-semibold text-gray-800 text-xs truncate">
-            {formatProductName(product.name)}
-          </h3>
-          <p className="text-[10px] text-gray-500 truncate">{categoryName || product.category}{!wording.countsStock && (product.optionGroupIds?.length ?? 0) > 0 ? ` · ${product.optionGroupIds?.length} option group${product.optionGroupIds?.length === 1 ? "" : "s"}` : ""}</p>
+      {mutating && (
+        <div role="status" className="absolute inset-0 z-30 flex items-center justify-center gap-2 rounded-2xl bg-white/75 text-sm font-semibold text-slate-700">
+          <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> Saving…
         </div>
-
-        {/* Price & Size */}
-        <div className="flex items-center gap-1.5 mb-1.5">
-          <div className="flex items-center gap-0.5">
-            <DollarSign className="w-2.5 h-2.5 text-gray-400" />
-            {isOnSale ? (
-              <>
-                <span className="text-xs font-bold text-green-600">
-                  {formatPrice(discountedProductPrice)}
-                </span>
-                <span className="text-[9px] text-gray-400 line-through">
-                  {formatPrice(product.price)}
-                </span>
-              </>
-            ) : (
-              <span className="text-xs font-bold text-gray-800">
-                {formatPrice(product.price)}
-              </span>
-            )}
-          </div>
-          {product.size &&
-             product.size.value > 0 && (
-            <span className="text-[9px] text-gray-500">
-              {product.size.value}{product.size.unit}
-            </span>
-          )}
-        </div>
-
-        {/* Quick Actions - Two buttons side by side */}
-        {!readOnly && <div className="flex items-center gap-1 pt-1 border-t border-gray-100">
-          {/* Active/Inactive Button */}
-          <button
-            onClick={() => onToggleActive(product.id, product.isAvailable)}
-            disabled={mutating}
-            className={`flex-1 text-[10px] font-medium px-1.5 py-1 rounded-full transition ${
-              product.isAvailable
-                ? "bg-green-100 text-green-700 hover:bg-green-200"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-            }`}
-            aria-label={product.isAvailable ? `Deactivate ${wording.item}` : `Activate ${wording.item}`}
-          >
-            {product.isAvailable ? "Active" : "Inactive"}
-          </button>
-          
-          {/* Feature Button */}
-          <button
-            onClick={() => onToggleFeatured(product.id, product.featured)}
-            disabled={mutating}
-            className={`flex-1 text-[10px] font-medium px-1.5 py-1 rounded-full transition flex items-center justify-center gap-0.5 ${
-              product.featured
-                ? "bg-yellow-100 text-yellow-700 hover:bg-yellow-200"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-            }`}
-            aria-label={product.featured ? "Remove from featured" : "Add to featured"}
-          >
-            <Star className={`w-2.5 h-2.5 ${product.featured ? "fill-yellow-500" : ""}`} />
-            {product.featured ? "Featured" : "Feature"}
-          </button>
-
-        </div>}
-        {!readOnly && product.imageStatus === "failed" && <Link href={`/store/products/${product.id}`} className="mt-2 block rounded-full bg-red-50 px-2 py-1 text-center text-[10px] font-semibold text-red-700">Retry image upload</Link>}
-      </div>
-      {mutating && <div className="absolute inset-0 z-40 flex items-center justify-center rounded-xl bg-white/60 text-xs font-semibold text-gray-700 backdrop-blur-[1px]">Saving…</div>}
-    </motion.div>
+      )}
+    </article>
   );
 }

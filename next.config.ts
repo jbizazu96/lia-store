@@ -85,6 +85,9 @@ const contentSecurityPolicy = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  /* Keep the development badge off the Logout button at the bottom left. */
+  devIndicators: {position: "bottom-right"},
+
   /*
    * next-pwa contributes a webpack hook for production service-worker
    * generation. Development deliberately uses Turbopack and disables PWA,

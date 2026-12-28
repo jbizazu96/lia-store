@@ -791,8 +791,8 @@ export const productService = {
     );
   },
 
-  async getStoreInventoryAudit(pageSize = 10): Promise<Array<{id: string; productName: string; action: string; createdAt: string; previous?: Record<string, unknown>; next?: Record<string, unknown>}>> {
-    const result = await httpsCallable<{pageSize: number}, {entries: Array<{id: string; productName: string; action: string; createdAt: string; previous?: Record<string, unknown>; next?: Record<string, unknown>}>}>(functions, "getStoreInventoryAudit")({pageSize});
+  async getStoreInventoryAudit(pageSize = 10, cursor?: string): Promise<Array<{id: string; productName: string; action: string; createdAt: string; previous?: Record<string, unknown>; next?: Record<string, unknown>}>> {
+    const result = await httpsCallable<{pageSize: number; cursor?: string}, {entries: Array<{id: string; productName: string; action: string; createdAt: string; previous?: Record<string, unknown>; next?: Record<string, unknown>}>}>(functions, "getStoreInventoryAudit")({pageSize, ...(cursor ? {cursor} : {})});
     return result.data.entries;
   },
 

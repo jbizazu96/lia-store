@@ -21,65 +21,30 @@
 |
 */
 
-import {
-  useEffect,
-  useState,
-} from "react";
-
-import type {
-  FormEvent,
-} from "react";
-
+import {useEffect, useState, type FormEvent} from "react";
 import Link from "next/link";
-import {useStoreWording} from "@/hooks/useStoreWording";
-import {RESTAURANT_AVAILABLE_STOCK, categoryStoreKinds, restaurantStock} from "@/config/storeKinds";
+import {AlertCircle, Loader2} from "lucide-react";
 import {MenuItemOptionsField} from "@/components/store/products/options/MenuItemOptionsField";
-
-import {
-  DollarSign,
-  Package,
-  Ruler,
-  Save,
-  Star,
-} from "lucide-react";
-
-import {
-  ProductImageGalleryField,
-} from "@/components/store/products/ProductImageGalleryField";
-
-import {
-  ProductPromotionSection,
-} from "@/components/store/products/ProductPromotionSection";
-
+import {FormCard, FormField, SwitchField, focusRing, inputClass} from "@/components/store/StoreFormFields";
+import {ProductImageGalleryField} from "@/components/store/products/ProductImageGalleryField";
+import {ProductPreviewCard} from "@/components/store/products/ProductPreviewCard";
+import {ProductPromotionSection} from "@/components/store/products/ProductPromotionSection";
+import {ProductTaxField} from "@/components/store/products/ProductTaxField";
+import {PRODUCT_SIZE_UNITS} from "@/config/productFormOptions";
+import {RESTAURANT_AVAILABLE_STOCK, categoryStoreKinds, restaurantStock} from "@/config/storeKinds";
+import {useConfirmation} from "@/context/ConfirmationContext";
 import {useProductCategories} from "@/hooks/useProductCategories";
-
-import {
-  PRODUCT_SIZE_UNITS,
-} from "@/config/productFormOptions";
+import {useStoreWording} from "@/hooks/useStoreWording";
+import {useUnsavedChanges} from "@/hooks/useUnsavedChanges";
 import {productService} from "@/services/product/productService";
+import type {ProductFormData, ProductGalleryImageSelection} from "@/types/productForm";
+import type {ProductFormSubmission} from "@/types/productFormSubmission";
 
-import {
-  useConfirmation,
-} from "@/context/ConfirmationContext";
-
-import {
-  useUnsavedChanges,
-} from "@/hooks/useUnsavedChanges";
-
-import type {
-  ProductFormData,
-  ProductGalleryImageSelection,
-} from "@/types/productForm";
-
-import type {
-  ProductFormSubmission,
-} from "@/types/productFormSubmission";
-
-/*
-|--------------------------------------------------------------------------
-| Props
-|--------------------------------------------------------------------------
-*/
+/* Fields that can show a message, in page order. */
+const VALIDATED_FIELDS = ["front", "name", "category", "tax", "price", "stock"] as const;
+type ValidatedField = typeof VALIDATED_FIELDS[number];
+type FormErrors = Partial<Record<ValidatedField, string>>;
+const fieldId = (field: ValidatedField) => `product-${field}`;
 
 interface ProductFormProps {
   initialData?:
@@ -97,7 +62,8 @@ interface ProductFormProps {
 
   submitLabel: string;
 
-  successMessage?: string | null;
+  /** Why the last save failed, shown beside the save button. */
+  submitError?: string | null;
 }
 
 const EMPTY_INITIAL_IMAGES: ProductGalleryImageSelection[] = [];
@@ -171,7 +137,7 @@ export function ProductForm({
   onSubmit,
   loading,
   submitLabel,
-  successMessage,
+  submitError,
 }: ProductFormProps) {
   const wording = useStoreWording();
   const categories = useProductCategories();
@@ -247,7 +213,7 @@ export function ProductForm({
   }>({classifications: [], categories: []});
   const [taxConfigurationLoading, setTaxConfigurationLoading] = useState(true);
   const [taxConfigurationError, setTaxConfigurationError] = useState("");
-  const [validationError, setValidationError] = useState("");
+  const [errors, setErrors] = useState<FormErrors>({});
 
   useEffect(() => {
     let active = true;
@@ -360,7 +326,7 @@ export function ProductForm({
         promotion: initialData.promotion ?? null,
       });
       setPriceInput(price > 0 ? price.toString() : "");
-      setStockInput(stock > 0 ? stock.toString() : "");
+      setStockInput(stock.toString());
       setSizeValueInput(size && size.value > 0 ? size.value.toString() : "");
       setSizeUnit(size?.unit ?? "each");
       setImageFiles(initialImages);
@@ -382,6 +348,14 @@ export function ProductForm({
   | Generic Field Update
   |--------------------------------------------------------------------------
   */
+
+  const clearError = (...fields: ValidatedField[]) => {
+    setErrors((current) => {
+      const next = {...current};
+      fields.forEach((field) => delete next[field]);
+      return next;
+    });
+  };
 
   const updateField = <
     Key extends keyof ProductFormData
@@ -416,6 +390,7 @@ export function ProductForm({
     setImageFiles(
       nextImages
     );
+    clearError("front");
 
     setHasUnsavedChanges(
       true
@@ -434,6 +409,7 @@ export function ProductForm({
     setPriceInput(
       value
     );
+    clearError("price");
 
     const parsedPrice =
       Number.parseFloat(
@@ -462,6 +438,7 @@ export function ProductForm({
     setStockInput(
       value
     );
+    clearError("stock");
 
     const parsedStock =
       Number.parseInt(
@@ -565,85 +542,27 @@ export function ProductForm({
       FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
-    setValidationError("");
 
-    /*
-    |--------------------------------------------------------------------------
-    | Product Validation
-    |--------------------------------------------------------------------------
-    */
-
-    if (
-      !formData.name.trim()
-    ) {
-      setValidationError(
-        `${wording.Item} name is required.`
-      );
-
-      return;
+    const hasFrontPhoto = imageFiles.some((image) => image.role === "front" && !image.markedForRemoval);
+    const nextErrors: FormErrors = {};
+    if (!hasFrontPhoto) nextErrors.front = wording.uploadFrontImage;
+    if (!formData.name.trim()) nextErrors.name = `Enter the ${wording.item} name.`;
+    if (!formData.category) nextErrors.category = "Choose a category.";
+    else if (formData.isAvailable && !selectedTaxCategoryId) {
+      nextErrors.tax = allowedTaxClassifications.length > 0
+        ? "Choose a tax type."
+        : `Turn off “${wording.listedLabel}” to save this ${wording.item} for now.`;
     }
+    if (formData.price <= 0) nextErrors.price = "Enter a price above $0.";
+    if (wording.countsStock && !stockInput.trim()) nextErrors.stock = "Enter how many you have. Use 0 if you have none.";
+    else if (formData.stock < 0) nextErrors.stock = `${wording.stockQuantity} cannot be negative.`;
 
-    if (
-      !formData.category
-    ) {
-      setValidationError(
-        "Please select a category."
-      );
-
-      return;
-    }
-
-    if (formData.isAvailable && !selectedTaxCategoryId) {
-      setValidationError(
-        allowedTaxClassifications.length > 0
-          ? `Confirm the ${wording.item} tax classification before making it available.`
-          : `LIA Admin must map this ${wording.item} category to a tax classification before the ${wording.item} can be made available.`
-      );
-      return;
-    }
-
-    if (
-      formData.price <= 0
-    ) {
-      setValidationError(
-        "Regular price must be greater than zero."
-      );
-
-      return;
-    }
-
-    if (
-      formData.stock < 0
-    ) {
-      setValidationError(
-        `${wording.stockQuantity} cannot be negative.`
-      );
-
-      return;
-    }
-
-    const frontImage =
-      imageFiles.find(
-        (image) =>
-          image.role ===
-          "front"
-      );
-
-    /*
-     * New products require a front image.
-     *
-     * Existing products may keep their current image when no new front image
-     * is selected.
-     */
-
-    if (
-      !initialData &&
-      !frontImage
-    ) {
-      setValidationError(
-        wording.uploadFrontImage
-      );
-
+    setErrors(nextErrors);
+    const firstInvalid = VALIDATED_FIELDS.find((field) => nextErrors[field]);
+    if (firstInvalid) {
+      const element = document.getElementById(fieldId(firstInvalid));
+      element?.focus({preventScroll: true});
+      (element?.closest("section") && firstInvalid === "front" ? element.closest("section") : element)?.scrollIntoView({block: "center", behavior: "smooth"});
       return;
     }
 
@@ -778,14 +697,6 @@ export function ProductForm({
             secondImage.position
         );
 
-    /*
-     * Clear the navigation warning immediately before submission.
-     */
-
-    setHasUnsavedChanges(
-      false
-    );
-
     await onSubmit({
       data:
         normalizedData,
@@ -795,560 +706,168 @@ export function ProductForm({
     });
   };
 
-  /*
-  |--------------------------------------------------------------------------
-  | Form
-  |--------------------------------------------------------------------------
-  */
+  const handleCategoryChange = (nextCategory: string) => {
+    const mapping = taxConfiguration.categories.find((category) => category.categoryId === nextCategory);
+    const defaultClassification = taxConfiguration.classifications.find((classification) => classification.id === mapping?.defaultTaxCategoryId);
+    const requiresConfirmation =
+      (mapping?.allowedTaxCategoryIds.length ?? 0) > 1 ||
+      defaultClassification?.requiresStoreConfirmation === true;
+    setHasUnsavedChanges(true);
+    clearError("category", "tax");
+    setFormData((current) => ({
+      ...current,
+      category: nextCategory,
+      taxCategoryId: !requiresConfirmation && defaultClassification ? defaultClassification.id : null,
+    }));
+  };
+
+  const frontPreviewUrl = imageFiles.find((image) => image.role === "front" && !image.markedForRemoval)?.previewUrl ?? "";
+  const errorCount = Object.keys(errors).length;
+  const barMessage = submitError || (errorCount > 0 ? `${errorCount} ${errorCount === 1 ? "thing needs" : "things need"} your attention` : "");
 
   return (
-    <form
-      onSubmit={
-        handleSubmit
-      }
-      noValidate
-      className="space-y-6"
-    >
-      {validationError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">{validationError}</div>}
-      <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start">
-      {/*
-      |--------------------------------------------------------------------------
-      | Product Images
-      |--------------------------------------------------------------------------
-      */}
+    <form onSubmit={handleSubmit} noValidate className="space-y-5">
+      <fieldset disabled={loading} className="grid min-w-0 gap-5 lg:grid-cols-3 lg:items-start">
+        <div className="min-w-0 space-y-5 lg:col-span-2">
+          <FormCard title="Photos" description="Clear photos on a plain background sell best.">
+            <ProductImageGalleryField images={imageFiles} onChange={handleGalleryChange} disabled={loading} frontInputId={fieldId("front")} frontError={errors.front} />
+          </FormCard>
 
-      <aside className="lg:sticky lg:top-6">
-        <ProductImageGalleryField
-          images={
-            imageFiles
-          }
-          onChange={
-            handleGalleryChange
-          }
-          disabled={
-            loading
-          }
-        />
-      </aside>
+          <FormCard title="Details">
+            <FormField id={fieldId("name")} label={`${wording.Item} name`} error={errors.name}>
+              {(control) => <input {...control} type="text" value={formData.name} onChange={(event) => {clearError("name"); updateField("name", event.target.value);}} placeholder={wording.namePlaceholder} className={inputClass} />}
+            </FormField>
 
-      <div className="space-y-6">
+            <FormField id="product-description" label="Description" optional>
+              {(control) => <textarea {...control} value={formData.description} onChange={(event) => updateField("description", event.target.value)} rows={4} placeholder={wording.descriptionPlaceholder} className={`${inputClass} h-auto min-h-28 resize-y py-3 sm:h-auto`} />}
+            </FormField>
 
-      {/*
-      |--------------------------------------------------------------------------
-      | Product Fields
-      |--------------------------------------------------------------------------
-      */}
-
-      <div className="space-y-5 rounded-2xl border border-gray-100 bg-white p-5">
-        {/* Name and Category */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">
-              {wording.ItemTitle} Name *
-            </label>
-
-            <input
-              type="text"
-              value={
-                formData.name
-              }
-              onChange={(
-                event
-              ) =>
-                updateField(
-                  "name",
-                  event.target.value
-                )
-              }
-              disabled={
-                loading
-              }
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 focus:border-transparent focus:ring-2 focus:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-60"
-              placeholder={wording.namePlaceholder}
-              required
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">
-              Category *
-            </label>
-
-            <select
-              value={
-                formData.category
-              }
-              onChange={(event) => {
-                const nextCategory = event.target.value;
-                const mapping = taxConfiguration.categories.find(
-                  (category) => category.categoryId === nextCategory,
-                );
-                const allowed = mapping?.allowedTaxCategoryIds ?? [];
-                const defaultClassification = taxConfiguration.classifications.find(
-                  (classification) => classification.id === mapping?.defaultTaxCategoryId,
-                );
-                const requiresConfirmation =
-                  allowed.length > 1 ||
-                  defaultClassification?.requiresStoreConfirmation === true;
-                setHasUnsavedChanges(true);
-                setFormData((current) => ({
-                  ...current,
-                  category: nextCategory,
-                  taxCategoryId:
-                    !requiresConfirmation && defaultClassification
-                      ? defaultClassification.id
-                      : null,
-                }));
-              }}
-              disabled={
-                loading
-              }
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 focus:ring-2 focus:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-60"
-              required
-            >
-              <option value="">
-                Select category
-              </option>
-
-              {categories.filter(
-                (category) =>
-                  categoryStoreKinds(category.storeKinds).includes(wording.kind) ||
-                  category.id === initialData?.category
-              ).map(
-                (category) => (
-                  <option
-                    key={
-                      category.id
-                    }
-                    value={
-                      category.id
-                    }
-                  >
-                    {category.name}
-                  </option>
-                )
+            <div className="grid gap-5 sm:grid-cols-2">
+              <FormField id={fieldId("category")} label="Category" error={errors.category}>
+                {(control) => (
+                  <select {...control} value={formData.category} onChange={(event) => handleCategoryChange(event.target.value)} className={inputClass}>
+                    <option value="">Choose a category</option>
+                    {categories
+                      .filter((category) => categoryStoreKinds(category.storeKinds).includes(wording.kind) || category.id === initialData?.category)
+                      .map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+                  </select>
+                )}
+              </FormField>
+              {wording.showsBrand && (
+                <FormField id="product-brand" label="Brand" optional>
+                  {(control) => <input {...control} type="text" value={formData.brand} onChange={(event) => updateField("brand", event.target.value)} onBlur={() => {const brand = titleCaseBrand(formData.brand.trim()); if (brand !== formData.brand) updateField("brand", brand);}} placeholder="e.g., Maggi" className={inputClass} />}
+                </FormField>
               )}
-            </select>
-          </div>
-        </div>
+            </div>
 
-        {formData.category && (
-          <div className="rounded-xl border border-orange-100 bg-orange-50/50 p-4">
-            <p className="text-sm font-bold text-slate-800">Tax classification *</p>
-            {taxConfigurationLoading ? (
-              <p className="mt-2 text-sm text-slate-500">Loading LIA tax options…</p>
-            ) : taxConfigurationError ? (
-              <p className="mt-2 text-sm font-medium text-red-700">{taxConfigurationError}</p>
-            ) : allowedTaxClassifications.length === 0 ? (
-              <div className="mt-2 text-sm leading-6 text-amber-800">
-                <p>LIA Admin has not mapped this category to a tax classification.</p>
-                <p className="font-semibold">You may save it only when {wording.listedLabel} is turned off.</p>
-              </div>
-            ) : needsTaxConfirmation ? (
-              <div className="mt-3 space-y-2">
-                <p className="text-sm leading-6 text-slate-600">Choose the option that best describes this {wording.item}. This is used to calculate sales tax and is not a browsing category.</p>
-                {allowedTaxClassifications.map((classification) => (
-                  <label key={classification.id} className={`flex cursor-pointer items-start gap-3 rounded-xl border bg-white p-3 ${selectedTaxCategoryId === classification.id ? "border-orange-400 ring-1 ring-orange-200" : "border-slate-200"}`}>
-                    <input
-                      type="radio"
-                      name="taxCategoryId"
-                      checked={selectedTaxCategoryId === classification.id}
-                      onChange={() => updateField("taxCategoryId", classification.id)}
-                      disabled={loading}
-                      className="mt-1 h-4 w-4 accent-orange-600"
-                    />
-                    <span>
-                      <b className="block text-sm text-slate-800">{classification.name}</b>
-                      <span className="mt-1 block text-xs leading-5 text-slate-500">{classification.description}</span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            ) : (
-              <div className="mt-2 rounded-xl bg-white p-3">
-                <p className="text-sm font-bold text-slate-800">{defaultTaxClassification?.name}</p>
-                <p className="mt-1 text-xs leading-5 text-slate-500">{defaultTaxClassification?.description}</p>
-                <p className="mt-2 text-xs font-semibold text-emerald-700">Automatically assigned by LIA Admin.</p>
-              </div>
+            {formData.category && (
+              <ProductTaxField
+                id={fieldId("tax")}
+                options={allowedTaxClassifications}
+                automatic={defaultTaxClassification}
+                needsChoice={needsTaxConfirmation}
+                selectedId={selectedTaxCategoryId}
+                loading={taxConfigurationLoading}
+                loadError={taxConfigurationError}
+                error={errors.tax}
+                item={wording.item}
+                listedLabel={wording.listedLabel}
+                onSelect={(id) => {clearError("tax"); updateField("taxCategoryId", id);}}
+              />
             )}
-          </div>
-        )}
+          </FormCard>
 
-        {/* Brand and SKU (grocery only) */}
-        {(wording.showsBrand || wording.showsSku) && <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {wording.showsBrand && <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">
-              Brand
-            </label>
+          <FormCard title={wording.countsStock ? "Price and stock" : "Price and availability"}>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <FormField id={fieldId("price")} label="Price" error={errors.price}>
+                {(control) => (
+                  <div className="relative">
+                    <span aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500">$</span>
+                    <input {...control} type="number" inputMode="decimal" step="0.01" min="0" value={priceInput} onChange={(event) => handlePriceChange(event.target.value)} onWheel={(event) => event.currentTarget.blur()} placeholder="14.99" className={`${inputClass} pl-8`} />
+                  </div>
+                )}
+              </FormField>
 
-            <input
-              type="text"
-              value={
-                formData.brand
-              }
-              onChange={(
-                event
-              ) =>
-                updateField(
-                  "brand",
-                  event.target.value
-                )
-              }
-              onBlur={() => updateField("brand", titleCaseBrand(formData.brand.trim()))}
-              disabled={
-                loading
-              }
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 focus:ring-2 focus:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-60"
-              placeholder="e.g., Maggi"
-            />
-          </div>}
-
-          {wording.showsSku && <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">
-              SKU
-            </label>
-
-            <input
-              type="text"
-              value={
-                formData.sku
-              }
-              onChange={(
-                event
-              ) =>
-                updateField(
-                  "sku",
-                  event.target.value
-                )
-              }
-              disabled={
-                loading
-              }
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 uppercase focus:ring-2 focus:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-60"
-              placeholder={wording.skuPlaceholder}
-            />
-          </div>}
-        </div>}
-
-        {/* Description */}
-        <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">
-            Description
-          </label>
-
-          <textarea
-            value={
-              formData.description
-            }
-            onChange={(
-              event
-            ) =>
-              updateField(
-                "description",
-                event.target.value
-              )
-            }
-            disabled={
-              loading
-            }
-            rows={3}
-            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 focus:border-transparent focus:ring-2 focus:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-60"
-            placeholder={wording.descriptionPlaceholder}
-          />
-        </div>
-
-        {/* Price */}
-        <div className="max-w-md">
-          <label className="mb-1 block text-sm font-medium text-gray-700">
-            Regular Price ($) *
-          </label>
-
-          <div className="relative">
-            <DollarSign className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              value={
-                priceInput
-              }
-              onChange={(
-                event
-              ) =>
-                handlePriceChange(
-                  event.target.value
-                )
-              }
-              disabled={
-                loading
-              }
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-4 focus:ring-2 focus:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-60"
-              placeholder="e.g., 14.99"
-              required
-            />
-          </div>
-
-          <p className="mt-1 text-xs text-gray-400">
-            Add a discount promotion below to show a sale price.
-          </p>
-        </div>
-
-        {/* Stock and Size */}
-        <div className={`grid grid-cols-1 gap-4 ${wording.showsSize ? "md:grid-cols-3" : ""}`}>
-          {!wording.countsStock ? (
-          <fieldset>
-            <legend className="mb-1 block text-sm font-medium text-gray-700">
-              {wording.stockQuantity} *
-            </legend>
-            <div className="grid max-w-md grid-cols-2 gap-2">
-              {([true, false] as const).map((answer) => (
-                <label
-                  key={answer ? "yes" : "no"}
-                  className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${(formData.stock > 0) === answer ? (answer ? "border-green-500 bg-green-50 text-green-700" : "border-red-400 bg-red-50 text-red-700") : "border-gray-200 bg-gray-50 text-gray-600"}`}
-                >
-                  <input
-                    type="radio"
-                    name="availableToOrder"
-                    className="sr-only"
-                    checked={(formData.stock > 0) === answer}
-                    onChange={() => updateField("stock", restaurantStock(answer))}
-                    disabled={loading}
-                  />
-                  {answer ? "Yes" : "No, sold out"}
-                </label>
-              ))}
-            </div>
-            <p className="mt-1 text-xs text-gray-400">
-              Customers can add this item to their cart only when you answer yes.
-            </p>
-          </fieldset>
-          ) : (
-          <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">
-              {wording.stockQuantity} *
-            </label>
-
-            <div className="relative">
-              <Package className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-
-              <input
-                type="number"
-                min="0"
-                step="1"
-                value={
-                  stockInput
-                }
-                onChange={(
-                  event
-                ) =>
-                  handleStockChange(
-                    event.target.value
-                  )
-                }
-                disabled={
-                  loading
-                }
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-4 focus:ring-2 focus:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-60"
-                placeholder="e.g., 50"
-                required
-              />
-            </div>
-          </div>
-          )}
-
-          {wording.showsSize && <>
-          <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">
-              {wording.sizeValue}
-            </label>
-
-            <div className="relative">
-              <Ruler className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={
-                  sizeValueInput
-                }
-                onChange={(
-                  event
-                ) =>
-                  handleSizeValueChange(
-                    event.target.value
-                  )
-                }
-                disabled={
-                  loading
-                }
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-4 focus:ring-2 focus:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-60"
-                placeholder="e.g., 2"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">
-              {wording.sizeUnit}
-            </label>
-
-            <select
-              value={
-                sizeUnit
-              }
-              onChange={(
-                event
-              ) =>
-                handleSizeUnitChange(
-                  event.target.value
-                )
-              }
-              disabled={
-                loading
-              }
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 focus:ring-2 focus:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {sizeUnits.map(
-                (unit) => (
-                  <option
-                    key={
-                      unit.value
-                    }
-                    value={
-                      unit.value
-                    }
-                  >
-                    {unit.label}
-                  </option>
-                )
+              {wording.countsStock ? (
+                <FormField id={fieldId("stock")} label="How many in stock?" error={errors.stock}>
+                  {(control) => <input {...control} type="number" inputMode="numeric" min="0" step="1" value={stockInput} onChange={(event) => handleStockChange(event.target.value)} onWheel={(event) => event.currentTarget.blur()} placeholder="50" className={inputClass} />}
+                </FormField>
+              ) : (
+                <fieldset id={fieldId("stock")} className="min-w-0">
+                  <legend className="mb-1.5 text-sm font-medium text-slate-700">{wording.stockQuantity}</legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([true, false] as const).map((answer) => (
+                      <label key={answer ? "yes" : "no"} className={`flex h-12 cursor-pointer items-center justify-center rounded-xl border px-3 text-sm font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-orange-500 sm:h-11 ${(formData.stock > 0) === answer ? "border-orange-500 bg-orange-50 text-orange-800" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}>
+                        <input type="radio" name="availableToOrder" className="sr-only" checked={(formData.stock > 0) === answer} onChange={() => updateField("stock", restaurantStock(answer))} />
+                        {answer ? "Yes" : "No, sold out"}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
               )}
-            </select>
-          </div>
-          </>}
-        </div>
 
-        {/* Product Settings */}
-        <div className="flex flex-col gap-4 border-t border-gray-200 pt-4 sm:flex-row sm:items-center sm:justify-end">
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-600">
-            <input
-              type="checkbox"
-              checked={
-                formData.featured
-              }
-              onChange={(
-                event
-              ) =>
-                updateField(
-                  "featured",
-                  event.target.checked
-                )
-              }
-              disabled={
-                loading
-              }
-              className="h-4 w-4 rounded text-orange-500 focus:ring-orange-500"
+              {wording.showsSize && (
+                  <FormField id="product-size" label="Size" optional hint="For example, 2 lb or 500 ml.">
+                    {(control) => (
+                      <div className="grid grid-cols-2 gap-2">
+                        <input {...control} type="number" inputMode="decimal" min="0" step="0.01" value={sizeValueInput} onChange={(event) => handleSizeValueChange(event.target.value)} onWheel={(event) => event.currentTarget.blur()} placeholder="2" className={inputClass} />
+                        <select aria-label={wording.sizeUnit} value={sizeUnit} onChange={(event) => handleSizeUnitChange(event.target.value)} className={inputClass}>
+                          {sizeUnits.map((unit) => <option key={unit.value} value={unit.value}>{unit.label}</option>)}
+                        </select>
+                      </div>
+                    )}
+                  </FormField>
+              )}
+              {wording.showsSku && (
+                <FormField id="product-sku" label="SKU" optional hint="Your own code for this product.">
+                  {(control) => <input {...control} type="text" value={formData.sku} onChange={(event) => updateField("sku", event.target.value)} placeholder={wording.skuPlaceholder} className={`${inputClass} uppercase placeholder:normal-case`} />}
+                </FormField>
+              )}
+            </div>
+          </FormCard>
+
+          {/* Restaurant options: proteins, sides, extras */}
+          {wording.kind === "restaurant" && (
+            <MenuItemOptionsField
+              menuOptions={formData.menuOptions}
+              onMenuOptionsChange={(options) => updateField("menuOptions", options)}
+              legacyGroupIds={formData.optionGroupIds}
+              legacySettings={formData.optionGroupSettings}
+              allowSpecialInstructions={formData.allowSpecialInstructions}
+              onAllowSpecialInstructionsChange={(allowed) => updateField("allowSpecialInstructions", allowed)}
+              disabled={loading}
             />
-
-            <Star className="h-4 w-4 text-yellow-500" />
-
-            Featured
-          </label>
-
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-600">
-            <input
-              type="checkbox"
-              checked={
-                formData.isAvailable
-              }
-              onChange={(
-                event
-              ) =>
-                updateField(
-                  "isAvailable",
-                  event.target.checked
-                )
-              }
-              disabled={
-                loading
-              }
-              className="h-4 w-4 rounded text-green-500 focus:ring-green-500"
-            />
-
-            {wording.listedLabel}
-          </label>
-        </div>
-
-        {/* Promotion */}
-        <ProductPromotionSection
-          promotion={
-            formData.promotion
-          }
-          onChange={(
-            promotion
-          ) =>
-            updateField(
-              "promotion",
-              promotion
-            )
-          }
-        />
-      </div>
-
-      {/* Restaurant options: proteins, sides, extras */}
-      {wording.kind === "restaurant" && (
-        <MenuItemOptionsField
-          menuOptions={formData.menuOptions}
-          onMenuOptionsChange={(options) => updateField("menuOptions", options)}
-          legacyGroupIds={formData.optionGroupIds}
-          legacySettings={formData.optionGroupSettings}
-          allowSpecialInstructions={formData.allowSpecialInstructions}
-          onAllowSpecialInstructionsChange={(allowed) => updateField("allowSpecialInstructions", allowed)}
-          disabled={loading}
-        />
-      )}
-
-      {/* Success */}
-      {successMessage && (
-        <div
-          role="status"
-          className="rounded-xl border border-green-200 bg-green-50 px-3 py-2"
-        >
-          <p className="text-sm font-medium text-green-700">
-            {successMessage}
-          </p>
-        </div>
-      )}
-
-      {/* Submit */}
-      <div className="flex gap-3 border-t border-gray-200 pt-4">
-        <Link
-          href="/store/products"
-          className="flex-1 rounded-xl border border-gray-200 py-3 text-center font-medium text-gray-600 transition hover:bg-gray-50"
-        >
-          Cancel
-        </Link>
-
-        <button
-          type="submit"
-          disabled={
-            loading
-          }
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 py-3 font-semibold text-white transition hover:from-orange-600 hover:to-orange-700 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {loading ? (
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-          ) : (
-            <>
-              <Save className="h-4 w-4" />
-
-              {submitLabel}
-            </>
           )}
-        </button>
-      </div>
-      </div>
+
+          <FormCard title="Promotion" description="Optional. Pick one to run an offer.">
+            <ProductPromotionSection promotion={formData.promotion} price={formData.price} onChange={(promotion) => updateField("promotion", promotion)} />
+          </FormCard>
+        </div>
+
+        <div className="min-w-0 space-y-5 lg:sticky lg:top-8">
+          <FormCard title="Visibility">
+            <SwitchField label={wording.listedLabel} description="Customers can find and order it." checked={formData.isAvailable} onChange={(checked) => {clearError("tax"); updateField("isAvailable", checked);}} />
+            <SwitchField label="Featured" description={`Highlight it in your ${wording.business}.`} checked={formData.featured} onChange={(checked) => updateField("featured", checked)} />
+          </FormCard>
+          <div className="hidden lg:block">
+            <ProductPreviewCard data={formData} imageUrl={frontPreviewUrl} itemLabel={wording.Item} showsSize={wording.showsSize} />
+          </div>
+        </div>
+      </fieldset>
+
+      <div className="sticky bottom-3 z-30 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-lg sm:flex-row sm:items-center sm:justify-end sm:pl-5">
+        <p role="status" className={`min-w-0 text-sm sm:mr-auto ${barMessage ? "flex items-start gap-1.5 font-medium text-red-700" : "hidden text-slate-500 sm:block"}`}>
+          {barMessage
+            ? <><AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" /> {barMessage}</>
+            : hasUnsavedChanges ? "You have unsaved changes" : ""}
+        </p>
+        <div className="flex gap-3">
+          <Link href="/store/products" className={`inline-flex h-12 flex-1 items-center justify-center rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:h-11 sm:flex-none ${focusRing}`}>Cancel</Link>
+          <button type="submit" disabled={loading} className={`inline-flex h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-orange-600 px-6 text-sm font-semibold text-white transition-colors hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60 sm:h-11 sm:flex-none ${focusRing}`}>
+            {loading && <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />}
+            {loading ? "Saving…" : submitLabel}
+          </button>
+        </div>
       </div>
     </form>
   );

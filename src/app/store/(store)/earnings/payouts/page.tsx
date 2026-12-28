@@ -1,150 +1,60 @@
 "use client";
+
+import {useRef} from "react";
+import Link from "next/link";
+import {ArrowLeft} from "lucide-react";
+import {StorePagination} from "@/components/store/StorePagination";
+import {PayoutList} from "@/components/store/earnings/PayoutList";
+import {PageContentSkeleton} from "@/components/ui/PageContentSkeleton";
+import {STORE_PAYOUTS_PAGE_SIZE, useStorePayouts} from "@/hooks/useStorePayouts";
 import {useStoreWording} from "@/hooks/useStoreWording";
 
-import Link from "next/link";
-import {
-  useEffect,
-  useState,
-} from "react";
-import {
-  ArrowLeft,
-  Eye,
-} from "lucide-react";
-import {
-  BrandedLoader,
-} from "@/components/ui/BrandedLoader";
-import {
-  PayoutDetailModal,
-} from "@/components/store/earnings/PayoutDetailModal";
-import {
-  storeWorkspaceClientService,
-  type StoreWorkspacePayout,
-} from "@/services/store/storeWorkspaceClientService";
-
-function statusClass(status: StoreWorkspacePayout["status"]): string {
-  if (status === "completed") return "bg-green-100 text-green-800";
-  if (status === "pending") return "bg-yellow-100 text-yellow-800";
-  return "bg-red-100 text-red-800";
-}
-
-/*
- * Full payout history remains server-authorized and is loaded in small pages,
- * so opening the page stays fast as a store's transfer history grows.
- */
 export default function StorePayoutHistoryPage() {
   const wording = useStoreWording();
-  const [payouts, setPayouts] = useState<StoreWorkspacePayout[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [selectedPayout, setSelectedPayout] = useState<StoreWorkspacePayout | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState("");
+  const {payouts, page, hasNext, loading, failedPage, loadPage} = useStorePayouts();
+  const topRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    let isMounted = true;
-
-    const loadInitialPayouts = async () => {
-      try {
-        const result = await storeWorkspaceClientService.getPayouts();
-        if (!isMounted) return;
-        setPayouts(result.payouts);
-        setNextCursor(result.nextCursor);
-      } catch (loadError) {
-        console.error("Error loading payout history:", loadError);
-        if (isMounted) setError("Payout history could not be loaded. Please try again.");
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
-
-    void loadInitialPayouts();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  const loadMore = async () => {
-    if (!nextCursor || loadingMore) return;
-
-    setLoadingMore(true);
-    try {
-      const result = await storeWorkspaceClientService.getPayouts(25, nextCursor);
-      setPayouts((current) => [...current, ...result.payouts]);
-      setNextCursor(result.nextCursor);
-    } catch (loadError) {
-      console.error("Error loading more payouts:", loadError);
-      setError("More payouts could not be loaded. Please try again.");
-    } finally {
-      setLoadingMore(false);
-    }
+  const changePage = async (targetPage: number) => {
+    await loadPage(targetPage);
+    topRef.current?.scrollIntoView({block: "start"});
   };
 
-  if (loading) return <BrandedLoader message="Loading payout history" />;
+  if (loading && payouts.length === 0) return <PageContentSkeleton />;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Link
-          href="/store/earnings"
-          className="rounded-xl border border-gray-200 p-2 text-gray-600 transition hover:bg-gray-50"
-          aria-label="Back to earnings"
-        >
-          <ArrowLeft className="h-5 w-5" />
+    <div ref={topRef} className="mx-auto max-w-4xl scroll-mt-20 md:scroll-mt-8 space-y-5">
+      <header>
+        <Link href="/store/earnings" className="inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 outline-none transition-colors hover:text-orange-700 focus-visible:ring-2 focus-visible:ring-orange-500">
+          <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Earnings
         </Link>
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">Payout History</h1>
-          <p className="text-sm text-gray-500">Your {wording.business}&apos;s completed and pending earnings.</p>
-        </div>
-      </div>
+        <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">Payouts</h1>
+        <p className="mt-1 text-sm text-slate-500">Every payout to your {wording.business}, newest first.</p>
+      </header>
 
-      {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
-
-      <div className="overflow-hidden rounded-2xl bg-white shadow-sm">
-        {payouts.length === 0 ? (
-          <div className="px-6 py-14 text-center text-sm text-gray-500">No payouts yet.</div>
-        ) : (
-          <div className="divide-y divide-gray-100">
-            {payouts.map((payout) => (
-              <button
-                key={payout.id}
-                type="button"
-                onClick={() => setSelectedPayout(payout)}
-                className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500"
-                aria-label={`View payout details for $${payout.amount.toFixed(2)}`}
-              >
-                <div className="min-w-0">
-                  <p className="font-semibold text-gray-800">${payout.amount.toFixed(2)}</p>
-                  <p className="mt-1 text-sm text-gray-500">{payout.date} · {payout.method}</p>
-                </div>
-                <div className="flex shrink-0 items-center gap-3">
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${statusClass(payout.status)}`}>
-                    {payout.status.charAt(0).toUpperCase() + payout.status.slice(1)}
-                  </span>
-                  <Eye className="h-4 w-4 text-gray-400" aria-hidden="true" />
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {nextCursor && (
-        <div className="flex justify-center">
-          <button
-            type="button"
-            onClick={() => void loadMore()}
-            disabled={loadingMore}
-            className="rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {loadingMore ? "Loading…" : "Load more payouts"}
-          </button>
+      {failedPage !== null && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">
+          <p>Payouts could not be loaded.</p>
+          <button type="button" onClick={() => void changePage(failedPage)} className="min-h-11 rounded-xl bg-white px-4 font-semibold outline-none hover:bg-red-100 focus-visible:ring-2 focus-visible:ring-red-500">Try again</button>
         </div>
       )}
 
-      {selectedPayout && (
-        <PayoutDetailModal
-          payout={selectedPayout}
-          onClose={() => setSelectedPayout(null)}
+      {(payouts.length > 0 || failedPage === null) && (
+        <section aria-label="Payouts" aria-busy={loading} className={`rounded-2xl border border-slate-200/80 bg-white p-2 transition-opacity sm:p-3 ${loading ? "opacity-50" : ""}`}>
+          <PayoutList payouts={payouts} />
+        </section>
+      )}
+
+      {payouts.length > 0 && (page > 1 || hasNext) && (
+        <StorePagination
+          label="Payout pages"
+          page={page}
+          pageSize={STORE_PAYOUTS_PAGE_SIZE}
+          visibleCount={payouts.length}
+          totalCount={hasNext ? null : (page - 1) * STORE_PAYOUTS_PAGE_SIZE + payouts.length}
+          hasNext={hasNext}
+          disabled={loading}
+          onPrevious={() => void changePage(page - 1)}
+          onNext={() => void changePage(page + 1)}
         />
       )}
     </div>

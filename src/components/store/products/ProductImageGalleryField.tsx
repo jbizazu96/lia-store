@@ -5,571 +5,176 @@
 | Product Image Gallery Field
 |--------------------------------------------------------------------------
 |
-| Handles the two customer-facing product images.
+| The two customer-facing photos. The front photo is used across the
+| marketplace; the back photo appears only on the product details page.
 |
-| Front Image
-| • Used throughout the marketplace
-| • Search
-| • Store page
-| • Cart
-| • Checkout
-|
-| Back Image
-| • Used only on the Product Details page
-|
-| This component contains no Firestore or Storage logic.
-|
-| It supports:
-|
-| • New image selection
-| • Existing processed image previews
-| • Image replacement
-| • Existing image removal
+| A saved front photo can be replaced but not removed, because every product
+| needs one. This component contains no Firestore or Storage logic.
 |
 */
 
+import {useState, type DragEvent} from "react";
 import Image from "next/image";
-
-import {
-  RefreshCw,
-  RotateCcw,
-  Upload,
-  X,
-} from "lucide-react";
-
-import type {
-  ChangeEvent,
-} from "react";
-
-import type {
-  ProductGalleryImageSelection,
-  ProductImageRole,
-} from "@/types/productForm";
+import {ImagePlus, RefreshCw, RotateCcw, Trash2} from "lucide-react";
 import {useStoreWording} from "@/hooks/useStoreWording";
-
-/*
-|--------------------------------------------------------------------------
-| Props
-|--------------------------------------------------------------------------
-*/
+import type {ProductGalleryImageSelection, ProductImageRole} from "@/types/productForm";
+import {FieldError} from "@/components/store/StoreFormFields";
 
 interface ProductImageGalleryFieldProps {
-  images:
-    ProductGalleryImageSelection[];
-
-  onChange: (
-    images:
-      ProductGalleryImageSelection[]
-  ) => void;
-
+  images: ProductGalleryImageSelection[];
+  onChange: (images: ProductGalleryImageSelection[]) => void;
   disabled?: boolean;
+  frontInputId: string;
+  frontError?: string;
 }
 
-/*
-|--------------------------------------------------------------------------
-| Image Field Configuration
-|--------------------------------------------------------------------------
-*/
+const ACCEPTED_IMAGE_TYPES = "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif";
+const actionClass = "inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-orange-500 disabled:opacity-50";
 
-interface ImageRoleDefinition {
-  role:
-    ProductImageRole;
-
-  title:
-    string;
-
-  description:
-    string;
-
-  required:
-    boolean;
+function releasePreview(url: string | undefined): void {
+  /* Only temporary browser URLs are released, never saved photo URLs. */
+  if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
 }
 
-const IMAGE_ROLES:
-ImageRoleDefinition[] = [
-  {
-    role:
-      "front",
-
-    title:
-      "Front Image",
-
-    description:
-      "Main image customers see throughout the marketplace.",
-
-    required:
-      true,
-  },
-
-  {
-    role:
-      "back",
-
-    title:
-      "Back Image",
-
-    description:
-      "Nutrition facts, ingredients, or rear label.",
-
-    required:
-      false,
-  },
-];
-
-const ACCEPTED_IMAGE_TYPES =
-  "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif";
-
-/*
-|--------------------------------------------------------------------------
-| Component
-|--------------------------------------------------------------------------
-*/
-
-export function ProductImageGalleryField({
-  images,
-  onChange,
-  disabled = false,
-}: ProductImageGalleryFieldProps) {
+export function ProductImageGalleryField({images, onChange, disabled = false, frontInputId, frontError}: ProductImageGalleryFieldProps) {
   const wording = useStoreWording();
-  const imageRoles = IMAGE_ROLES.map((definition) => definition.role === "front"
-    ? {...definition, title: wording.frontImageTitle}
-    : {...definition, title: wording.backImageTitle, description: wording.backImageDescription});
-  /*
-  |--------------------------------------------------------------------------
-  | Find Image By Role
-  |--------------------------------------------------------------------------
-  */
+  const [dragRole, setDragRole] = useState<ProductImageRole | null>(null);
+  const roles: Array<{role: ProductImageRole; title: string; description: string}> = [
+    {role: "front", title: wording.frontImageTitle, description: "The main photo customers see."},
+    {role: "back", title: wording.backImageTitle, description: wording.backImageDescription},
+  ];
 
-  function getImage(
-    role:
-      ProductImageRole
-  ):
-  ProductGalleryImageSelection | undefined {
-    return images.find(
-      (image) =>
-        image.role === role &&
-        image.markedForRemoval !==
-          true
-    );
-  }
+  const setRole = (role: ProductImageRole, next: ProductGalleryImageSelection | null) => {
+    const others = images.filter((image) => image.role !== role);
+    onChange(next ? [...others, next] : others);
+  };
 
-  /*
-  |--------------------------------------------------------------------------
-  | Select Or Replace Image
-  |--------------------------------------------------------------------------
-  */
-
-  function uploadImage(
-    role:
-      ProductImageRole,
-
-    event:
-      ChangeEvent<HTMLInputElement>
-  ) {
-    const file =
-      event.target.files?.[0];
-
-    if (!file) {
-      return;
-    }
-
-    const currentImage =
-      images.find(
-        (image) =>
-          image.role === role
-      );
-
-    /*
-     * Release an older temporary preview URL before replacing it.
-     *
-     * Firebase URLs must not be revoked, so only blob URLs are released.
-     */
-
-    if (
-      currentImage?.previewUrl
-        .startsWith(
-          "blob:"
-        )
-    ) {
-      URL.revokeObjectURL(
-        currentImage.previewUrl
-      );
-    }
-
-    const previewUrl =
-      URL.createObjectURL(
-        file
-      );
-
-    const replacement:
-    ProductGalleryImageSelection = {
+  const selectFile = (role: ProductImageRole, file: File | undefined) => {
+    if (!file || disabled) return;
+    const current = images.find((image) => image.role === role);
+    const savedPreviewUrl = current?.savedPreviewUrl ?? (current?.existingImageId && !current.file ? current.previewUrl : undefined);
+    releasePreview(current?.previewUrl);
+    setRole(role, {
       role,
-
-      /*
-       * Preserve the existing document ID during replacement.
-       *
-       * The Edit Product page can later decide whether to reuse that document
-       * or replace it with a new gallery image ID.
-       */
-      existingImageId:
-        currentImage
-          ?.existingImageId ??
-        null,
-
+      existingImageId: current?.existingImageId ?? null,
       file,
+      previewUrl: URL.createObjectURL(file),
+      savedPreviewUrl,
+      markedForRemoval: false,
+    });
+  };
 
-      previewUrl,
+  /* Drops a new file, or brings back the saved photo it replaced or removed. */
+  const restore = (image: ProductGalleryImageSelection) => {
+    releasePreview(image.previewUrl);
+    setRole(image.role, image.existingImageId
+      ? {...image, file: null, previewUrl: image.savedPreviewUrl ?? "", markedForRemoval: false}
+      : null);
+  };
 
-      markedForRemoval:
-        false,
-    };
+  const remove = (image: ProductGalleryImageSelection) => {
+    setRole(image.role, {...image, file: null, previewUrl: "", savedPreviewUrl: image.savedPreviewUrl ?? image.previewUrl, markedForRemoval: true});
+  };
 
-    onChange([
-      ...images.filter(
-        (image) =>
-          image.role !== role
-      ),
-
-      replacement,
-    ]);
-
-    /*
-     * Reset the file input so selecting the same file again still triggers
-     * onChange.
-     */
-
-    event.target.value =
-      "";
-  }
-
-  /*
-  |--------------------------------------------------------------------------
-  | Remove Image
-  |--------------------------------------------------------------------------
-  |
-  | New unsaved image:
-  | Remove it from the form state entirely.
-  |
-  | Existing processed image:
-  | Preserve its document ID and mark it for deletion during submission.
-  |
-  */
-
-  function removeImage(
-    role:
-      ProductImageRole
-  ) {
-    const currentImage =
-      images.find(
-        (image) =>
-          image.role === role
-      );
-
-    if (!currentImage) {
-      return;
-    }
-
-    if (
-      currentImage.previewUrl
-        .startsWith(
-          "blob:"
-        )
-    ) {
-      URL.revokeObjectURL(
-        currentImage.previewUrl
-      );
-    }
-
-    /*
-     * Existing Firestore gallery image.
-     */
-
-    if (
-      currentImage.existingImageId
-    ) {
-      const removedImage:
-      ProductGalleryImageSelection = {
-        ...currentImage,
-
-        file:
-          null,
-
-        previewUrl:
-          "",
-
-        markedForRemoval:
-          true,
-      };
-
-      onChange([
-        ...images.filter(
-          (image) =>
-            image.role !== role
-        ),
-
-        removedImage,
-      ]);
-
-      return;
-    }
-
-    /*
-     * New unsaved image.
-     */
-
-    onChange(
-      images.filter(
-        (image) =>
-          image.role !== role
-      )
-    );
-  }
-
-  /*
-  |--------------------------------------------------------------------------
-  | Restore Removed Existing Image
-  |--------------------------------------------------------------------------
-  |
-  | The original Firebase URL is not currently preserved after removal, so the
-  | form cannot visually restore it without reloading the Edit Product page.
-  |
-  | This action simply removes the deletion request. ProductForm will reload
-  | the existing gallery state in the next integration step.
-  |
-  */
-
-  function undoRemoval(
-    role:
-      ProductImageRole
-  ) {
-    const currentImage =
-      images.find(
-        (image) =>
-          image.role === role
-      );
-
-    if (
-      !currentImage ||
-      !currentImage.existingImageId
-    ) {
-      return;
-    }
-
-    onChange(
-      images.filter(
-        (image) =>
-          image.role !== role
-      )
-    );
-  }
-
-  /*
-  |--------------------------------------------------------------------------
-  | Render
-  |--------------------------------------------------------------------------
-  */
+  const onDrop = (role: ProductImageRole, event: DragEvent) => {
+    event.preventDefault();
+    setDragRole(null);
+    const file = event.dataTransfer.files[0];
+    if (file?.type.startsWith("image/")) selectFile(role, file);
+  };
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
-      {imageRoles.map(
-        (
-          imageDefinition
-        ) => {
-          const image =
-            getImage(
-              imageDefinition.role
-            );
+    <div className="grid grid-cols-2 gap-3 sm:gap-5">
+      {roles.map(({role, title, description}) => {
+        const image = images.find((candidate) => candidate.role === role);
+        const isRemoved = image?.markedForRemoval === true;
+        const hasPhoto = Boolean(image && !isRemoved);
+        const inputId = role === "front" ? frontInputId : `${frontInputId}-back`;
+        const error = role === "front" ? frontError : undefined;
+        const errorId = `${inputId}-message`;
+        const fileInput = (
+          <input
+            id={inputId}
+            type="file"
+            accept={ACCEPTED_IMAGE_TYPES}
+            disabled={disabled}
+            aria-label={hasPhoto ? `Replace ${title}` : `Add ${title}`}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? errorId : undefined}
+            className="peer sr-only"
+            onChange={(event) => {
+              selectFile(role, event.target.files?.[0]);
+              /* Lets the same file be chosen again. */
+              event.target.value = "";
+            }}
+          />
+        );
 
-          const removedImage =
-            images.find(
-              (candidate) =>
-                candidate.role ===
-                  imageDefinition.role &&
-                candidate
-                  .markedForRemoval ===
-                  true
-            );
+        return (
+          <div
+            key={role}
+            className="min-w-0"
+            onDragOver={(event) => {event.preventDefault(); if (!disabled) setDragRole(role);}}
+            onDragLeave={() => setDragRole(null)}
+            onDrop={(event) => onDrop(role, event)}
+          >
+            <p className="mb-1.5 text-sm font-medium text-slate-700">
+              {title}
+              {role === "back" && <span className="hidden font-normal text-slate-500 sm:inline"> (optional)</span>}
+            </p>
 
-          const hasPreview = Boolean(
-            image?.previewUrl
-          );
-
-          return (
-            <div
-              key={
-                imageDefinition.role
-              }
-            >
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <label className="block text-xs font-semibold text-gray-700">
-                  {
-                    imageDefinition.title
-                  }
-
-                  {imageDefinition.required && (
-                    <span className="ml-1 text-red-500">
-                      *
-                    </span>
-                  )}
-                </label>
-
-                <span className="text-[10px] text-gray-400">
-                  {imageDefinition.role ===
-                  "front"
-                    ? "Primary"
-                    : "Optional"}
-                </span>
-              </div>
-
-              <p className="mb-2 hidden text-[11px] leading-snug text-gray-500 lg:block">
-                {
-                  imageDefinition.description
-                }
-              </p>
-
-              {image && hasPreview ? (
-                /*
-                |--------------------------------------------------------------------------
-                | Selected Or Existing Image
-                |--------------------------------------------------------------------------
-                */
-
-                <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
-                  <Image
-                    src={
-                      image.previewUrl
-                    }
-                    alt={
-                      imageDefinition.title
-                    }
-                    fill
-                    sizes="(max-width: 640px) 100vw, 320px"
-                    className="object-contain"
-                  />
-
-                  {image.file ? (
-                    <span className="absolute bottom-1.5 left-1.5 rounded-full bg-blue-600 px-2 py-1 text-[9px] font-semibold text-white shadow-sm">
-                      New image
-                    </span>
-                  ) : (
-                    <span className="absolute bottom-1.5 left-1.5 rounded-full bg-green-600 px-2 py-1 text-[9px] font-semibold text-white shadow-sm">
-                      Current image
-                    </span>
-                  )}
-
-                  <div className="absolute right-1.5 top-1.5 flex gap-1.5">
-                    {/*
-                     * Replacement button.
-                     */}
-
-                    <label
-                      className={`flex h-8 w-8 items-center justify-center rounded-full bg-white text-gray-700 shadow-md transition hover:bg-orange-500 hover:text-white ${
-                        disabled
-                          ? "cursor-not-allowed opacity-50"
-                          : "cursor-pointer"
-                      }`}
-                      aria-label={`Replace ${imageDefinition.title}`}
-                    >
-                      <RefreshCw className="h-4 w-4" />
-
-                      <input
-                        hidden
-                        type="file"
-                        accept={ACCEPTED_IMAGE_TYPES}
-                        disabled={disabled}
-                        onChange={(event) =>
-                          uploadImage(imageDefinition.role, event)
-                        }
-                      />
+            {image && hasPhoto ? (
+              <>
+                <div className={`relative aspect-square overflow-hidden rounded-2xl border bg-white sm:aspect-[4/3] ${dragRole === role ? "border-orange-500 ring-2 ring-orange-100" : "border-slate-200"}`}>
+                  {image.previewUrl
+                    ? <Image src={image.previewUrl} alt={title} fill sizes="(max-width: 640px) 50vw, 360px" className="object-contain p-2" />
+                    : <span className="absolute inset-0 flex items-center justify-center text-sm text-slate-500">Saved photo</span>}
+                  {image.file && <span className="absolute left-2 top-2 rounded-full bg-orange-600 px-2.5 py-0.5 text-xs font-semibold text-white">New</span>}
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-x-1">
+                  <div>
+                    {fileInput}
+                    <label htmlFor={inputId} className={`${actionClass} cursor-pointer text-slate-700 hover:bg-slate-100 peer-focus-visible:ring-2 peer-focus-visible:ring-orange-500`}>
+                      <RefreshCw aria-hidden="true" className="h-4 w-4" /> Replace
                     </label>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        removeImage(
-                          imageDefinition.role
-                        )
-                      }
-                      disabled={
-                        disabled
-                      }
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-red-500 text-white shadow-md transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
-                      aria-label={`Remove ${imageDefinition.title}`}
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
                   </div>
+                  {image.file ? (
+                    <button type="button" onClick={() => restore(image)} className={`${actionClass} text-slate-700 hover:bg-slate-100`}>
+                      {image.existingImageId ? <RotateCcw aria-hidden="true" className="h-4 w-4" /> : <Trash2 aria-hidden="true" className="h-4 w-4" />}
+                      {image.existingImageId ? "Undo" : "Remove"}
+                    </button>
+                  ) : role === "back" && (
+                    <button type="button" onClick={() => remove(image)} className={`${actionClass} text-red-700 hover:bg-red-50`}>
+                      <Trash2 aria-hidden="true" className="h-4 w-4" /> Remove
+                    </button>
+                  )}
                 </div>
-              ) : removedImage ? (
-                /*
-                |--------------------------------------------------------------------------
-                | Existing Image Marked For Removal
-                |--------------------------------------------------------------------------
-                */
-
-                <div className="flex aspect-[4/3] flex-col items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3 text-center">
-                  <X className="mb-2 h-7 w-7 text-red-400" />
-
-                  <p className="text-xs font-semibold text-red-700">
-                    Image will be removed
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      undoRemoval(
-                        imageDefinition.role
-                      )
-                    }
-                    disabled={
-                      disabled
-                    }
-                    className="mt-3 inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-[11px] font-medium text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-
-                    Cancel removal
-                  </button>
-                </div>
-              ) : (
-                /*
-                |--------------------------------------------------------------------------
-                | Empty Upload Field
-                |--------------------------------------------------------------------------
-                */
-
+              </>
+            ) : (
+              <>
+                {fileInput}
                 <label
-                  className={`flex aspect-[4/3] flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 transition hover:border-orange-500 ${
-                    disabled
-                      ? "cursor-not-allowed opacity-60"
-                      : "cursor-pointer"
+                  htmlFor={inputId}
+                  className={`flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-3 text-center transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-orange-500 peer-focus-visible:ring-offset-2 sm:aspect-[4/3] ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:border-orange-400 hover:bg-orange-50/60"} ${
+                    dragRole === role ? "border-orange-500 bg-orange-50" : error ? "border-red-300 bg-red-50/50" : "border-slate-300 bg-slate-50"
                   }`}
                 >
-                  <Upload className="mb-1.5 h-7 w-7 text-gray-400" />
-
-                  <p className="text-xs font-medium text-gray-600">
-                    Add {imageDefinition.title}
-                  </p>
-
-                  <p className="mt-1 px-2 text-center text-[10px] text-gray-400">
-                    Take a photo or choose one from your device.
-                  </p>
-
-                  <input
-                    hidden
-                    type="file"
-                    accept={ACCEPTED_IMAGE_TYPES}
-                    disabled={disabled}
-                    onChange={(event) =>
-                      uploadImage(imageDefinition.role, event)
-                    }
-                  />
+                  <span aria-hidden="true" className="flex h-11 w-11 items-center justify-center rounded-full bg-orange-100 text-orange-700"><ImagePlus className="h-5 w-5" /></span>
+                  <span className="text-sm font-semibold text-slate-900">Add photo</span>
+                  <span className="hidden text-sm text-slate-500 sm:block">Click to choose, or drop it here</span>
                 </label>
-              )}
-            </div>
-          );
-        }
-      )}
+                {isRemoved && image && (
+                  <p className="mt-1.5 flex flex-wrap items-center gap-x-1 text-sm text-slate-600">
+                    Removed when you save.
+                    <button type="button" onClick={() => restore(image)} className={`${actionClass} text-orange-700 hover:bg-orange-50`}><RotateCcw aria-hidden="true" className="h-4 w-4" /> Undo</button>
+                  </p>
+                )}
+              </>
+            )}
+            {error ? <FieldError id={errorId}>{error}</FieldError> : !hasPhoto && !isRemoved && <p className="mt-1.5 text-sm text-slate-500">{role === "back" && <span className="sm:hidden">Optional. </span>}{description}</p>}
+          </div>
+        );
+      })}
     </div>
   );
 }

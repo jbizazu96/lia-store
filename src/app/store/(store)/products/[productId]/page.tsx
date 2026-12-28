@@ -34,8 +34,8 @@ import Link from "next/link";
 import {useStoreWording} from "@/hooks/useStoreWording";
 
 import {
+  Archive,
   ArrowLeft,
-  Trash2,
 } from "lucide-react";
 
 import {
@@ -54,9 +54,7 @@ import {
   storeWorkspaceClientService,
 } from "@/services/store/storeWorkspaceClientService";
 
-import {
-  BrandedLoader,
-} from "@/components/ui/BrandedLoader";
+import {ProductFormSkeleton} from "@/components/store/products/ProductFormSkeleton";
 
 import {
   ProductForm,
@@ -612,7 +610,7 @@ async ({
           product.id
         );
 
-        showSuccess(`${wording.Item} deleted successfully.`);
+        showSuccess(`${wording.Item} archived.`);
 
         router.push(
           "/store/products"
@@ -624,123 +622,56 @@ async ({
         );
 
         setError(
-          `Failed to delete ${wording.item}. Please try again.`
+          `Failed to archive ${wording.item}. Please try again.`
         );
       } finally {
         setDeleting(false);
       }
     };
 
-  /*
-  |--------------------------------------------------------------------------
-  | Loading
-  |--------------------------------------------------------------------------
-  */
-
-  if (loading) {
-    return (
-      <BrandedLoader
-        message={`Loading ${wording.ItemTitle} Details`}
-      />
-    );
-  }
-
-  /*
-  |--------------------------------------------------------------------------
-  | Error / Missing Product
-  |--------------------------------------------------------------------------
-  */
+  if (loading) return <ProductFormSkeleton />;
 
   if (!product) {
     return (
-      <div className="py-12 text-center">
-        <p className="text-gray-500">
-          {error ??
-            `${wording.Item} not found.`}
-        </p>
-
-        <Link
-          href="/store/products"
-          className="mt-4 inline-block text-orange-600 hover:text-orange-700"
-        >
-          Back to {wording.catalog}
+      <div className="mx-auto max-w-6xl rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center">
+        <p className="text-slate-600">{error ?? `${wording.Item} not found.`}</p>
+        <Link href="/store/products" className="mt-5 inline-block rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white outline-none hover:bg-orange-700 focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2">
+          Back to {wording.catalog.toLowerCase()}
         </Link>
       </div>
     );
   }
 
-  /*
-  |--------------------------------------------------------------------------
-  | Page
-  |--------------------------------------------------------------------------
-  */
-
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Link
-            href="/store/products"
-            className="rounded-xl p-2 transition hover:bg-gray-100"
-            aria-label={`Back to ${wording.catalog.toLowerCase()}`}
-          >
-            <ArrowLeft className="h-5 w-5 text-gray-500" />
-          </Link>
-
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800">
-              Edit {wording.ItemTitle}
-            </h1>
-
-            <p className="text-sm text-gray-500">
-              {product.name}
-            </p>
+    <div className="mx-auto max-w-6xl space-y-5">
+      <header>
+        <Link href="/store/products" className="inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 outline-none transition-colors hover:text-orange-700 focus-visible:ring-2 focus-visible:ring-orange-500">
+          <ArrowLeft aria-hidden="true" className="h-4 w-4" /> All {wording.items}
+        </Link>
+        <div className="mt-3 flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Edit {wording.item}</h1>
+            <p className="mt-1 break-words text-sm text-slate-500">{product.name}</p>
           </div>
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={deleting || submitting}
+            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-red-700 outline-none transition-colors hover:border-red-200 hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Archive aria-hidden="true" className="h-4 w-4" /> {deleting ? "Archiving…" : "Archive"}
+          </button>
         </div>
+      </header>
 
-        <button
-          type="button"
-          onClick={handleDelete}
-          disabled={
-            deleting ||
-            submitting
-          }
-          className="flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-          aria-label={`Delete ${wording.item}`}
-        >
-          <Trash2 className="h-4 w-4" />
-
-          {deleting
-            ? "Deleting..."
-            : "Delete"}
-        </button>
-      </div>
-
-      {/* Error */}
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-3">
-          <p className="text-sm text-red-600">
-            {error}
-          </p>
-        </div>
-      )}
-
-      {/* Form */}
-      <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-        <ProductForm
-          initialData={product}
-          initialImages={
-            galleryImages
-          }
-          onSubmit={handleSubmit}
-          loading={
-            submitting ||
-            deleting
-          }
-          submitLabel="Save Changes"
-        />
-      </div>
+      <ProductForm
+        initialData={product}
+        initialImages={galleryImages}
+        onSubmit={handleSubmit}
+        loading={submitting || deleting}
+        submitLabel="Save changes"
+        submitError={error}
+      />
     </div>
   );
 }
