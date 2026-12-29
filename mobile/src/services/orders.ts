@@ -59,6 +59,11 @@ export function listenToOrder(
   }, onError);
 }
 
+/* The server asks Shipday for news and saves it to the order. */
+export async function checkDelivery(orderId: string): Promise<void> {
+  await callFunction("refreshDelivery", {orderId});
+}
+
 export async function getPickupCode(orderId: string): Promise<string> {
   return (await callFunction<{code: string}>("getCustomerPickupCode", {orderId})).code;
 }

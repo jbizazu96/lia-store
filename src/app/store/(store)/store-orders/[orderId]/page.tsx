@@ -15,6 +15,7 @@ import {AlertCircle} from "lucide-react";
 import {OrderDetailSkeleton} from "@/components/store/orders/OrderDetailSkeleton";
 import {StoreOrderDetailView} from "@/components/store/orders/StoreOrderDetailView";
 import {useStoreWorkspace} from "@/context/StoreWorkspaceContext";
+import {useDeliveryChecks} from "@/hooks/useDeliveryChecks";
 import {useStoreOrder} from "@/hooks/useStoreOrder";
 import {useStoreWording} from "@/hooks/useStoreWording";
 import {orderService} from "@/services/order/orderService";
@@ -34,6 +35,7 @@ export default function OrderDetailsPage({params}: OrderDetailsPageProps) {
   const staffUser = entry?.access.role === "staff";
   const readOnly = staffUser && entry.access.permissions.orders === "read";
   const {order, loading, error, isAuthenticated, refreshOrder} = useStoreOrder({orderId});
+  useDeliveryChecks(order && {...order, deliveryStatus: order.shipday?.status ?? null}, refreshOrder);
   const [updating, setUpdating] = useState(false);
   const [actionError, setActionError] = useState("");
   const signedOut = !loading && !isAuthenticated;

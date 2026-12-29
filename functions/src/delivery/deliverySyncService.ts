@@ -24,6 +24,7 @@
 import {
   FieldValue,
   getFirestore,
+  Timestamp,
 } from "firebase-admin/firestore";
 import {
   getStorage,
@@ -85,6 +86,12 @@ interface DeliveryProof {
   signature: DeliveryProofFile | null;
   images: DeliveryProofFile[];
 }
+
+/* Just under the 30 seconds between a page's checks, so none is lost to timing. */
+const MINIMUM_CHECK_INTERVAL_MS = 25_000;
+const CHECK_RECORD_LIFETIME_MS = 24 * 60 * 60 * 1000;
+/* Firestore's code when a record changed after we read it. */
+const CHANGED_SINCE_READ = 9;
 
 const MAXIMUM_PROOF_FILE_BYTES =
   10 * 1024 * 1024;
@@ -477,135 +484,6 @@ export class DeliverySyncService {
 
   /*
   |--------------------------------------------------------------------------
-  | Synchronize Customer Orders
-  |--------------------------------------------------------------------------
-  */
-
-  async syncCustomerOrders(
-    customerId: string
-  ): Promise<void> {
-    console.log(
-      `Synchronizing orders for customer ${customerId}`
-    );
-
-    const snapshot =
-      await this.db
-        .collection("orders")
-        .where(
-          "customer.uid",
-          "==",
-          customerId
-        )
-        .get();
-
-    console.log(
-      `Found ${snapshot.size} customer orders.`
-    );
-
-    for (
-      const document of
-      snapshot.docs
-    ) {
-      try {
-        await this.syncOrder(
-          document.id
-        );
-      } catch (error) {
-        /*
-          Customer order synchronization is a best-effort refresh. One
-          malformed or unavailable Shipday delivery must not stop the
-          remaining customer deliveries from receiving updates.
-        */
-        console.error(
-          "Unable to synchronize customer delivery; continuing with remaining orders.",
-          {
-            orderId: document.id,
-            error,
-          }
-        );
-      }
-    }
-
-    console.log(
-      "Customer delivery synchronization complete."
-    );
-  }
-
-
-  /*
-  |--------------------------------------------------------------------------
-  | Synchronize Store Orders
-  |--------------------------------------------------------------------------
-  */
-
-  async syncStoreOrders(
-    storeId: string
-  ): Promise<void> {
-    console.log(
-      "syncStoreOrders() called.",
-      {
-        storeId,
-      }
-    );
-
-    /*
-      Query the store's orders first, then select active Shipday deliveries
-      in memory. This avoids requiring a composite index for a best-effort
-      synchronization task and keeps one malformed legacy delivery from
-      blocking the store orders page.
-    */
-    const storeOrdersSnapshot =
-      await this.db
-        .collection("orders")
-        .where(
-          "store.id",
-          "==",
-          storeId
-        )
-        .get();
-
-    const activeDeliveryDocuments =
-      storeOrdersSnapshot.docs.filter(
-        (document) =>
-          document.data().shipday?.active === true
-      );
-
-    console.log(
-      `Found ${activeDeliveryDocuments.length} active store deliveries.`
-    );
-
-    for (
-      const document of
-      activeDeliveryDocuments
-    ) {
-      try {
-        await this.syncOrder(
-          document.id
-        );
-      } catch (error) {
-        /*
-          Shipday synchronization is informational at page-load time. The
-          store must still be able to open and manage every confirmed order
-          when one provider record is unavailable or malformed.
-        */
-        console.error(
-          "Unable to synchronize store delivery; continuing with remaining orders.",
-          {
-            orderId: document.id,
-            error,
-          }
-        );
-      }
-    }
-
-    console.log(
-      "Store delivery synchronization complete."
-    );
-  }
-
-
-  /*
-  |--------------------------------------------------------------------------
   | Synchronize Every Active Delivery
   |--------------------------------------------------------------------------
   */
@@ -634,7 +512,7 @@ export class DeliverySyncService {
       snapshot.docs
     ) {
       try {
-        await this.syncOrder(
+        await this.checkOrder(
           document.id
         );
       } catch (error) {
@@ -656,6 +534,35 @@ export class DeliverySyncService {
     console.log(
       "Delivery synchronization complete."
     );
+  }
+
+
+  /*
+   * Asks Shipday about one order, unless somebody just did. Open order pages
+   * and the background job share this limit. Returns whether it asked.
+   */
+  async checkOrder(
+    orderId: string
+  ): Promise<boolean> {
+    const reference =
+      this.db
+        .collection("deliveryChecks")
+        .doc(orderId);
+
+    const allowed =
+      await this.db.runTransaction(async (transaction) => {
+        const last = (await transaction.get(reference)).data()?.checkedAt;
+        const now = Date.now();
+        if (last instanceof Timestamp && now - last.toMillis() < MINIMUM_CHECK_INTERVAL_MS) return false;
+        transaction.set(reference, {
+          checkedAt: Timestamp.fromMillis(now),
+          expiresAt: Timestamp.fromMillis(now + CHECK_RECORD_LIFETIME_MS),
+        });
+        return true;
+      });
+
+    if (allowed) await this.syncOrder(orderId);
+    return allowed;
   }
 
 
@@ -885,8 +792,9 @@ export class DeliverySyncService {
     if (
       order.shipday?.status ===
         mappedStatus.shipdayStatus &&
-      order.status ===
-        mappedStatus.orderStatus &&
+      /* Before pickup, Shipday's status doesn't change the LIA status. */
+      (!mappedStatus.orderStatus ||
+        order.status === mappedStatus.orderStatus) &&
       driverAlreadySynchronized &&
       proofAlreadySynchronized
     ) {
@@ -1011,9 +919,17 @@ export class DeliverySyncService {
       ] = false;
     }
 
-    await orderDoc.ref.update(
-      updateData
-    );
+    try {
+      await orderDoc.ref.update(
+        updateData,
+        {lastUpdateTime: orderDoc.updateTime}
+      );
+    } catch (error) {
+      /* Never overwrite a newer change; the next check looks again. */
+      if ((error as {code?: unknown}).code !== CHANGED_SINCE_READ) throw error;
+      console.log("The order changed during the check; trying again next time.");
+      return;
+    }
 
     console.log(
       "Firestore synchronized successfully."

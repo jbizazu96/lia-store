@@ -8,6 +8,7 @@ import {focusRing} from "@/components/store/StoreFormFields";
 import {OrderDetailSkeleton} from "@/components/store/orders/OrderDetailSkeleton";
 import {OrderTimeline} from "@/components/store/orders/OrderTimeline";
 import {StatusBadge} from "@/components/store/orders/StatusBadge";
+import {useDeliveryChecks} from "@/hooks/useDeliveryChecks";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import type {AdminOrderDetail} from "@/types/adminWorkspace";
 import {adminOrderStatus, formatCents, openOrderIssues, scheduledWindowLabel, sentenceLabel} from "@/utils/adminOrders";
@@ -244,6 +245,8 @@ export function AdminOrderDetailView({orderId}: {orderId: string}) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useDeliveryChecks(order && {...order, deliveryStatus: order.delivery.shipdayStatus}, load);
 
   if (order && order.id === orderId) return <OrderDetails order={order} />;
 

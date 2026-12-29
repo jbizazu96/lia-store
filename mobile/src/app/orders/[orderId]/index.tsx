@@ -24,6 +24,7 @@ import {TextLink} from "@/components/TextLink";
 import {TopBar} from "@/components/TopBar";
 import {useAuth} from "@/context/AuthContext";
 import {useCart} from "@/context/CartContext";
+import {useDeliveryChecks} from "@/hooks/useDeliveryChecks";
 import {useLoad} from "@/hooks/useLoad";
 import {useOrderDetails} from "@/hooks/useOrderDetails";
 import {useSubmit} from "@/hooks/useSubmit";
@@ -36,6 +37,7 @@ export default function OrderScreen() {
   const {orderId} = useLocalSearchParams<{orderId: string}>();
   const {status} = useAuth();
   const order = useOrderDetails(orderId);
+  useDeliveryChecks(order);
   return (
     <View style={styles.screen}>
       <TopBar title="Your order" subtitle={order?.store.name}/>

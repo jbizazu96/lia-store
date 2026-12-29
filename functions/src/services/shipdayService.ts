@@ -221,6 +221,7 @@ export class ShipdayService {
         )}`,
         {
           method: "GET",
+          signal: AbortSignal.timeout(10_000),
 
           headers: {
             Authorization:

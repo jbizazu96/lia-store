@@ -56,7 +56,6 @@ import {onCall, HttpsError} from "firebase-functions/v2/https";
 import {onSchedule} from "firebase-functions/v2/scheduler";
 import {getFirestore} from "firebase-admin/firestore";
 import {requireActiveAdmin} from "./admin/adminAuthorizationService";
-import { shipdayWebhook } from "./webhooks/shipdayWebhook";
 import { stripeConnectWebhook } from "./webhooks/stripeConnectWebhook";
 import {
   prepareCheckoutPayment,
@@ -275,7 +274,7 @@ export const syncEmailVerification = onCall(
 export {
   updateOrderStatus,
 } from "./orders/updateOrderStatus";
-export { shipdayWebhook };
+export {refreshDelivery} from "./callable/refreshDelivery";
 export { stripeConnectWebhook };
 export {
   stripePaymentWebhook,

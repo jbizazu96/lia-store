@@ -9,7 +9,7 @@ import {cleanupUserNotifications} from "./cleanupUserNotifications";
 if (admin.apps.length === 0) admin.initializeApp();
 
 /* Records with an expiresAt that nothing reads once it has passed. */
-const EXPIRING_COLLECTIONS = ["carts", "clientErrorReports", "customerPickupCodes", "deliveryRouteCache"];
+const EXPIRING_COLLECTIONS = ["carts", "clientErrorReports", "customerPickupCodes", "deliveryChecks", "deliveryRouteCache"];
 const PAGE_SIZE = 450;
 const MAXIMUM_PER_COLLECTION = 5_000;
 
