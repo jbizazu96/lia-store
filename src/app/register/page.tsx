@@ -24,7 +24,6 @@ import {
 } from "@/services/user/registrationService";
 import {LegalReviewModal} from "@/components/legal/LegalReviewModal";
 import {getPasswordPolicyError, PASSWORD_POLICY_DESCRIPTION} from "@/utils/passwordPolicy";
-import {Capacitor} from "@capacitor/core";
 import {BrandedLoader} from "@/components/ui/BrandedLoader";
 import {STORE_KIND_CONFIG, type StoreKind} from "@/config/storeKinds";
 
@@ -49,18 +48,12 @@ export default function RegisterPage() {
   const [accountType, setAccountType] = useState<RegistrationAccountType | null>(null);
   /* Business accounts choose what they sell before the form. */
   const [storeKind, setStoreKind] = useState<StoreKind | null>(null);
-  const [nativeCustomerRegistration, setNativeCustomerRegistration] = useState<boolean | null>(null);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const native = Capacitor.isNativePlatform();
-    // Resolve the platform after hydration so server and client markup agree.
+    // The link is only known in the browser, so the first step waits for it.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setNativeCustomerRegistration(native);
-    if (native) {
-      setAccountType("customer");
-      setStep("form");
-      return;
-    }
+    setReady(true);
     /* Links on the home page already say who is joining. */
     const joiningAs = new URLSearchParams(window.location.search).get("as");
     if (joiningAs === "customer" || joiningAs === "driver") {
@@ -162,8 +155,7 @@ export default function RegisterPage() {
       setError("");
       setSuccess(false);
 
-      const selectedAccountType = nativeCustomerRegistration ? "customer" : accountType;
-      if (!selectedAccountType) {
+      if (!accountType) {
         setError("Choose an account type before registering.");
         return;
       }
@@ -173,8 +165,8 @@ export default function RegisterPage() {
         email,
         phone,
         password,
-        accountType: selectedAccountType,
-        ...(selectedAccountType === "store_owner" && storeKind ? {storeKind} : {}),
+        accountType,
+        ...(accountType === "store_owner" && storeKind ? {storeKind} : {}),
         customerTermsAccepted,
         customerPrivacyAcknowledged,
       });
@@ -201,7 +193,7 @@ export default function RegisterPage() {
     }
   }
 
-  if (nativeCustomerRegistration === null) {
+  if (!ready) {
     return <BrandedLoader message="Preparing registration" />;
   }
 
@@ -297,8 +289,8 @@ export default function RegisterPage() {
         title={`Create your ${accountName} account`}
         subtitle="We’ll email you a link to verify it."
         tagline={TAGLINE}
-        backLabel={nativeCustomerRegistration ? "Back to sign in" : "Back"}
-        onBack={() => nativeCustomerRegistration ? router.replace("/login") : setStep(accountType === "store_owner" ? "business-kind" : "select")}
+        backLabel="Back"
+        onBack={() => setStep(accountType === "store_owner" ? "business-kind" : "select")}
       >
         <form onSubmit={handleRegister} noValidate className="space-y-5">
           <AuthField label="Full name" icon={User} type="text" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Your full name" required disabled={success} />

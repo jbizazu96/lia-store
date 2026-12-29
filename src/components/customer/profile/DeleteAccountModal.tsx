@@ -47,14 +47,7 @@ export function DeleteAccountModal({onClose}: DeleteAccountModalProps) {
         const credential = EmailAuthProvider.credential(user.email, password);
         await reauthenticateWithCredential(user, credential);
       } else if (usesAppleProvider) {
-        const appleReauthentication = await appleAuthenticationService.reauthenticate(user);
-        if (appleReauthentication.authorizationCode) {
-          // Apple requires apps that support account creation to revoke the
-          // user's Apple authorization when the customer deletes the account.
-          await appleAuthenticationService.revokeAuthorizationCode(
-            appleReauthentication.authorizationCode,
-          );
-        }
+        await appleAuthenticationService.reauthenticate(user);
       } else {
         await googleAuthenticationService.reauthenticate(user);
       }

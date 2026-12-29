@@ -1,7 +1,5 @@
-import {Capacitor} from "@capacitor/core";
 import {httpsCallable} from "@/lib/serverFunctions";
 import {functions} from "@/lib/firebase";
-import {recordNativeClientIssue} from "@/services/monitoring/nativeCrashReporter";
 
 export type ClientIssueSeverity = "warning" | "error" | "fatal";
 
@@ -46,14 +44,6 @@ export function reportClientIssue(issue: ClientIssue): void {
   const severity = issue.severity ?? "error";
   const path = safePath();
   const appVersion = process.env.NEXT_PUBLIC_APP_VERSION ?? null;
-  recordNativeClientIssue({
-    area: issue.area,
-    message,
-    severity,
-    error: issue.error,
-    path,
-    appVersion,
-  });
 
   const metadata = Object.fromEntries(Object.entries(issue.metadata ?? {}).flatMap(([name, value]) =>
     value === null || value === undefined ? [] : [[name, value]]
@@ -65,9 +55,7 @@ export function reportClientIssue(issue: ClientIssue): void {
     severity,
     stack: details.stack,
     path,
-    platform: Capacitor.isNativePlatform()
-      ? `capacitor-${Capacitor.getPlatform()}`
-      : "web",
+    platform: "web",
     appVersion,
     online: navigator.onLine,
     metadata,

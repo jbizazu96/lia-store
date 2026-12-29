@@ -9,7 +9,6 @@ import {NotificationProvider} from "@/context/NotificationContext";
 import {CartProvider} from "@/context/CartContext";
 import {ConfirmationProvider} from "@/context/ConfirmationContext";
 import {SuccessToastProvider} from "@/context/SuccessToastContext";
-import {NativeCustomerBridge} from "@/components/customer/native/NativeCustomerBridge";
 import {GlobalClientErrorReporter} from "@/components/monitoring/GlobalClientErrorReporter";
 
 export const metadata: Metadata = {
@@ -97,7 +96,6 @@ export default function RootLayout({
             <ConfirmationProvider>
               <SuccessToastProvider>
                 <CartProvider>
-                  <NativeCustomerBridge />
                   <GlobalClientErrorReporter />
                   <div className="min-h-screen flex flex-col">
                     <main className="flex-1">

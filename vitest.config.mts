@@ -30,7 +30,7 @@ export default defineConfig({
       reportsDirectory: "coverage/unit",
       include: [
         "shared/delivery/deliveryPricing.ts",
-        "src/services/navigation/nativeCustomerRoutes.ts",
+        "src/services/navigation/customerRoutes.ts",
         "src/services/notification/notificationDeepLink.ts",
         "functions/src/payment/pricing/zonePricingResolutionService.ts",
         "functions/src/payment/marketplace/paymentAllocationService.ts",

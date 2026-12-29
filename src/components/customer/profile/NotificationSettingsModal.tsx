@@ -7,7 +7,7 @@ import type {
   CustomerNotificationPreferences,
 } from "@/services/user/customerProfileClientService";
 import type {
-  NativeNotificationPreference,
+  NotificationPreference,
   NotificationDeviceStatus,
   NotificationPermissionState,
 } from "@/services/notification/firebaseMessaging";
@@ -15,7 +15,7 @@ import type {
 interface NotificationSettingsModalProps {
   preferences: CustomerNotificationPreferences;
   permission: NotificationPermissionState;
-  devicePreference: NativeNotificationPreference;
+  devicePreference: NotificationPreference;
   deviceStatus: NotificationDeviceStatus | null;
   statusLoading: boolean;
   onClose: () => void;
@@ -62,7 +62,7 @@ const settings = [
 
 function permissionDescription(
   permission: NotificationPermissionState,
-  preference: NativeNotificationPreference,
+  preference: NotificationPreference,
   registered: boolean,
 ): string {
   if (permission === "granted" && registered) {

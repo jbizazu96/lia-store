@@ -33,8 +33,8 @@ store, driver, admin, onboarding, loaders, and web-notification branding.
 
 ## Native source assets
 
-The `assets/` directory is ready for Capacitor asset generation after the iOS
-and Android projects are created.
+The masters are in `assets/`. The customer app has its own copies in
+`mobile/assets/`.
 
 | File | Size | Use |
 | --- | ---: | --- |

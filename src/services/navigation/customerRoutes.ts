@@ -1,7 +1,6 @@
 /*
- * The App Store and Play Store builds are customer-only shells. The hosted
- * website still serves every LIA workspace, but a Capacitor navigation may
- * enter only these public/authentication and customer shopping routes.
+ * The pages a customer's notification may open. The website also has the
+ * store, driver and admin workspaces, which it must not lead to.
  */
 
 const exactCustomerPaths = new Set([
@@ -53,7 +52,7 @@ function cleanPathname(pathname: string): string | null {
     : pathname;
 }
 
-export function isNativeCustomerPath(pathname: string): boolean {
+export function isCustomerPath(pathname: string): boolean {
   const clean = cleanPathname(pathname);
   if (!clean) return false;
   if (exactCustomerPaths.has(clean)) return true;
@@ -71,7 +70,7 @@ export function isNativeCustomerPath(pathname: string): boolean {
   return !reservedStoreWorkspaceSegments.has(storeMatch[1].toLowerCase());
 }
 
-export function nativeCustomerDestination(
+export function customerDestination(
   candidate: string,
   fallback = "/home",
 ): string {
@@ -81,7 +80,7 @@ export function nativeCustomerDestination(
 
   try {
     const parsed = new URL(candidate, "https://lia.invalid");
-    return isNativeCustomerPath(parsed.pathname)
+    return isCustomerPath(parsed.pathname)
       ? `${parsed.pathname}${parsed.search}${parsed.hash}`
       : fallback;
   } catch {

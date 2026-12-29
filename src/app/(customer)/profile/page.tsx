@@ -26,8 +26,8 @@ import { CustomerPageSkeleton } from "@/components/customer/ui/CustomerPageSkele
 import { CustomerBottomNavigation } from "@/components/customer/navigation/CustomerBottomNavigation";
 import {
   firebaseMessaging,
-  NATIVE_NOTIFICATION_STATE_EVENT,
-  type NativeNotificationPreference,
+  NOTIFICATION_STATE_EVENT,
+  type NotificationPreference,
   type NotificationDeviceStatus,
   type NotificationPermissionState,
 } from "@/services/notification/firebaseMessaging";
@@ -61,8 +61,8 @@ export default function ProfilePage() {
   const [showNotificationSettings, setShowNotificationSettings] = useState(false);
   const [notificationPermission, setNotificationPermission] =
     useState<NotificationPermissionState>("prompt");
-  const [nativeNotificationPreference, setNativeNotificationPreference] =
-    useState<NativeNotificationPreference>(null);
+  const [notificationPreference, setNotificationPreference] =
+    useState<NotificationPreference>(null);
   const [notificationDeviceStatus, setNotificationDeviceStatus] =
     useState<NotificationDeviceStatus | null>(null);
   const [notificationStatusLoading, setNotificationStatusLoading] = useState(false);
@@ -94,7 +94,7 @@ export default function ProfilePage() {
 
   useEffect(() => {
     const refresh = async () => {
-      setNativeNotificationPreference(firebaseMessaging.getNativePreference());
+      setNotificationPreference(firebaseMessaging.getPreference());
       setNotificationStatusLoading(true);
       try {
         const [permission, status] = await Promise.all([
@@ -113,13 +113,13 @@ export default function ProfilePage() {
     };
     void refresh();
     const handleRefresh = () => void refresh();
-    window.addEventListener(NATIVE_NOTIFICATION_STATE_EVENT, handleRefresh);
-    return () => window.removeEventListener(NATIVE_NOTIFICATION_STATE_EVENT, handleRefresh);
+    window.addEventListener(NOTIFICATION_STATE_EVENT, handleRefresh);
+    return () => window.removeEventListener(NOTIFICATION_STATE_EVENT, handleRefresh);
   }, [user]);
 
   async function enableNotifications() {
-    await firebaseMessaging.enableNativeNotifications();
-    setNativeNotificationPreference(firebaseMessaging.getNativePreference());
+    await firebaseMessaging.enableNotifications();
+    setNotificationPreference(firebaseMessaging.getPreference());
     setNotificationPermission(
       await firebaseMessaging.getPermissionStatus(),
     );
@@ -127,8 +127,8 @@ export default function ProfilePage() {
   }
 
   async function declineNotifications() {
-    await firebaseMessaging.declineNativeNotifications();
-    setNativeNotificationPreference(firebaseMessaging.getNativePreference());
+    await firebaseMessaging.declineNotifications();
+    setNotificationPreference(firebaseMessaging.getPreference());
     setNotificationPermission(await firebaseMessaging.getPermissionStatus());
     setNotificationDeviceStatus(await firebaseMessaging.getDeviceStatus());
   }
@@ -446,7 +446,7 @@ export default function ProfilePage() {
           <NotificationSettingsModal
             preferences={profileData.notificationPreferences}
             permission={notificationPermission}
-            devicePreference={nativeNotificationPreference}
+            devicePreference={notificationPreference}
             deviceStatus={notificationDeviceStatus}
             statusLoading={notificationStatusLoading}
             onClose={() => setShowNotificationSettings(false)}

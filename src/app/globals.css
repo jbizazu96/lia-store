@@ -116,10 +116,6 @@ body {
 .snap-start {
   scroll-snap-align: start;
 }
-html.native-keyboard-open .safe-area-fixed-bottom {
-  visibility: hidden;
-  pointer-events: none;
-}
 
 /* Home page: an order travelling along the road from the store to the door. */
 .lia-road-order {

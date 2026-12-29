@@ -9,12 +9,9 @@ import { getFirestore } from "firebase/firestore";
 import { getFunctions } from "firebase/functions";
 import { getStorage } from "firebase/storage";
 import {
-  CustomProvider,
   ReCaptchaEnterpriseProvider,
   initializeAppCheck,
 } from "firebase/app-check";
-import {Capacitor} from "@capacitor/core";
-import {FirebaseAppCheck} from "@capacitor-firebase/app-check";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -42,42 +39,20 @@ if (missingConfig.length > 0) {
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
 /*
- * App Check rollout is intentionally opt-in until web, PWA, iOS, and Android
- * have registered providers. Supplying the public Enterprise site key starts
+ * App Check rollout is intentionally opt-in until the website
+ * has a registered provider. Supplying the public Enterprise site key starts
  * sending tokens immediately; backend strict enforcement is enabled later.
  */
 const appCheckSiteKey = process.env.NEXT_PUBLIC_FIREBASE_APP_CHECK_SITE_KEY;
 const appCheckRuntime = globalThis as typeof globalThis & {
   __liaAppCheckInitialized?: boolean;
 };
-if (typeof window !== "undefined" && !appCheckRuntime.__liaAppCheckInitialized) {
-  if (Capacitor.isNativePlatform()) {
-    const nativeInitialization = FirebaseAppCheck.initialize({
-      isTokenAutoRefreshEnabled: true,
-    });
-    initializeAppCheck(app, {
-      provider: new CustomProvider({
-        getToken: async () => {
-          await nativeInitialization;
-          const result = await FirebaseAppCheck.getToken({forceRefresh: false});
-          return {
-            token: result.token,
-            // Native platforms provide this value. The short fallback keeps
-            // the JS bridge safe if a platform SDK omits it unexpectedly.
-            expireTimeMillis: result.expireTimeMillis ?? Date.now() + 5 * 60_000,
-          };
-        },
-      }),
-      isTokenAutoRefreshEnabled: true,
-    });
-    appCheckRuntime.__liaAppCheckInitialized = true;
-  } else if (appCheckSiteKey) {
-    initializeAppCheck(app, {
-      provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey),
-      isTokenAutoRefreshEnabled: true,
-    });
-    appCheckRuntime.__liaAppCheckInitialized = true;
-  }
+if (typeof window !== "undefined" && appCheckSiteKey && !appCheckRuntime.__liaAppCheckInitialized) {
+  initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey),
+    isTokenAutoRefreshEnabled: true,
+  });
+  appCheckRuntime.__liaAppCheckInitialized = true;
 }
 
 // Export Firebase instances

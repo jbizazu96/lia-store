@@ -43,7 +43,7 @@ import { useConfirmation } from "@/context/ConfirmationContext";
 import { useSuccessToast } from "@/context/SuccessToastContext";
 import {getCustomerPickupCode} from "@/services/order/customerPickupService";
 import {ScheduledFulfillmentNotice} from "@/components/orders/ScheduledFulfillmentNotice";
-import {shareLiaContent} from "@/services/native/nativeInteractionService";
+import {shareContent} from "@/utils/shareContent";
 
 
 interface OrderPageProps {
@@ -89,7 +89,7 @@ export default function OrderDetailPage({params}: OrderPageProps) {
   const shareOrder = async () => {
     if (!order) return;
     try {
-      const shared = await shareLiaContent({
+      const shared = await shareContent({
         title: `LIA order ${order.orderNumber}`,
         text: `Open LIA order ${order.orderNumber}. Sign-in is required to view order details.`,
         url: `${window.location.origin}/orders/${order.id}`,

@@ -38,7 +38,6 @@ import {
 } from "@/services/user/currentAccountClientService";
 import { googleAuthenticationService } from "@/services/auth/googleAuthenticationService";
 import {appleAuthenticationService} from "@/services/auth/appleAuthenticationService";
-import {Capacitor} from "@capacitor/core";
 import {reportClientIssue} from "@/services/monitoring/clientErrorReporter";
 import {authEmailService} from "@/services/auth/authEmailService";
 import {registrationService, type SocialCustomerProfileInput} from "@/services/user/registrationService";
@@ -113,14 +112,6 @@ export default function LoginPage() {
       }
 
       throw accountError;
-    }
-
-    if (Capacitor.isNativePlatform() && accountType !== "customer") {
-      await signOut(auth);
-      setError(
-        "The LIA mobile app is for customer accounts. Store owners, drivers, and administrators can sign in through the LIA website.",
-      );
-      return;
     }
 
     if (accountType === "admin") {

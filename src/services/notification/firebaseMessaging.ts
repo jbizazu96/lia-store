@@ -16,19 +16,17 @@ import {
 import {httpsCallable} from "@/lib/serverFunctions";
 import { getFirebaseMessaging } from "@/lib/firebase";
 import {
-  capacitorNotificationAdapter,
-  type NotificationPermissionState,
-} from "./capacitorNotificationAdapter";
-import {
   openLiaDeepLink,
 } from "./notificationDeepLink";
 import {reportClientIssue} from "@/services/monitoring/clientErrorReporter";
 
-export type {
-  NotificationPermissionState,
-} from "./capacitorNotificationAdapter";
+export type NotificationPermissionState =
+  | "granted"
+  | "denied"
+  | "prompt"
+  | "unsupported";
 
-export type NativeNotificationPreference = "accepted" | "declined" | null;
+export type NotificationPreference = "accepted" | "declined" | null;
 
 export interface NotificationDeviceStatus {
   registered: boolean;
@@ -40,16 +38,14 @@ export interface NotificationDeviceStatus {
   lastPushErrorCode: string | null;
 }
 
-export const NATIVE_NOTIFICATION_STATE_EVENT = "lia:native-notification-state";
+export const NOTIFICATION_STATE_EVENT = "lia:native-notification-state";
 
 export class FirebaseMessaging {
   private foregroundMessageUnsubscribe: Unsubscribe | null = null;
   private registrationRefreshStarted = false;
 
-  /** Native push does not use the browser VAPID key. Hosted PWA builds do. */
   isPushConfigured(): boolean {
-    return capacitorNotificationAdapter.isNativeApp() ||
-      Boolean(process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY?.trim());
+    return Boolean(process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY?.trim());
   }
 
   private deviceId(): string {
@@ -66,26 +62,27 @@ export class FirebaseMessaging {
     return created;
   }
 
-  private nativePreferenceKey(uid: string): string {
+  /* The saved name is from the old app; a new one would forget what customers chose. */
+  private preferenceKey(uid: string): string {
     return `lia.native-notification-preference:${uid}`;
   }
 
-  getNativePreference(): NativeNotificationPreference {
+  getPreference(): NotificationPreference {
     const uid = auth.currentUser?.uid;
     if (!uid || typeof window === "undefined") return null;
-    const value = window.localStorage.getItem(this.nativePreferenceKey(uid));
+    const value = window.localStorage.getItem(this.preferenceKey(uid));
     return value === "accepted" || value === "declined" ? value : null;
   }
 
-  setNativePreference(value: Exclude<NativeNotificationPreference, null>): void {
+  setPreference(value: Exclude<NotificationPreference, null>): void {
     const uid = auth.currentUser?.uid;
     if (!uid || typeof window === "undefined") return;
-    window.localStorage.setItem(this.nativePreferenceKey(uid), value);
-    window.dispatchEvent(new Event(NATIVE_NOTIFICATION_STATE_EVENT));
+    window.localStorage.setItem(this.preferenceKey(uid), value);
+    window.dispatchEvent(new Event(NOTIFICATION_STATE_EVENT));
   }
 
   isInstalledWebApp(): boolean {
-    if (typeof window === "undefined" || capacitorNotificationAdapter.isNativeApp()) {
+    if (typeof window === "undefined") {
       return false;
     }
 
@@ -134,10 +131,6 @@ export class FirebaseMessaging {
    * Requests notification permission.
    */
   async getPermissionStatus(): Promise<NotificationPermissionState> {
-    if (capacitorNotificationAdapter.isNativeApp()) {
-      return capacitorNotificationAdapter.getPermission();
-    }
-
     if (typeof window === "undefined" || !("Notification" in window)) {
       return "unsupported";
     }
@@ -148,12 +141,6 @@ export class FirebaseMessaging {
   }
 
   async requestPermission(): Promise<boolean> {
-    if (capacitorNotificationAdapter.isNativeApp()) {
-      return (
-        await capacitorNotificationAdapter.requestPermission()
-      ) === "granted";
-    }
-
     const permission =
       await Notification.requestPermission();
 
@@ -165,10 +152,6 @@ export class FirebaseMessaging {
    * Retrieves the Firebase Cloud Messaging token.
    */
   async getToken(): Promise<string | null> {
-    if (capacitorNotificationAdapter.isNativeApp()) {
-      return capacitorNotificationAdapter.getToken();
-    }
-
     const messaging =
       await getFirebaseMessaging();
 
@@ -228,33 +211,18 @@ export class FirebaseMessaging {
   async registerDevice(
     options: {
       requestPermission?: boolean;
-      explicitUserAction?: boolean;
     } = {},
   ): Promise<boolean> {
-    const native = capacitorNotificationAdapter.isNativeApp();
-
     if (
       typeof window === "undefined" ||
-      (!native && !("Notification" in window))
+      !("Notification" in window)
     ) {
       return false;
-    }
-
-    if (native) {
-      await capacitorNotificationAdapter.initialize();
     }
 
     const user = auth.currentUser;
 
     if (!user) {
-      return false;
-    }
-
-    if (
-      native &&
-      options.explicitUserAction !== true &&
-      this.getNativePreference() !== "accepted"
-    ) {
       return false;
     }
 
@@ -281,9 +249,7 @@ export class FirebaseMessaging {
     const cacheKey = "lia.notification-device:" + user.uid;
     const registrationValue = deviceId + ":" + token;
 
-    if (!native) {
-      this.startForegroundMessageListener();
-    }
+    this.startForegroundMessageListener();
 
     const register = httpsCallable<
       {
@@ -298,13 +264,13 @@ export class FirebaseMessaging {
     await register({
       token,
       deviceId,
-      platform: native ? "capacitor" : navigator.platform,
+      platform: navigator.platform,
       userAgent: navigator.userAgent,
     });
 
     window.localStorage.setItem(cacheKey, registrationValue);
     window.localStorage.setItem("lia.notification-last-refresh", String(Date.now()));
-    window.dispatchEvent(new Event(NATIVE_NOTIFICATION_STATE_EVENT));
+    window.dispatchEvent(new Event(NOTIFICATION_STATE_EVENT));
     return true;
   }
 
@@ -343,23 +309,18 @@ export class FirebaseMessaging {
     } finally {
       // A rejected token is removed server-side. Refresh every interested UI
       // even when the test fails so it immediately offers re-registration.
-      window.dispatchEvent(new Event(NATIVE_NOTIFICATION_STATE_EVENT));
+      window.dispatchEvent(new Event(NOTIFICATION_STATE_EVENT));
     }
   }
 
   private async clearCurrentPushToken(): Promise<void> {
     if (await this.getPermissionStatus() !== "granted") return;
 
-    if (capacitorNotificationAdapter.isNativeApp()) {
-      await capacitorNotificationAdapter.deleteToken();
-      return;
-    }
-
     const messaging = await getFirebaseMessaging();
     if (messaging) await deleteWebToken(messaging);
   }
 
-  async enableNativeNotifications(): Promise<NotificationPermissionState> {
+  async enableNotifications(): Promise<NotificationPermissionState> {
     const existingStatus = await this.getDeviceStatus().catch(() => null);
     const needsFreshToken = existingStatus !== null &&
       (!existingStatus.registered || !existingStatus.active);
@@ -378,45 +339,24 @@ export class FirebaseMessaging {
       }
     }
 
-    if (!capacitorNotificationAdapter.isNativeApp()) {
-      const enabled = await this.registerDevice({requestPermission: true});
-      const permission = await this.getPermissionStatus();
+    const enabled = await this.registerDevice({requestPermission: true});
+    const permission = await this.getPermissionStatus();
 
-      if (!enabled && permission === "granted") {
-        throw new Error(
-          "Notification permission is enabled, but this device could not be registered. Reopen LIA from your Home Screen and try again."
-        );
-      }
-
-      if (enabled) {
-        this.setNativePreference("accepted");
-      }
-
-      return permission;
+    if (!enabled && permission === "granted") {
+      throw new Error(
+        "Notification permission is enabled, but this device could not be registered. Reopen LIA from your Home Screen and try again."
+      );
     }
 
-    let permission = await this.getPermissionStatus();
-    if (permission === "denied") {
-      this.setNativePreference("accepted");
-      await capacitorNotificationAdapter.openNotificationSettings();
-      return permission;
+    if (enabled) {
+      this.setPreference("accepted");
     }
 
-    this.setNativePreference("accepted");
-    const registered = await this.registerDevice({
-      requestPermission: true,
-      explicitUserAction: true,
-    });
-    permission = await this.getPermissionStatus();
-    if (!registered || permission !== "granted") {
-      this.setNativePreference("declined");
-    }
-    window.dispatchEvent(new Event(NATIVE_NOTIFICATION_STATE_EVENT));
     return permission;
   }
 
-  async declineNativeNotifications(): Promise<void> {
-    this.setNativePreference("declined");
+  async declineNotifications(): Promise<void> {
+    this.setPreference("declined");
     const user = auth.currentUser;
     if (user) {
       const deactivate = httpsCallable<
@@ -427,7 +367,7 @@ export class FirebaseMessaging {
       window.localStorage.removeItem("lia.notification-device:" + user.uid);
     }
     await this.clearCurrentPushToken();
-    window.dispatchEvent(new Event(NATIVE_NOTIFICATION_STATE_EVENT));
+    window.dispatchEvent(new Event(NOTIFICATION_STATE_EVENT));
   }
 
   /** Deactivate this account's server registration without changing the
@@ -442,26 +382,10 @@ export class FirebaseMessaging {
     >(functions, "deactivateNotificationDevice");
     await deactivate({deviceId: this.deviceId()});
     window.localStorage.removeItem("lia.notification-device:" + user.uid);
-    window.dispatchEvent(new Event(NATIVE_NOTIFICATION_STATE_EVENT));
-  }
-
-  async recoverNativeRegistration(): Promise<NotificationPermissionState> {
-    const permission = await this.getPermissionStatus();
-    if (permission === "granted") {
-      this.setNativePreference("accepted");
-      await this.registerDevice({explicitUserAction: true});
-    }
-    window.dispatchEvent(new Event(NATIVE_NOTIFICATION_STATE_EVENT));
-    return permission;
+    window.dispatchEvent(new Event(NOTIFICATION_STATE_EVENT));
   }
 
   async initialize(): Promise<void> {
-    if (capacitorNotificationAdapter.isNativeApp()) {
-      await capacitorNotificationAdapter.initialize();
-      this.startAutomaticRegistrationRefresh();
-      return;
-    }
-
     if (typeof window !== "undefined" && Notification.permission === "granted") {
       this.startForegroundMessageListener();
     }
@@ -493,17 +417,6 @@ export class FirebaseMessaging {
 
     window.addEventListener("online", refresh);
     document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("lia:native-notification-token-refresh", () => {
-      if (this.getNativePreference() !== "accepted") return;
-      void this.registerDevice({explicitUserAction: true}).catch((error) => {
-        console.error("Unable to save the refreshed notification token:", error);
-        reportClientIssue({
-          area: "notifications.token_refresh",
-          message: "Unable to save refreshed notification token",
-          error,
-        });
-      });
-    });
     window.setInterval(refresh, 6 * 60 * 60 * 1000);
   }
 

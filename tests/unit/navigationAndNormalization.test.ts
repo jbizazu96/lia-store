@@ -1,9 +1,9 @@
 import {describe, expect, it} from "vitest";
 import {normalizeUsStateCode} from "../../functions/src/common/usStateCodes";
 import {
-  isNativeCustomerPath,
-  nativeCustomerDestination,
-} from "@/services/navigation/nativeCustomerRoutes";
+  isCustomerPath,
+  customerDestination,
+} from "@/services/navigation/customerRoutes";
 import {
   customerNotificationPath,
   toSafeLiaPath,
@@ -21,22 +21,22 @@ describe("US state normalization", () => {
   });
 });
 
-describe("customer-only native navigation", () => {
+describe("pages a customer may be sent to", () => {
   it.each(["/home", "/checkout/payment-result", "/orders/order-1", "/product/product-1", "/store/store-1", "/store/store-1/category/rice", "/legal/refund-policy"])("allows %s", (path) => {
-    expect(isNativeCustomerPath(path)).toBe(true);
+    expect(isCustomerPath(path)).toBe(true);
   });
 
   it.each(["/admin", "/driver/dashboard", "/store/dashboard", "//evil.example", "/orders/a/b"])("blocks %s", (path) => {
-    expect(isNativeCustomerPath(path)).toBe(false);
-    expect(nativeCustomerDestination(path)).toBe("/home");
+    expect(isCustomerPath(path)).toBe(false);
+    expect(customerDestination(path)).toBe("/home");
   });
 
   it("preserves safe query and hash values", () => {
-    expect(nativeCustomerDestination("/search?q=rice#results")).toBe("/search?q=rice#results");
+    expect(customerDestination("/search?q=rice#results")).toBe("/search?q=rice#results");
   });
 
-  it("preserves Stripe return parameters on the native payment-result route", () => {
-    expect(nativeCustomerDestination(
+  it("preserves Stripe return parameters on the payment-result route", () => {
+    expect(customerDestination(
       "/checkout/payment-result?orderId=order-1&checkoutSessionId=session-1",
     )).toBe("/checkout/payment-result?orderId=order-1&checkoutSessionId=session-1");
   });

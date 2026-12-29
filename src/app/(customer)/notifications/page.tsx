@@ -34,7 +34,7 @@ import {
 import { useConfirmation } from "@/context/ConfirmationContext";
 import { useSuccessToast } from "@/context/SuccessToastContext";
 import {customerNotificationPath} from "@/services/notification/notificationDeepLink";
-import {nativeCustomerDestination} from "@/services/navigation/nativeCustomerRoutes";
+import {customerDestination} from "@/services/navigation/customerRoutes";
 
 export default function NotificationsPage() {
   const {
@@ -301,7 +301,7 @@ export default function NotificationsPage() {
                         notification.orderId,
                       );
                       if (safePath) {
-                        router.push(nativeCustomerDestination(safePath));
+                        router.push(customerDestination(safePath));
                       }
                     }}
                   />
@@ -341,7 +341,7 @@ export default function NotificationsPage() {
                         notification.orderId,
                       );
                       if (safePath) {
-                        router.push(nativeCustomerDestination(safePath));
+                        router.push(customerDestination(safePath));
                       }
                     }}
                   />

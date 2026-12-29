@@ -22,6 +22,7 @@ const TITLES: Record<string, string> = {
   "react.route_error_boundary": "A page crashed",
 };
 
+/* "capacitor-" is the old customer app, in reports from before it was removed. */
 const PLACES: Record<string, string> = {
   "capacitor-ios": "iPhone app",
   "capacitor-android": "Android app",

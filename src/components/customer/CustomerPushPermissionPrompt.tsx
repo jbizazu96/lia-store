@@ -2,12 +2,11 @@
 
 import {useEffect, useState} from "react";
 import {createPortal} from "react-dom";
-import {Capacitor} from "@capacitor/core";
 import {BellRing} from "lucide-react";
 import {useAuth} from "@/context/AuthContext";
 import {
   firebaseMessaging,
-  NATIVE_NOTIFICATION_STATE_EVENT,
+  NOTIFICATION_STATE_EVENT,
 } from "@/services/notification/firebaseMessaging";
 import {reportClientIssue} from "@/services/monitoring/clientErrorReporter";
 
@@ -21,9 +20,7 @@ export function CustomerPushPermissionPrompt() {
 
   useEffect(() => {
     if (loading || !user) return;
-    const eligible = Capacitor.isNativePlatform() ||
-      firebaseMessaging.isInstalledWebApp();
-    if (!eligible || !firebaseMessaging.isPushConfigured()) return;
+    if (!firebaseMessaging.isInstalledWebApp() || !firebaseMessaging.isPushConfigured()) return;
     let active = true;
     void Promise.all([
       firebaseMessaging.getPermissionStatus(),
@@ -32,7 +29,7 @@ export function CustomerPushPermissionPrompt() {
       if (!active) return;
       if (permission === "granted") {
         const registrationMissing = !status.registered || !status.active;
-        const customerDeclined = firebaseMessaging.getNativePreference() === "declined";
+        const customerDeclined = firebaseMessaging.getPreference() === "declined";
         setRepairing(registrationMissing);
         setVisible(registrationMissing && !customerDeclined);
         return;
@@ -40,7 +37,7 @@ export function CustomerPushPermissionPrompt() {
       setRepairing(false);
       setVisible(
         permission === "prompt" &&
-        firebaseMessaging.getNativePreference() === null,
+        firebaseMessaging.getPreference() === null,
       );
     }).catch(() => {});
     return () => {active = false;};
@@ -48,8 +45,8 @@ export function CustomerPushPermissionPrompt() {
 
   useEffect(() => {
     const refresh = () => setRefreshKey((value) => value + 1);
-    window.addEventListener(NATIVE_NOTIFICATION_STATE_EVENT, refresh);
-    return () => window.removeEventListener(NATIVE_NOTIFICATION_STATE_EVENT, refresh);
+    window.addEventListener(NOTIFICATION_STATE_EVENT, refresh);
+    return () => window.removeEventListener(NOTIFICATION_STATE_EVENT, refresh);
   }, []);
 
   if (!visible) return null;
@@ -58,7 +55,7 @@ export function CustomerPushPermissionPrompt() {
     setWorking(true);
     setError("");
     try {
-      const permission = await firebaseMessaging.enableNativeNotifications();
+      const permission = await firebaseMessaging.enableNotifications();
       if (permission === "granted") {
         setVisible(false);
       } else {
@@ -80,7 +77,7 @@ export function CustomerPushPermissionPrompt() {
     setWorking(true);
     setError("");
     try {
-      await firebaseMessaging.declineNativeNotifications();
+      await firebaseMessaging.declineNotifications();
       setVisible(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to save your choice.");

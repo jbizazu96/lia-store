@@ -12,15 +12,14 @@ Read this first, and update it in the same commit as the work it describes. Keep
 | Website | Stores, drivers, admins, public pages | `src/` (Next.js, on Vercel) | Live |
 | Shared code | Website and mobile app | `shared/` (plain TypeScript) | In use |
 | Backend | Every app | `functions/` (Firebase) | Live |
-| Old customer app | Nobody | `ios/`, `android/`, Capacitor packages | Being replaced; add nothing |
-| Customer pages on the website | Customers, for now | `src/app/(customer)`, `src/app/checkout` | Bug fixes only, removed in step 8 |
+| Customer pages on the website | Customers, for now | `src/app/(customer)`, `src/app/checkout` | Stays; bug fixes only until step 10 |
 
 LIA is still in development and has no real users yet.
 
 ## Decisions
 
-- **One customer app (2026-12-28).** Customers will order only in the Expo app. Capacitor and website ordering are both removed once the app covers them. Don't build customer features twice.
-- **Stays on the web:** store, driver and admin tools; and the public, legal, account deletion, password reset and email verification pages, because emails and the app stores link to them.
+- **One customer app, and a simple website (changed 2026-12-29).** The Expo app replaces Capacitor and is the full experience. Customers can also order on the website: anyone can look at stores and products, ordering needs an account. Keep the website simple: new extras go to the app first, and only what ordering needs is built twice.
+- **Also on the web:** store, driver and admin tools; and the public, legal, account deletion, password reset and email verification pages, because emails and the app stores link to them.
 - **The server decides money, tax, stock and account type.** Apps send choices, never prices.
 - **React Native Firebase stays on v26.** v27 needs Firebase iOS 13, which conflicts with Google Sign-In. Check that before upgrading.
 
@@ -33,8 +32,9 @@ LIA is still in development and has no real users yet.
 - [ ] **5. Cart and checkout:** address, delivery or pickup, tax, tip, payment, 3D Secure
 - [ ] **6. After the order:** history, live status, pickup code, delivery proof, refunds, reviews, support
 - [ ] **7. Profile and notifications:** favorites, preferences, account deletion, push links, App Check, crash reports
-- [ ] **8. Remove the old customer app:** Capacitor, `ios/`, `android/`, and customer ordering on the website
+- [x] **8. Remove the old customer app:** Capacitor, `ios/` and `android/` (2026-12-29). Website ordering stays
 - [ ] **9. Release:** TestFlight, Google Play testing, device checklists in `docs/`, stores
+- [ ] **10. Redesign the customer website:** stores with their products in a wide layout for computers, LIA orange with the road. Today `/home` and the other shopping pages need sign-in; open looking around to everyone. After an order, a QR code to get the app on a computer and a "Get the app" button on a phone, only once the app is in both stores
 
 **Step 1 so far (2026-12-28):** the app, live store list, email sign-in, push and a test payment screen are written in `mobile/`. Not yet proven on real phones. The server changes for visible push and saved cards are written; `prepareCheckoutPayment` was published 2026-12-28, the rest is not: `sendTestNotification`, and every function that sends a push.
 
@@ -57,6 +57,8 @@ LIA is still in development and has no real users yet.
 - **Crash reports** come from release builds only (`mobile/firebase.json`).
 - `expo-notifications` is installed only for the Android icon. Its native code is left out in `mobile/package.json`, because it competes with Firebase for notification taps.
 - Left out on purpose: profile photos (blocked by the same storage rules problem), language (English only) and delivery zones.
+
+**Left over from the old app:** `nativePushPlatform.ts` on the server still knows "capacitor"; remove it, with its test, the next time notification functions are published. The guides in `docs/` about privacy, Google Play and device testing still describe the old app; rewrite them in step 9.
 
 **Redesign, before step 8 (2026-12-28):** white pages in LIA orange, the same shades as the website, with the road from the website's sign-in on Home and the account pages (`mobile/src/components/Road.tsx`). The logo's green is only a small accent, such as the cart count. Behavior stays the same. Order, each group approved by the owner before the next: shared parts, Home and the account pages' frame (approved), store, category, product and search (approved), cart, address, checkout and order confirmed (approved), orders, order help and refund (approved), sign-in, profile, notifications and support (approved).
 
@@ -97,7 +99,7 @@ There were 310; the goal is about 90. **Step 1 is done and published (2026-12-29
 - **Step 2 is published (2026-12-29): 95.** 205 callables are published as 36 groups, such as `adminOrders`. The code of each callable, with its own permission check, is unchanged; `functions/src/callable/groups.ts` lists the groups and `shared/config/functionGroups.ts` tells the website and app which group to call. Checkout, sign-in, order status and public ones stay single.
 - To add a callable: write it as usual, then add its name to a group in both files. Call it by its own name with `httpsCallable` from `@/lib/serverFunctions` (website) or `callFunction` (app). Deploy the group's name.
 - When a callable moves to another group: deploy the group, release the website, then delete the old function. Don't call hundreds of functions at once to test them; Google answers "Rate exceeded".
-- With step 8 delete `getCustomerOrderMetrics`, `customerOrderMetricsSync`, `getCustomerFavoriteStores`, `getCustomerTermsStatus` and `saveCustomerRecentSearch`: 90.
+- Only the website uses `getCustomerOrderMetrics`, `customerOrderMetricsSync`, `getCustomerFavoriteStores`, `getCustomerTermsStatus` and `saveCustomerRecentSearch`. They stay until step 10 decides whether the new website needs them: without them, 90.
 
 ## Store sales
 

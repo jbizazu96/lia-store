@@ -9,9 +9,9 @@ App Check attestation provider.
 
 - Web: existing LIA web/PWA registration.
 - iOS: package/bundle ID `com.liamarketplace.customer`, configured by
-  `ios/App/App/GoogleService-Info.plist`.
+  `mobile/firebase/GoogleService-Info.plist`.
 - Android: package `com.liamarketplace.customer`, configured by
-  `android/app/google-services.json`.
+  `mobile/firebase/google-services.json`.
 
 Do not create a second Firebase project for Android.
 
@@ -21,22 +21,14 @@ Do not create a second Firebase project for Android.
 2. Add SHA-1 and SHA-256 for the local debug key, release key, and Google Play
    App Signing key where applicable.
 3. Download a fresh `google-services.json` after fingerprint changes and place
-   it in `android/app/`.
+   it in `mobile/firebase/`.
 4. In **Build > App Check**, register the Android app with Play Integrity.
 5. Keep enforcement in monitoring until real internal-track builds produce
    healthy valid-token metrics.
 6. In **Authentication > Sign-in method**, keep Google enabled and verify the
    generated Android OAuth client exists.
 
-Android builds require JDK 21 for the current Capacitor/Gradle toolchain. Select
-it before building:
-
-```bash
-export JAVA_HOME=$(/usr/libexec/java_home -v 21)
-npx cap sync android
-cd android
-./gradlew bundleRelease
-```
+Android builds need JDK 21. See `mobile/README.md` for building the app.
 
 ## iOS console and Apple steps
 
