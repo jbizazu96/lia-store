@@ -38,7 +38,7 @@ export function AdminBannerView({bannerId}: {bannerId: string | null}) {
 
   /* New banners go last. */
   const blank: BannerDraft = {
-    title: "", subtitle: "", ctaLabel: "Shop now", targetPath: null, theme: "orange", startsAt: null, endsAt: null, isActive: false,
+    title: "", subtitle: "", ctaLabel: "Shop now", targetPath: "/search", theme: "orange", picture: "gift", startsAt: null, endsAt: null, isActive: false,
     position: Math.min(1000, Math.max(-1, ...(loaded?.banners ?? []).map(({position}) => position)) + 1),
   };
 
@@ -47,7 +47,7 @@ export function AdminBannerView({bannerId}: {bannerId: string | null}) {
     /* The server announces a banner the first time it is saved as showing. */
     if (status === "live" && (!banner || bannerStatus(banner) !== "live")) {
       const agreed = await confirm({
-        title: "Show this banner now?",
+        title: "Show this promotion now?",
         message: "Customers will see it on Home. If it’s the first time, LIA also sends a notification with this title and message to every customer who allows promotions.",
         confirmLabel: "Show it",
         cancelLabel: "Not yet",
@@ -61,15 +61,15 @@ export function AdminBannerView({bannerId}: {bannerId: string | null}) {
   };
 
   const remove = async () => {
-    if (!banner || !await confirm({title: "Delete this banner?", message: "This can’t be undone. To use it again later, turn it off instead.", confirmLabel: "Delete banner", cancelLabel: "Keep banner", destructive: true})) return;
+    if (!banner || !await confirm({title: "Delete this promotion?", message: "This can’t be undone. To use it again later, turn it off instead.", confirmLabel: "Delete promotion", cancelLabel: "Keep promotion", destructive: true})) return;
     setDeleting(true);
     setDeleteError("");
     try {
       await adminWorkspaceClientService.deleteHomePromotion(banner.id);
-      showSuccess("Banner deleted.");
+      showSuccess("Promotion deleted.");
       router.replace(LIST_HREF);
     } catch (reason) {
-      setDeleteError(reason instanceof Error ? reason.message : "The banner could not be deleted. Please try again.");
+      setDeleteError(reason instanceof Error ? reason.message : "The promotion could not be deleted. Please try again.");
       setDeleting(false);
     }
   };
@@ -77,12 +77,12 @@ export function AdminBannerView({bannerId}: {bannerId: string | null}) {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <Link href={LIST_HREF} className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 ${focusRing}`}>
-        <ArrowLeft aria-hidden="true" className="h-4 w-4" /> All banners
+        <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Home promotions
       </Link>
       {ready && (
         <>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">{!banner ? "Add a banner" : writable ? "Edit banner" : "Banner"}</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">{!banner ? "Add a promotion" : writable ? "Edit promotion" : "Promotion"}</h1>
             {banner && <BannerStatusBadge status={bannerStatus(banner, loaded.loadedAt)} />}
           </div>
           <BannerForm initial={banner ?? blank} isNew={!banner} writable={writable} onSave={save} />
@@ -90,10 +90,10 @@ export function AdminBannerView({bannerId}: {bannerId: string | null}) {
             <section aria-labelledby="delete-heading" className={reviewCardClass}>
               <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div>
-                  <h2 id="delete-heading" className="text-base font-semibold text-slate-900">Delete this banner</h2>
+                  <h2 id="delete-heading" className="text-base font-semibold text-slate-900">Delete this promotion</h2>
                   <p className="mt-0.5 text-sm text-slate-500">To keep it for later, turn it off instead.</p>
                 </div>
-                <div className="shrink-0 lg:w-40"><ActionButton label="Delete banner" tone="danger" busy={deleting} disabled={false} onClick={() => void remove()} /></div>
+                <div className="shrink-0 lg:w-40"><ActionButton label="Delete promotion" tone="danger" busy={deleting} disabled={false} onClick={() => void remove()} /></div>
               </div>
               {deleteError && <p role="alert" className="mt-4 text-sm font-medium text-red-700">{deleteError}</p>}
             </section>
@@ -108,13 +108,13 @@ export function AdminBannerView({bannerId}: {bannerId: string | null}) {
       )}
       {loaded && !ready && (
         <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center">
-          <h1 className="text-lg font-semibold text-slate-900">{bannerId === null ? "You can’t add banners" : "This banner doesn’t exist"}</h1>
+          <h1 className="text-lg font-semibold text-slate-900">{bannerId === null ? "You can’t add promotions" : "This promotion doesn’t exist"}</h1>
           <p className="mt-1 text-sm text-slate-500">{bannerId === null ? "Your account can only view them." : "It may have been deleted."}</p>
         </div>
       )}
       {!loaded && !failed && (
-        <div role="status" aria-label="Loading banner" className="animate-pulse space-y-5">
-          <div className="h-9 w-48 rounded-lg bg-slate-200/70" /><div className="h-[120px] rounded-2xl bg-slate-200/70" /><div className="h-80 rounded-2xl bg-slate-200/50" />
+        <div role="status" aria-label="Loading promotion" className="animate-pulse space-y-5">
+          <div className="h-9 w-48 rounded-lg bg-slate-200/70" /><div className="h-[172px] rounded-2xl bg-slate-200/70" /><div className="h-80 rounded-2xl bg-slate-200/50" />
         </div>
       )}
     </div>

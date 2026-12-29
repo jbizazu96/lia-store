@@ -134,7 +134,9 @@ export const FUNCTION_GROUPS: Readonly<Record<string, readonly string[]>> = {
   adminPromotions: [
     "deleteAdminHomePromotion",
     "getAdminHomePromotions",
+    "getAdminHomeTopCard",
     "saveAdminHomePromotion",
+    "setAdminHomeTopCardStore",
   ],
   adminLegal: [
     "archiveAdminLegalDocument",

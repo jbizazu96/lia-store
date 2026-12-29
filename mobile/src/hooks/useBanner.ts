@@ -2,30 +2,11 @@ import {resolveStoreKind} from "@shared/config/storeKinds";
 import {getProductImageUrl} from "@shared/product/productImageSelector";
 import {promotionService} from "@shared/product/promotionService";
 import {getStoreStatus} from "@shared/store/storeSchedule";
-import type {HomePromotion} from "@shared/types/homePromotion";
 import {formatMoney} from "@shared/utils/formatMoney";
 import {formatProductName} from "@shared/utils/productDisplay";
 import {useMemo} from "react";
 import type {Slide} from "@/components/Banner";
-import {useLoad} from "@/hooks/useLoad";
-import {getHomePromotions, getProduct} from "@/services/catalog";
 import {storePicks, type StoreCatalog} from "@/utils/home";
-import {linkTarget} from "@/utils/links";
-
-/* Promotions have no picture of their own; borrow the product's. */
-async function promotionSlide(promotion: HomePromotion): Promise<Slide> {
-  const productId = promotion.targetPath?.match(/^\/product\/([\w-]+)$/)?.[1];
-  const product = productId ? await getProduct(productId).catch(() => null) : null;
-  return {
-    id: promotion.id,
-    title: promotion.title,
-    subtitle: promotion.subtitle,
-    action: promotion.ctaLabel,
-    target: linkTarget(promotion.targetPath),
-    imageUrl: product ? getProductImageUrl(product, "details") : undefined,
-    isDish: product?.storeKind === "restaurant",
-  };
-}
 
 /* Another order each time the app starts. */
 const SEED = String(Math.random());
@@ -54,15 +35,14 @@ function spread(slides: Slide[][]): Slide[][] {
 }
 
 /*
- * The admin's promotions, then every store with the products it shows in
- * turn. Undefined while loading.
+ * The card at the top of Home: every store the admin shows there, with its
+ * products in turn. Undefined while loading.
  */
-export function useBanner(catalogs: StoreCatalog[] | undefined) {
-  const {data, failed, reload} = useLoad("home banner", async () =>
-    Promise.all((await getHomePromotions()).map(promotionSlide)));
-  const slides = useMemo(
-    () => catalogs && (data || failed) ? spread([...(data ?? []).map((slide) => [slide]), ...storeSlides(catalogs)]) : undefined,
-    [catalogs, data, failed],
+export function useBanner(catalogs: StoreCatalog[] | undefined, hiddenStoreIds: string[] | undefined): Slide[][] | undefined {
+  return useMemo(
+    () => catalogs && hiddenStoreIds
+      ? spread(storeSlides(catalogs.filter(({store}) => !hiddenStoreIds.includes(store.id))))
+      : undefined,
+    [catalogs, hiddenStoreIds],
   );
-  return {slides, reload};
 }

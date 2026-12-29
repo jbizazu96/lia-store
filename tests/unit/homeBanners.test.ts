@@ -1,11 +1,21 @@
 import {describe, expect, it} from "vitest";
 import type {HomePromotion} from "@/types/homePromotion";
+import {PROMOTION_COLORS} from "../../shared/config/promotionLooks";
 import {bannerStatus, fromLocalInput, movedBanners, pageFromLink, toLocalInput} from "@/utils/homeBanners";
 
 const now = Date.parse("2026-12-28T12:00:00Z");
-const banner = (id: string, position: number): HomePromotion => ({id, position, title: id, subtitle: "", ctaLabel: "", targetPath: null, theme: "orange", startsAt: null, endsAt: null, isActive: true});
+const banner = (id: string, position: number): HomePromotion => ({id, position, title: id, subtitle: "", ctaLabel: "", targetPath: null, theme: "orange", picture: "gift", startsAt: null, endsAt: null, isActive: true});
+
+/* How well white text shows on a color, by the web accessibility rules. */
+const whiteContrast = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((c) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+};
 
 describe("home banners", () => {
+  it("keeps white words readable on every color", () => {
+    for (const {dark} of Object.values(PROMOTION_COLORS)) expect(whiteContrast(dark), dark).toBeGreaterThan(4.5);
+  });
   it("tells what customers see now", () => {
     const status = (changes: Partial<HomePromotion>) => bannerStatus({...banner("a", 0), ...changes}, now);
     expect(status({})).toBe("live");

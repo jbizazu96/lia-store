@@ -157,7 +157,7 @@ import {
   submitDriverDocumentReplacement,
   updateDriverWorkspaceProfile,
 } from "./driverWorkspace";
-import {deleteAdminHomePromotion, getAdminHomePromotions, saveAdminHomePromotion} from "./homePromotions";
+import {deleteAdminHomePromotion, getAdminHomePromotions, getAdminHomeTopCard, saveAdminHomePromotion, setAdminHomeTopCardStore} from "./homePromotions";
 import {
   archiveAdminLegalDocument,
   createAdminLegalDocumentDraft,
@@ -386,7 +386,9 @@ export const adminCustomers = groupCallables({
 export const adminPromotions = groupCallables({
   deleteAdminHomePromotion,
   getAdminHomePromotions,
+  getAdminHomeTopCard,
   saveAdminHomePromotion,
+  setAdminHomeTopCardStore,
 });
 
 export const adminLegal = groupCallables({

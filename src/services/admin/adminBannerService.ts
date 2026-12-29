@@ -12,6 +12,10 @@ export async function getHomeBanners(): Promise<LoadedBanners> {
   return {banners: promotions, loadedAt: Date.now()};
 }
 
+export async function getTopCardStores() {
+  return (await adminWorkspaceClientService.getHomeTopCard()).stores;
+}
+
 export function saveHomeBanner({id, ...banner}: HomePromotion) {
   return adminWorkspaceClientService.saveHomePromotion(id, banner);
 }

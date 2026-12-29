@@ -1,6 +1,7 @@
-import {CalendarClock, CheckCircle, CircleOff, Gift, History, Percent, Tag, Truck, type LucideIcon} from "lucide-react";
-import type {HomePromotionTheme} from "@/types/homePromotion";
+import {CalendarClock, CheckCircle, CircleOff, History, type LucideIcon} from "lucide-react";
+import type {HomePromotionPicture, HomePromotionTheme} from "@/types/homePromotion";
 import type {BannerDraft, BannerStatus} from "@/utils/homeBanners";
+import {PICTURE_SIZE, PROMOTION_COLORS, PROMOTION_PICTURES} from "../../../../shared/config/promotionLooks";
 
 export const BANNER_STATUS: Record<BannerStatus, {label: string; color: string; icon: LucideIcon}> = {
   live: {label: "Showing now", color: "bg-green-100 text-green-800", icon: CheckCircle},
@@ -9,30 +10,35 @@ export const BANNER_STATUS: Record<BannerStatus, {label: string; color: string; 
   off: {label: "Off", color: "bg-slate-200 text-slate-800", icon: CircleOff},
 };
 
-/** The website banner's own colors and pictures; see PromoCarousel. */
-export const BANNER_THEMES: Record<HomePromotionTheme, {label: string; color: string; icon: LucideIcon}> = {
-  orange: {label: "Orange", color: "from-orange-500 to-orange-600", icon: Truck},
-  green: {label: "Green", color: "from-green-500 to-green-600", icon: Percent},
-  blue: {label: "Blue", color: "from-blue-500 to-blue-600", icon: Gift},
-  purple: {label: "Purple", color: "from-purple-500 to-purple-600", icon: Tag},
-};
+export const BANNER_COLORS: Record<HomePromotionTheme, string> = {orange: "Orange", green: "Green", blue: "Blue", purple: "Purple"};
+export const BANNER_PICTURES: Record<HomePromotionPicture, string> = {delivery: "Delivery scooter", discount: "Discount tag", student: "Student cap", gift: "Gift"};
+
+export const bannerBackground = (theme: HomePromotionTheme) => ({backgroundImage: `linear-gradient(110deg, ${PROMOTION_COLORS[theme].dark} 40%, ${PROMOTION_COLORS[theme].bright})`});
+
+export function BannerPicture({picture, className}: {picture: HomePromotionPicture; className: string}) {
+  const {still, moving} = PROMOTION_PICTURES[picture];
+  return (
+    <svg aria-hidden="true" viewBox={`0 0 ${PICTURE_SIZE} ${PICTURE_SIZE}`} className={className}>
+      {[...still, ...moving].map(({d, fill = "none", stroke, width}) => <path key={d} d={d} fill={fill} stroke={stroke} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />)}
+    </svg>
+  );
+}
 
 export function BannerStatusBadge({status}: {status: BannerStatus}) {
   const {label, color} = BANNER_STATUS[status];
   return <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${color}`}>{label}</span>;
 }
 
-/** The banner as customers see it on the website. */
-export function BannerPreview({banner}: {banner: Pick<BannerDraft, "title" | "subtitle" | "ctaLabel" | "targetPath" | "theme">}) {
-  const {color, icon: Icon} = BANNER_THEMES[banner.theme];
+/** The promotion as customers see it on the app's Home. */
+export function BannerPreview({banner}: {banner: Pick<BannerDraft, "title" | "subtitle" | "ctaLabel" | "targetPath" | "theme" | "picture">}) {
   return (
-    <div className={`flex min-h-[120px] items-center gap-4 rounded-2xl bg-gradient-to-r p-5 text-white ${color}`}>
-      <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/20"><Icon className="h-6 w-6" /></span>
+    <div style={bannerBackground(banner.theme)} className="flex min-h-[172px] w-full max-w-[380px] items-center gap-2.5 rounded-3xl p-[18px] pr-3.5 text-white">
       <span className="min-w-0 flex-1">
-        <span className="block break-words text-lg font-bold leading-6">{banner.title || "Your title"}</span>
-        <span className="mt-0.5 block break-words text-sm text-white/90">{banner.subtitle || "Your message"}</span>
+        <span className="line-clamp-3 break-words text-[23px] font-extrabold leading-[26px] tracking-tight">{banner.title || "Your title"}</span>
+        <span className="mt-1 line-clamp-5 break-words text-sm font-medium leading-[19px]">{banner.subtitle || "Your message"}</span>
+        {banner.targetPath !== null && <span style={{color: PROMOTION_COLORS[banner.theme].dark}} className="mt-3 inline-block max-w-full truncate rounded-[14px] bg-white px-[18px] py-2.5 text-[15px] font-extrabold">{banner.ctaLabel || "Shop now"}</span>}
       </span>
-      {banner.targetPath !== null && <span className="max-w-[40%] shrink-0 break-words rounded-full bg-white/20 px-4 py-2 text-center text-sm font-semibold">{banner.ctaLabel || "Shop now"}</span>}
+      <BannerPicture picture={banner.picture} className="h-[120px] w-[120px] shrink-0" />
     </div>
   );
 }

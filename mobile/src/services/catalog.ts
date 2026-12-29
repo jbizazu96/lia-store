@@ -17,7 +17,7 @@ import {
 import {mapStoreDocument} from "@shared/store/publicStore";
 import {isStoreCustomerVisible} from "@shared/store/storeAvailability";
 import type {Category} from "@shared/types/category";
-import type {HomePromotion} from "@shared/types/homePromotion";
+import type {HomeContent} from "@shared/types/homePromotion";
 import type {Product} from "@shared/types/product";
 import type {Store} from "@shared/types/store";
 import {normalizeSearchTerm} from "@shared/utils/searchTerm";
@@ -101,9 +101,13 @@ export async function getProduct(productId: string): Promise<Product | null> {
   return data ? mapProductDocument(snapshot.id, data) : null;
 }
 
-export function getHomePromotions(): Promise<HomePromotion[]> {
-  return cached("home-promotions", PROMOTION_CACHE_MS, async () =>
-    (await callFunction<{promotions: HomePromotion[]}>("getCustomerHomePromotions")).promotions);
+/* The admin's choices for Home. */
+export function getHomeContent(): Promise<HomeContent> {
+  return cached("home-content", PROMOTION_CACHE_MS, () => callFunction<HomeContent>("getCustomerHomePromotions"));
+}
+
+export function forgetHomeContent(): void {
+  forget("home-content");
 }
 
 export interface SearchResults {

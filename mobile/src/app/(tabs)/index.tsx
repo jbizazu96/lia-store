@@ -8,17 +8,22 @@ import {Heading} from "@/components/Heading";
 import {HomeHeader} from "@/components/HomeHeader";
 import {PageState} from "@/components/PageState";
 import {ProductRail} from "@/components/ProductRail";
+import {PromotionCards} from "@/components/PromotionCards";
 import {StoreCard} from "@/components/StoreCard";
 import {StorePhotoCard} from "@/components/StorePhotoCard";
 import {useMarketplace} from "@/context/MarketplaceContext";
 import {useTabBarScroll, useTabBarSpace} from "@/context/TabBarContext";
 import {useBanner} from "@/hooks/useBanner";
 import {useCatalogs} from "@/hooks/useCatalogs";
+import {useLoad} from "@/hooks/useLoad";
+import {forgetHomeContent, getHomeContent} from "@/services/catalog";
 import {colors, GUTTER} from "@/theme";
 import {homeCategories, storeHighlights} from "@/utils/home";
 import {sortStores, splitStores} from "@/utils/stores";
 
 const STORES_SHOWN = 8;
+/* Without the admin's choices, every store may be on the top card. */
+const NONE_HIDDEN: string[] = [];
 /* The header turns white when the orange card ends behind its search box. */
 const SEARCH_MIDDLE = 37;
 
@@ -55,7 +60,8 @@ const HomeContent = memo(function HomeContent({top, onWhite}: HomeContentProps) 
   const {width} = useWindowDimensions();
   const {stores, deliveries} = useMarketplace();
   const {catalogs, refresh} = useCatalogs();
-  const banner = useBanner(catalogs);
+  const {data: content, failed: noContent, reload: reloadContent} = useLoad("home content", getHomeContent);
+  const slides = useBanner(catalogs, content || noContent ? content?.hiddenStoreIds ?? NONE_HIDDEN : undefined);
   const onTabBarScroll = useTabBarScroll();
   const space = useTabBarSpace();
   const [refreshing, setRefreshing] = useState(false);
@@ -70,7 +76,8 @@ const HomeContent = memo(function HomeContent({top, onWhite}: HomeContentProps) 
 
   async function refreshAll() {
     setRefreshing(true);
-    await Promise.all([refresh(), banner.reload()]);
+    forgetHomeContent();
+    await Promise.all([refresh(), reloadContent()]);
     setRefreshing(false);
   }
 
@@ -97,7 +104,7 @@ const HomeContent = memo(function HomeContent({top, onWhite}: HomeContentProps) 
     >
       {/* Orange above the page too, for when it is pulled down. */}
       <View style={styles.above}/>
-      <View style={[styles.card, {paddingTop: top}]}><Banner slides={banner.slides}/></View>
+      <View style={[styles.card, {paddingTop: top}]}><Banner slides={slides}/></View>
       {!categories ? (
         <View style={styles.tilesWaiting}>
           {[0, 1, 2, 3].map((tile) => <View key={tile} style={styles.tileWaiting}/>)}
@@ -113,6 +120,7 @@ const HomeContent = memo(function HomeContent({top, onWhite}: HomeContentProps) 
           </ScrollView>
         </View>
       ) : null}
+      <PromotionCards promotions={content?.promotions ?? []}/>
       {rails.map(({store, products}) => (
         <ProductRail
           key={store.id}

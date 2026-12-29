@@ -4,7 +4,8 @@
 |--------------------------------------------------------------------------
 |
 | Admins manage home-page promotion content through these protected
-| callables. Customer reads receive only active, customer-safe banner data.
+| callables, and choose which stores the card at the top of Home shows.
+| Customer reads receive only active, customer-safe data.
 |
 */
 
@@ -18,6 +19,11 @@ if (admin.apps.length === 0) admin.initializeApp();
 const db = getFirestore("default");
 const THEMES = ["orange", "green", "blue", "purple"] as const;
 type PromotionTheme = typeof THEMES[number];
+const PICTURES = ["delivery", "discount", "student", "gift"] as const;
+type PromotionPicture = typeof PICTURES[number];
+/* For promotions saved before pictures could be chosen. */
+const THEME_PICTURES: Record<PromotionTheme, PromotionPicture> = {orange: "delivery", green: "discount", blue: "gift", purple: "discount"};
+const topCard = () => db.collection("settings").doc("homeTopCard");
 
 function text(value: unknown, maximum: number): string {
   return typeof value === "string" ? value.trim().slice(0, maximum) : "";
@@ -39,6 +45,7 @@ function promotionData(value: unknown) {
   const ctaLabel = text(input.ctaLabel, 40) || "Shop now";
   const targetPath = text(input.targetPath, 240);
   const theme = text(input.theme, 20) as PromotionTheme;
+  const picture = PICTURES.find((name) => name === input.picture) ?? THEME_PICTURES[theme];
   const startsAt = date(input.startsAt, "Start date");
   const endsAt = date(input.endsAt, "End date");
   const position = Number(input.position);
@@ -54,22 +61,28 @@ function promotionData(value: unknown) {
     throw new HttpsError("invalid-argument", "The end date must be after the start date.");
   }
 
-  return {title, subtitle, ctaLabel, targetPath: targetPath || null, theme, startsAt, endsAt, position, isActive: input.isActive === true};
+  return {title, subtitle, ctaLabel, targetPath: targetPath || null, theme, picture, startsAt, endsAt, position, isActive: input.isActive === true};
 }
 
 function toClient(id: string, data: Record<string, unknown>) {
+  const theme = THEMES.find((name) => name === data.theme) ?? "orange";
   return {
     id,
     title: text(data.title, 80),
     subtitle: text(data.subtitle, 180),
     ctaLabel: text(data.ctaLabel, 40) || "Shop now",
     targetPath: text(data.targetPath, 240) || null,
-    theme: THEMES.includes(data.theme as PromotionTheme) ? data.theme : "orange",
+    theme,
+    picture: PICTURES.find((name) => name === data.picture) ?? THEME_PICTURES[theme],
     startsAt: text(data.startsAt, 64) || null,
     endsAt: text(data.endsAt, 64) || null,
     position: typeof data.position === "number" ? data.position : 0,
     isActive: data.isActive === true,
   };
+}
+
+function hiddenStoreIds(data: Record<string, unknown> | undefined): string[] {
+  return Array.isArray(data?.hiddenStoreIds) ? data.hiddenStoreIds.filter((id): id is string => typeof id === "string") : [];
 }
 
 export const getAdminHomePromotions = onCall({region: "us-central1"}, async (request) => {
@@ -101,13 +114,40 @@ export const deleteAdminHomePromotion = onCall({region: "us-central1"}, async (r
   return {success: true};
 });
 
+/* Every store customers can see. storePublicProfiles holds only those. */
+export const getAdminHomeTopCard = onCall({region: "us-central1"}, async (request) => {
+  await requireAdminPermission(request, "promotions");
+  const [profiles, card] = await Promise.all([db.collection("storePublicProfiles").orderBy("name").get(), topCard().get()]);
+  const hidden = new Set(hiddenStoreIds(card.data()));
+  return {stores: profiles.docs.map((profile) => {
+    const store = profile.data();
+    return {id: profile.id, name: text(store.name, 200), city: text(store.city, 200), logoUrl: text(store.logoUrl, 2_000), shown: !hidden.has(profile.id)};
+  })};
+});
+
+/* Stores are shown until an admin hides them, so a new store needs no work. */
+export const setAdminHomeTopCardStore = onCall({region: "us-central1"}, async (request) => {
+  const administrator = await requireAdminPermission(request, "promotions", "write");
+  const {storeId, shown} = (request.data ?? {}) as {storeId?: unknown; shown?: unknown};
+  if (typeof storeId !== "string" || !/^[\w-]{1,128}$/.test(storeId) || typeof shown !== "boolean") {
+    throw new HttpsError("invalid-argument", "Choose a store and whether it shows.");
+  }
+  if (!(await db.collection("storePublicProfiles").doc(storeId).get()).exists) throw new HttpsError("not-found", "This store is no longer open to customers.");
+  await topCard().set({hiddenStoreIds: shown ? FieldValue.arrayRemove(storeId) : FieldValue.arrayUnion(storeId), updatedAt: FieldValue.serverTimestamp(), updatedBy: administrator.uid}, {merge: true});
+  await writeAdminAuditLog(administrator, {action: shown ? "home_top_card.store_shown" : "home_top_card.store_hidden", targetType: "store", targetId: storeId});
+  return {success: true};
+});
+
 export const getCustomerHomePromotions = onCall({region: "us-central1"}, async () => {
   const now = Date.now();
-  const snapshots = await db.collection("homePromotions").orderBy("position").limit(100).get();
+  const [snapshots, card] = await Promise.all([
+    db.collection("homePromotions").orderBy("position").limit(100).get(),
+    topCard().get(),
+  ]);
   const promotions = snapshots.docs.map((item) => toClient(item.id, item.data())).filter((promotion) =>
     promotion.isActive &&
     (!promotion.startsAt || new Date(promotion.startsAt).getTime() <= now) &&
     (!promotion.endsAt || new Date(promotion.endsAt).getTime() > now),
   ).slice(0, 30);
-  return {promotions};
+  return {promotions, hiddenStoreIds: hiddenStoreIds(card.data())};
 });

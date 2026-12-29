@@ -2,9 +2,9 @@
 
 import {useState, type FormEvent} from "react";
 import {LoaderCircle} from "lucide-react";
-import {BANNER_THEMES, BannerPreview} from "@/components/admin/promotions/BannerParts";
+import {BANNER_COLORS, BANNER_PICTURES, bannerBackground, BannerPicture, BannerPreview} from "@/components/admin/promotions/BannerParts";
 import {focusRing, FormCard, FormField, inputClass, SwitchField} from "@/components/store/StoreFormFields";
-import type {HomePromotionTheme} from "@/types/homePromotion";
+import type {HomePromotionPicture, HomePromotionTheme} from "@/types/homePromotion";
 import {fromLocalInput, pageFromLink, toLocalInput, type BannerDraft} from "@/utils/homeBanners";
 
 type Destination = "none" | "search" | "page" | "saved";
@@ -17,7 +17,8 @@ interface BannerFormProps {
   onSave: (draft: BannerDraft) => Promise<boolean>;
 }
 
-const THEMES = Object.keys(BANNER_THEMES) as HomePromotionTheme[];
+const THEMES = Object.keys(BANNER_COLORS) as HomePromotionTheme[];
+const PICTURES = Object.keys(BANNER_PICTURES) as HomePromotionPicture[];
 
 function destinationOf(path: string | null): Destination {
   if (!path) return "none";
@@ -30,6 +31,7 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
   const [title, setTitle] = useState(initial.title);
   const [message, setMessage] = useState(initial.subtitle);
   const [theme, setTheme] = useState(initial.theme);
+  const [picture, setPicture] = useState(initial.picture);
   const [destination, setDestination] = useState(savedDestination);
   const [link, setLink] = useState(savedDestination === "page" ? initial.targetPath ?? "" : "");
   const [button, setButton] = useState(initial.ctaLabel);
@@ -66,6 +68,7 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
         ctaLabel: button.trim() || "Shop now",
         targetPath,
         theme,
+        picture,
         /* The field has no seconds, so an unchanged time keeps its saved value. */
         startsAt: starts === toLocalInput(initial.startsAt) ? initial.startsAt : fromLocalInput(starts),
         endsAt: ends === toLocalInput(initial.endsAt) ? initial.endsAt : fromLocalInput(ends),
@@ -74,7 +77,7 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
       });
       if (!saved) setSaving(false);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The banner could not be saved. Please try again.");
+      setError(reason instanceof Error ? reason.message : "The promotion could not be saved. Please try again.");
       setSaving(false);
     }
   };
@@ -82,25 +85,40 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
   return (
     <form noValidate onSubmit={(event) => void save(event)} className="space-y-5">
       <section aria-label="Preview">
-        <BannerPreview banner={{title, subtitle: message, ctaLabel: button, theme, targetPath: destination === "none" ? null : ""}} />
-        <p className="mt-2 text-sm text-slate-500">How it looks on the website. In the app it’s always orange.</p>
+        <BannerPreview banner={{title, subtitle: message, ctaLabel: button, theme, picture, targetPath: destination === "none" ? null : ""}} />
+        <p className="mt-2 text-sm text-slate-500">How it looks in the app, where the picture moves.</p>
       </section>
 
       <fieldset disabled={!writable || saving} className="min-w-0 space-y-5">
-        <FormCard title="What it says" description="A banner is only a message. It doesn’t change any price or fee.">
+        <FormCard title="What it says" description="A promotion is only a message. It doesn’t change any price or fee, so only offer what customers really get.">
           <FormField id="banner-title" label="Title" error={errors.title}>
             {(control) => <input {...control} value={title} maxLength={80} placeholder="Fresh plantains are here" onChange={(event) => { setTitle(event.target.value); setErrors({...errors, title: undefined}); }} className={inputClass} />}
           </FormField>
           <FormField id="banner-message" label="Message" hint={`${message.length} of 180 letters`} error={errors.message}>
             {(control) => <textarea {...control} rows={2} value={message} maxLength={180} onChange={(event) => { setMessage(event.target.value); setErrors({...errors, message: undefined}); }} className={`${inputClass} !h-auto py-3 leading-6`} />}
           </FormField>
+        </FormCard>
+
+        <FormCard title="How it looks">
           <fieldset>
-            <legend className="mb-1.5 text-sm font-medium text-slate-700">Color on the website</legend>
+            <legend className="mb-1.5 text-sm font-medium text-slate-700">Picture</legend>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {PICTURES.map((value) => (
+                <label key={value} className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-slate-200 p-3 text-center text-sm text-slate-800 transition-colors hover:bg-slate-50 has-[:checked]:border-orange-400 has-[:checked]:bg-orange-50 has-[:checked]:font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-orange-500">
+                  <input type="radio" name="banner-picture" checked={picture === value} onChange={() => setPicture(value)} className="sr-only" />
+                  <span aria-hidden="true" style={bannerBackground(theme)} className="flex h-20 w-full items-center justify-center rounded-lg"><BannerPicture picture={value} className="h-16 w-16" /></span>
+                  {BANNER_PICTURES[value]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend className="mb-1.5 text-sm font-medium text-slate-700">Color</legend>
             <div className="flex flex-wrap gap-2">
               {THEMES.map((value) => (
                 <label key={value} className="flex h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 px-3.5 text-sm text-slate-800 transition-colors hover:bg-slate-50 has-[:checked]:border-orange-400 has-[:checked]:bg-orange-50 has-[:checked]:font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-orange-500">
                   <input type="radio" name="banner-theme" checked={theme === value} onChange={() => setTheme(value)} className="sr-only" />
-                  <span aria-hidden="true" className={`h-5 w-5 rounded-full bg-gradient-to-r ${BANNER_THEMES[value].color}`} /> {BANNER_THEMES[value].label}
+                  <span aria-hidden="true" style={bannerBackground(value)} className="h-5 w-5 rounded-full" /> {BANNER_COLORS[value]}
                 </label>
               ))}
             </div>
@@ -139,13 +157,13 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
               {(control) => <input {...control} type="datetime-local" value={ends} onChange={(event) => { setEnds(event.target.value); setErrors({...errors, ends: undefined}); }} className={inputClass} />}
             </FormField>
           </div>
-          <SwitchField label="Show this banner" description="Turn it off to keep the banner without showing it." checked={isActive} onChange={setIsActive} />
+          <SwitchField label="Show this promotion" description="Turn it off to keep it without showing it." checked={isActive} onChange={setIsActive} />
         </FormCard>
       </fieldset>
       {error && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">{error}</p>}
       {writable && (
         <button type="submit" disabled={saving} className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-6 text-sm font-semibold text-white transition-colors hover:bg-orange-700 disabled:opacity-60 sm:h-11 sm:w-auto ${focusRing}`}>
-          {saving && <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />} {isNew ? "Add banner" : "Save changes"}
+          {saving && <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />} {isNew ? "Add promotion" : "Save changes"}
         </button>
       )}
     </form>

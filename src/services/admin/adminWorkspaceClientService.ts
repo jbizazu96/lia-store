@@ -22,6 +22,7 @@ import type {
   AdminApplicationCounts,
   AdminApplicationStatus,
   AdminDeliveryProof,
+  AdminTopCardStore,
   AdminOrderDetail,
   AdminOrderListItem,
   AdminFinanceOverview,
@@ -394,6 +395,8 @@ export const adminWorkspaceClientService = {
     nextAfterStoreId: string | null;
   }>("reindexAdminCatalogSearch", afterStoreId ? {afterStoreId} : undefined),
   getAuditLogs: (search = "", cursor?: string) => call<{logs: AdminAuditLog[]; limited: boolean; nextCursor: string | null}>("getAdminAuditLogs", {search, ...(cursor ? {cursor} : {})}),
+  getHomeTopCard: () => call<{stores: AdminTopCardStore[]}>("getAdminHomeTopCard"),
+  setHomeTopCardStore: (storeId: string, shown: boolean) => call<{success: boolean}>("setAdminHomeTopCardStore", {storeId, shown}),
   getHomePromotions: () => call<{promotions: HomePromotion[]}>("getAdminHomePromotions"),
   getProductCategories: () => call<{categories: Array<{id: string; name: string; iconUrl: string; freshnessEligible: boolean; storeKinds?: StoreKind[]; defaultTaxCategoryId: string | null; allowedTaxCategoryIds: string[]}>}>("getAdminProductCategories"),
   getProductCatalogPolicy: () => call<{lowStockThreshold: number; inventoryEmailsPerDay: number}>("getAdminProductCatalogPolicy"),
