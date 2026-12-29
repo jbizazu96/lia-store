@@ -558,6 +558,119 @@
         {"fieldPath": "status", "order": "ASCENDING"},
         {"fieldPath": "updatedAt", "order": "ASCENDING"}
       ]
+    },
+    {
+      "collectionGroup": "orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "shipday.active", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "checkoutStatus", "order": "ASCENDING"},
+        {"fieldPath": "status", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "deliveryChecks",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "nextProofAt", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "storeSales",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "dueAt", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "drivers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "isApproved", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "claidImageJobs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "status", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "paymentTransfers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "status", "order": "ASCENDING"},
+        {"fieldPath": "createdAt", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "paymentTransfers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "status", "order": "ASCENDING"},
+        {"fieldPath": "nextRetryAt", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "paymentTransfers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "status", "order": "ASCENDING"},
+        {"fieldPath": "processingLeaseUntil", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "paymentSettlements",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "status", "order": "ASCENDING"},
+        {"fieldPath": "createdAt", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "paymentRefunds",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "taxReversalPending", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "emailJobs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "status", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "products",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "stock", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "productPublicProfiles",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "storeId", "order": "ASCENDING"},
+        {"fieldPath": "isAvailable", "order": "ASCENDING"},
+        {"fieldPath": "promotion.type", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "products",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "isLowStock", "order": "ASCENDING"},
+        {"fieldPath": "isArchived", "order": "ASCENDING"}
+      ]
     }
   ],
   "fieldOverrides": []

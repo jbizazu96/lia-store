@@ -127,6 +127,8 @@ export const remindStoreOrders = onSchedule(
 
     const ordersSnapshot = await db
       .collection("orders")
+      /* Checkouts that were never paid stay "pending" for good, so they are left out here. */
+      .where("checkoutStatus", "==", "confirmed")
       .where("status", "in", ["pending", "accepted", "preparing"])
       .get();
 

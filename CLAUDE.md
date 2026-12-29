@@ -101,6 +101,13 @@ There were 310; the goal is about 90. **Step 1 is done and published (2026-12-29
 - When a callable moves to another group: deploy the group, release the website, then delete the old function. Don't call hundreds of functions at once to test them; Google answers "Rate exceeded".
 - Only the website uses `getCustomerOrderMetrics`, `customerOrderMetricsSync`, `getCustomerFavoriteStores`, `getCustomerTermsStatus` and `saveCustomerRecentSearch`. They stay until step 10 decides whether the new website needs them: without them, 90.
 
+## Database reads and indexes
+
+The database is Firestore **Enterprise**. It makes no indexes by itself and doesn't complain about a missing one: it reads the whole collection and bills it. Timers that did so read about 150,000 a day with no customers.
+- Every new query needs its index in `firestore.indexes`: first the fields compared with `==` or `in`, then the sorted or ranged one. An index also helps queries that use only its first fields. Tiny collections, such as `homePromotions`, don't need one.
+- This matters most for the timers (`functions/src/scheduler`, `claid/pollClaidImageJobs.ts`, `email/resendEmailDelivery.ts`). Publish indexes with `--only firestore:indexes`.
+- Orders from checkouts that were never paid stay `pending`. Ask for `checkoutStatus == "confirmed"` in the query, not after it.
+
 ## Store sales
 
 A store puts its own products on sale at `/store/promotions` and pays for the discount. It needs no approval (the owner's choice); every administrator gets a notification and can turn a sale off at `/admin/promotions/stores`.
