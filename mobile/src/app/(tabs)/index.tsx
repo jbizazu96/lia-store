@@ -1,7 +1,7 @@
 import {DEFAULT_PROMOTION_LAYOUT, DEFAULT_TOP_CARD} from "@shared/types/homePromotion";
 import {useRouter} from "expo-router";
 import {Fragment, memo, useEffect, useMemo, useRef, useState} from "react";
-import {RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View} from "react-native";
+import {Animated, type NativeScrollEvent, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import {Banner, BANNER_HEIGHT} from "@/components/Banner";
 import {CategoryTiles} from "@/components/CategoryTiles";
@@ -34,12 +34,22 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const {stores, failed, retry} = useMarketplace();
   const [headerHeight, setHeaderHeight] = useState(insets.top + 130);
+  const [rowSpace, setRowSpace] = useState(60);
   const [onWhite, setOnWhite] = useState(false);
+  const [rowGone, setRowGone] = useState(false);
+  const [scroll] = useState(() => new Animated.Value(0));
   return (
     <View style={styles.screen}>
       {/* First, so screen readers start here. */}
-      <HomeHeader onWhite={onWhite} onHeight={setHeaderHeight}/>
-      {stores?.length ? <HomeContent top={headerHeight} onWhite={setOnWhite}/> : (
+      <HomeHeader
+        onWhite={onWhite}
+        scroll={scroll}
+        rowSpace={rowSpace}
+        rowGone={rowGone}
+        onHeight={setHeaderHeight}
+        onRowSpace={setRowSpace}
+      />
+      {stores?.length ? <HomeContent top={headerHeight} rowSpace={rowSpace} scroll={scroll} onWhite={setOnWhite} onRowGone={setRowGone}/> : (
         <>
           <View style={[styles.behindHeader, {height: headerHeight}]}/>
           {stores ? <PageState message="No stores are open to customers yet."/>
@@ -54,11 +64,15 @@ export default function HomeScreen() {
 interface HomeContentProps {
   /* The height of the header floating over the page. */
   top: number;
+  /* The part of it that leaves with the page. */
+  rowSpace: number;
+  scroll: Animated.Value;
   /* Says whether the page behind the header is white. */
   onWhite: (white: boolean) => void;
+  onRowGone: (gone: boolean) => void;
 }
 
-const HomeContent = memo(function HomeContent({top, onWhite}: HomeContentProps) {
+const HomeContent = memo(function HomeContent({top, rowSpace, scroll, onWhite, onRowGone}: HomeContentProps) {
   const router = useRouter();
   const {width} = useWindowDimensions();
   const {stores, deliveries} = useMarketplace();
@@ -98,16 +112,29 @@ const HomeContent = memo(function HomeContent({top, onWhite}: HomeContentProps) 
     return () => onWhite(false);
   }, [noCard, onWhite]);
 
+  /* Without a page to scroll, the whole header is there. */
+  useEffect(() => () => {
+    scroll.setValue(0);
+    onRowGone(false);
+  }, [scroll, onRowGone]);
+
+  const onScroll = useMemo(() => Animated.event<NativeScrollEvent>([{nativeEvent: {contentOffset: {y: scroll}}}], {
+    useNativeDriver: true,
+    listener: (event) => {
+      const {y} = event.nativeEvent.contentOffset;
+      scrolled.current = y > BANNER_HEIGHT + SEARCH_MIDDLE + rowSpace;
+      onWhite(noCard || scrolled.current);
+      onRowGone(y > rowSpace * 0.6);
+      onTabBarScroll(event);
+    },
+  }), [scroll, rowSpace, noCard, onWhite, onRowGone, onTabBarScroll]);
+
   return (
-    <ScrollView
+    <Animated.ScrollView
       contentContainerStyle={[styles.content, {paddingBottom: space}]}
       scrollIndicatorInsets={{top}}
       scrollEventThrottle={16}
-      onScroll={(event) => {
-        scrolled.current = event.nativeEvent.contentOffset.y > BANNER_HEIGHT + SEARCH_MIDDLE;
-        onWhite(noCard || scrolled.current);
-        onTabBarScroll(event);
-      }}
+      onScroll={onScroll}
       refreshControl={(
         <RefreshControl
           tintColor={noCard ? colors.primary : "#ffffff"}
@@ -171,7 +198,7 @@ const HomeContent = memo(function HomeContent({top, onWhite}: HomeContentProps) 
           </View>
         </View>
       ) : null}
-    </ScrollView>
+    </Animated.ScrollView>
   );
 });
 

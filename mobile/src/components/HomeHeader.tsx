@@ -1,5 +1,5 @@
 import {useRouter} from "expo-router";
-import {useEffect, useState} from "react";
+import {useEffect, useMemo, useState} from "react";
 import {Animated, Pressable, StyleSheet, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import {CartButton} from "@/components/CartButton";
@@ -11,18 +11,28 @@ import {Text} from "@/components/Text";
 import {useAuth} from "@/context/AuthContext";
 import {colors, GUTTER} from "@/theme";
 
+const GAP = 12;
+
 interface HomeHeaderProps {
   /* What is behind it: the orange card or the white page. */
   onWhite: boolean;
+  /* How far the page is scrolled. */
+  scroll: Animated.Value;
+  /* The space of the address row, which leaves with the page. */
+  rowSpace: number;
+  /* The address row has left, so only the search box is there. */
+  rowGone: boolean;
   onHeight: (height: number) => void;
+  onRowSpace: (space: number) => void;
 }
 
 /*
  * Where to deliver, the cart and the way to search, floating over Home.
  * It has no bar of its own: a see-through tint in the color of what is
  * behind it keeps the address readable, and fades out behind the search box.
+ * The address row leaves with the page, and only the search box stays.
  */
-export function HomeHeader({onWhite, onHeight}: HomeHeaderProps) {
+export function HomeHeader({onWhite, scroll, rowSpace, rowGone, onHeight, onRowSpace}: HomeHeaderProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const {status, profile} = useAuth();
@@ -37,16 +47,30 @@ export function HomeHeader({onWhite, onHeight}: HomeHeaderProps) {
     Animated.timing(white, {toValue: onWhite ? 1 : 0, duration: 180, useNativeDriver: true}).start();
   }, [white, onWhite]);
 
+  const move = useMemo(() => ({
+    transform: [{translateY: scroll.interpolate({inputRange: [0, rowSpace], outputRange: [0, -rowSpace], extrapolate: "clamp"})}],
+  }), [scroll, rowSpace]);
+  /* Gone before it reaches the clock of the phone. */
+  const fade = useMemo(() => ({
+    opacity: scroll.interpolate({inputRange: [0, rowSpace * 0.6], outputRange: [1, 0], extrapolate: "clamp"}),
+  }), [scroll, rowSpace]);
+
   return (
-    <View
+    <Animated.View
       pointerEvents="box-none"
       onLayout={({nativeEvent}) => onHeight(nativeEvent.layout.height)}
-      style={[styles.header, {paddingTop: insets.top + 8}]}
+      style={[styles.header, {paddingTop: insets.top + 8}, move]}
     >
       {onWhite ? null : <LightStatusBar/>}
       <Animated.View pointerEvents="none" style={[styles.tint, styles.orange, {opacity: orange}]}/>
       <Animated.View pointerEvents="none" style={[styles.tint, styles.white, {opacity: white}]}/>
-      <View pointerEvents="box-none" style={styles.row}>
+      <Animated.View
+        pointerEvents={rowGone ? "none" : "box-none"}
+        accessibilityElementsHidden={rowGone}
+        importantForAccessibility={rowGone ? "no-hide-descendants" : "auto"}
+        onLayout={({nativeEvent}) => onRowSpace(nativeEvent.layout.height + GAP)}
+        style={[styles.row, fade]}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={address ? `Deliver to ${address.street}, ${address.city}` : place}
@@ -65,9 +89,9 @@ export function HomeHeader({onWhite, onHeight}: HomeHeaderProps) {
           <NotificationButton/>
           <CartButton/>
         </View>
-      </View>
+      </Animated.View>
       <SearchButton floating title="Search food, groceries, stores" onPress={() => router.push("/search")}/>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -78,7 +102,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 1,
-    gap: 12,
+    gap: GAP,
     paddingHorizontal: GUTTER,
     paddingBottom: 12,
   },
