@@ -123,7 +123,7 @@ export function AdminPricesView({zoneId}: {zoneId?: string}) {
                 <NumberSetting form={form} name="baseDeliveryFeeCents" />
                 <NumberSetting form={form} name="baseDistanceMiles" hint="After this, each mile costs extra." />
                 <NumberSetting form={form} name="costPerMileCents" />
-                <NumberSetting form={form} name="freeDeliveryMinimumCents" hint="Delivery is free for orders this big." />
+                <NumberSetting form={form} name="freeDeliveryMinimumCents" hint="Delivery is free for orders this big. A free delivery promotion replaces this while it shows." />
                 {!zone && <NumberSetting form={form} name="maxRadiusMiles" hint="Customers can’t order from farther away." />}
               </div>
               {zone && <p className="text-sm text-slate-600">Stores here deliver up to {zone.maximumRouteMiles} miles. You can change that on the zone’s page.</p>}

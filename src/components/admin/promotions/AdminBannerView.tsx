@@ -14,6 +14,7 @@ import {useSuccessToast} from "@/context/SuccessToastContext";
 import {useApplicationReview} from "@/hooks/useApplicationReview";
 import {getHomeBanners} from "@/services/admin/adminBannerService";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
+import {formatCents} from "@/utils/adminPrices";
 import {bannerStatus, type BannerDraft} from "@/utils/homeBanners";
 
 const LIST_HREF = "/admin/promotions";
@@ -38,7 +39,7 @@ export function AdminBannerView({bannerId}: {bannerId: string | null}) {
 
   /* New banners go last. */
   const blank: BannerDraft = {
-    title: "", subtitle: "", ctaLabel: "Shop now", targetPath: "/home", theme: "orange", picture: "gift", startsAt: null, endsAt: null, isActive: false, firstOrderOnly: false,
+    title: "", subtitle: "", ctaLabel: "Shop now", targetPath: "/home", theme: "orange", picture: "gift", startsAt: null, endsAt: null, isActive: false, firstOrderOnly: false, freeDeliveryFromCents: null,
     position: Math.min(1000, Math.max(-1, ...(loaded?.banners ?? []).map(({position}) => position)) + 1),
   };
 
@@ -48,7 +49,7 @@ export function AdminBannerView({bannerId}: {bannerId: string | null}) {
     if (status === "live" && (!banner || bannerStatus(banner) !== "live")) {
       const agreed = await confirm({
         title: "Show this promotion now?",
-        message: "Customers will see it on Home. If it’s the first time, LIA also sends a notification with this title and message to every customer who allows promotions.",
+        message: `${draft.freeDeliveryFromCents === null ? "" : `While it shows, delivery is free from ${formatCents(draft.freeDeliveryFromCents)}, in place of the usual amount. `}Customers will see it on Home. If it’s the first time, LIA also sends a notification with this title and message to every customer who allows promotions.`,
         confirmLabel: "Show it",
         cancelLabel: "Not yet",
       });

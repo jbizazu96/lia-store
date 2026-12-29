@@ -4,6 +4,7 @@ import {useAuth} from "@/context/AuthContext";
 import {useMarketplace} from "@/context/MarketplaceContext";
 import {useLoad} from "@/hooks/useLoad";
 import {forgetHomeContent, getHomeContent, listenToHomeChanges} from "@/services/catalog";
+import {forgetPrices} from "@/services/delivery";
 import {nextEnd, notEnded} from "@/utils/home";
 
 /* Phones can't wait longer than about 24 days in one go. */
@@ -26,6 +27,8 @@ export function useHomeContent() {
   useEffect(() => {
     const stop = listenToHomeChanges(() => {
       forgetHomeContent();
+      /* A free delivery promotion changes what an order costs. */
+      forgetPrices();
       void reload();
     });
     const subscription = AppState.addEventListener("change", (state) => {

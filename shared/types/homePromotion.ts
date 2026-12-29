@@ -20,6 +20,8 @@ export interface HomePromotion {
   isActive: boolean;
   /* Disappears for a customer once they have ordered. */
   firstOrderOnly: boolean;
+  /* While it shows, delivery is free from this order amount. Null for only a message. */
+  freeDeliveryFromCents: number | null;
 }
 
 /* What the app's Home needs from the admin's choices. */

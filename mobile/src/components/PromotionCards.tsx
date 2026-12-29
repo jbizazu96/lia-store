@@ -69,7 +69,9 @@ function PromotionCard({promotion, width}: {promotion: HomePromotion; width: num
   const {dark, bright} = PROMOTION_COLORS[theme];
   const link = linkTarget(promotion.targetPath);
   /* The customer is already on Home, where all the stores are, so open their list. */
-  const target = link === "/" ? "/stores" : link;
+  const target = link === "/"
+    ? {pathname: "/stores" as const, params: {freeFrom: promotion.freeDeliveryFromCents ?? ""}}
+    : link;
   return (
     <Pressable
       accessibilityRole={target ? "button" : "text"}

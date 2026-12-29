@@ -13,6 +13,7 @@ import {
   firstOrderFreeDeliveryOn,
   isFirstOrder,
 } from "../payment/checkout/firstOrderDelivery";
+import {promotedFreeDelivery} from "../services/freeDeliveryPromotion";
 import {
   ORDER_DELIVERY_POLICY_DOCUMENT,
   parseOrderDeliveryPolicy,
@@ -73,7 +74,7 @@ export const getMarketplacePricing = onCall({region: "us-central1"}, async (requ
   const storeReferences = requestedStoreIds.map((storeId) =>
     db.collection("stores").doc(storeId)
   );
-  const [baseSnapshots, firstOrder] = await Promise.all([
+  const [baseSnapshots, firstOrder, promoted] = await Promise.all([
     db.getAll(
       ...(customerReference ? [customerReference] : []),
       defaultPricingReference,
@@ -81,11 +82,12 @@ export const getMarketplacePricing = onCall({region: "us-central1"}, async (requ
       ...storeReferences,
     ),
     request.auth ? isFirstOrder(request.auth.uid) : false,
+    promotedFreeDelivery(request.auth?.uid),
   ]);
   let offset = 0;
   const customer = customerReference ? record(baseSnapshots[offset++].data()) : {};
   const settings = record(baseSnapshots[offset++].data());
-  const defaultPolicy = parseMarketplacePricingPolicy(settings);
+  const defaultPolicy = {...parseMarketplacePricingPolicy(settings), ...promoted};
   const orderDeliveryPolicy = parseOrderDeliveryPolicy(baseSnapshots[offset++].data());
   const stores = baseSnapshots.slice(offset);
 
@@ -108,7 +110,7 @@ export const getMarketplacePricing = onCall({region: "us-central1"}, async (requ
     : [];
   const policyByZoneId = new Map(uniqueZoneIds.map((zoneId, index) => [
     zoneId,
-    zonePolicy(zoneSnapshots[index], defaultPolicy),
+    {...zonePolicy(zoneSnapshots[index], defaultPolicy), ...promoted},
   ]));
 
   const entries = decisions.flatMap(({snapshot, decision, pickupDecision}) => {

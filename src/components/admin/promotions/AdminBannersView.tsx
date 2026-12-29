@@ -12,6 +12,7 @@ import {useAdminAccess} from "@/context/AdminAccessContext";
 import {useApplicationReview} from "@/hooks/useApplicationReview";
 import {getHomeBanners, saveHomeBanner} from "@/services/admin/adminBannerService";
 import type {HomePromotion} from "@/types/homePromotion";
+import {formatCents} from "@/utils/adminPrices";
 import {bannerStatus, movedBanners, type BannerStatus} from "@/utils/homeBanners";
 import {listPage} from "@/utils/listPage";
 import {formatOrderDate} from "@/utils/orderDisplay";
@@ -118,7 +119,7 @@ export function AdminBannersView() {
                         <BannerStatusBadge status={status} />
                       </span>
                       <span className="mt-0.5 block break-words text-sm text-slate-600">{banner.subtitle}</span>
-                      <span className="mt-1 block text-xs text-slate-500">{scheduleText(banner, status)}</span>
+                      <span className="mt-1 block text-xs text-slate-500">{scheduleText(banner, status)}{banner.freeDeliveryFromCents !== null && ` · Free delivery from ${formatCents(banner.freeDeliveryFromCents)}`}</span>
                     </span>
                     <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-300 group-hover:text-slate-500" />
                   </Link>

@@ -1,12 +1,15 @@
 import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vitest";
+import {freeDeliveryAmount as serverAmount} from "../../functions/src/common/promotionOffer";
+import {freeDeliveryAmount} from "../../shared/config/promotionOffer";
+import {PROMOTION_IDEAS, promisesIn, STORE_BLANK, weekend, withAmount} from "@/utils/promotionIdeas";
 import {HOME_PROMOTION_PICTURES, type HomePromotion} from "@/types/homePromotion";
 import {PROMOTION_COLORS, PROMOTION_PICTURES} from "../../shared/config/promotionLooks";
 import {motionAt} from "../../shared/config/promotionMotion";
 import {bannerStatus, fromLocalInput, movedBanners, pageFromLink, isAboutFirstOrder, pictureForTitle, toLocalInput} from "@/utils/homeBanners";
 
 const now = Date.parse("2026-12-28T12:00:00Z");
-const banner = (id: string, position: number): HomePromotion => ({id, position, title: id, subtitle: "", ctaLabel: "", targetPath: null, theme: "orange", picture: "gift", startsAt: null, endsAt: null, isActive: true, firstOrderOnly: false});
+const banner = (id: string, position: number): HomePromotion => ({id, position, title: id, subtitle: "", ctaLabel: "", targetPath: null, theme: "orange", picture: "gift", startsAt: null, endsAt: null, isActive: true, firstOrderOnly: false, freeDeliveryFromCents: null});
 
 /* How well white text shows on a color, by the web accessibility rules. */
 const whiteContrast = (hex: string) => {
@@ -73,5 +76,69 @@ describe("first order promotions", () => {
   it("knows them by their title", () => {
     expect(["First Order", "Free delivery on your first-order"].map(isAboutFirstOrder)).toEqual([true, true]);
     expect(["LIA Student promotion", "Order first thing"].map(isAboutFirstOrder)).toEqual([false, false]);
+  });
+});
+
+describe("the amount in a free delivery promotion", () => {
+  it("reads it from the words, the same way on the server", () => {
+    const words: [string, number | null][] = [
+      ["Free Delivery. Get free delivery on orders of $200 or more", 20_000],
+      ["Free delivery on $1,000+", 100_000],
+      ["Free delivery over $75.50 this week", 7_550],
+      ["Spend 200$ and delivery is free", 20_000],
+      ["Free Delivery. For every order of $200 or more. Yes, $200 or more!", 20_000],
+      ["Free delivery this weekend", null],
+      ["Free delivery on our $5 burger", null],
+      ["$10 off orders of $200 or more", null],
+      ["Free delivery from $100, or from $200 on Sunday", null],
+      ["Free delivery from $0.50", null],
+    ];
+    for (const [text, cents] of words) {
+      expect(freeDeliveryAmount(text), text).toBe(cents);
+      expect(serverAmount(text), text).toBe(cents);
+    }
+  });
+});
+
+describe("ready promotions", () => {
+  const ideas = PROMOTION_IDEAS.flatMap((group) => group.ideas);
+  it("fit the form and promise only what LIA gives", () => {
+    expect(new Set(ideas.map(({name}) => name)).size).toBe(ideas.length);
+    for (const {name, title, message, button, picture, opens} of ideas) {
+      expect([title.length <= 80, message.length <= 180, button.length <= 40], name).toEqual([true, true, true]);
+      expect(HOME_PROMOTION_PICTURES, name).toContain(picture);
+      expect(`${title}${message}`.includes(STORE_BLANK), name).toBe(opens === "store");
+      const promises = promisesIn(title, message);
+      expect(promises.discount, name).toBe(false);
+      /* Free delivery needs an amount, unless it is the first order's. */
+      if (promises.freeDelivery) expect(freeDeliveryAmount(`${title}. ${message}`) === null, name).toBe(promises.firstOrder);
+    }
+  });
+
+  it("show at the right time, in any month", () => {
+    for (const start of ["2026-12-29T12:00", "2027-01-01T12:00", "2027-02-14T20:00", "2027-07-05T12:00", "2027-11-26T12:00"]) {
+      const now = new Date(start);
+      for (const {name, dates} of ideas) {
+        const window = dates?.(now);
+        if (!window?.ends) continue;
+        expect(window.ends > now, `${name} from ${start}`).toBe(true);
+        if (window.starts) expect(window.starts < window.ends, name).toBe(true);
+      }
+    }
+    const day = (name: string, now: string) => ideas.find((idea) => idea.name === name)!.dates!(new Date(now)).ends!.toDateString();
+    expect(day("Thanksgiving", "2026-12-29T12:00")).toBe("Thu Nov 25 2027");
+    expect(day("Mother’s Day", "2027-01-05T12:00")).toBe("Sun May 09 2027");
+    expect(day("Father’s Day", "2027-01-05T12:00")).toBe("Sun Jun 20 2027");
+    expect(day("New Year", "2027-01-01T12:00")).toBe("Fri Jan 01 2027");
+    for (const now of ["2026-12-29T12:00", "2027-01-01T12:00", "2027-01-03T12:00"]) {
+      const {starts, ends} = weekend(new Date(now));
+      expect([starts?.toDateString(), ends?.toDateString()]).toEqual(["Fri Jan 01 2027", "Sun Jan 03 2027"]);
+    }
+  });
+
+  it("change the amount in the words, and warn about discounts", () => {
+    expect(withAmount("Free delivery on orders of $200 or more, with a $5 drink", 20_000, 7_550)).toBe("Free delivery on orders of $75.50 or more, with a $5 drink");
+    expect(["20% off", "Student discount", "$10 off today", "Buy one, get one"].map((title) => promisesIn(title, "").discount)).toEqual([true, true, true, true]);
+    expect(promisesIn("Drop off is easy", "From $5").discount).toBe(false);
   });
 });

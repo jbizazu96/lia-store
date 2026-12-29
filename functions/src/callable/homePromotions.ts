@@ -14,7 +14,9 @@ import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {requireAdminPermission} from "../admin/adminAuthorizationService";
 import {writeAdminAuditLog} from "../admin/adminAuditLogService";
+import {HIGHEST_FREE_DELIVERY_CENTS, LOWEST_FREE_DELIVERY_CENTS} from "../common/promotionOffer";
 import {isFirstOrder} from "../payment/checkout/firstOrderDelivery";
+import {freeDeliveryFromCents, isFirstOrderOnly, isShowing} from "../services/freeDeliveryPromotion";
 import {announceHomeChange} from "../services/homeSignal";
 
 if (admin.apps.length === 0) admin.initializeApp();
@@ -29,8 +31,6 @@ const PICTURES = [
 type PromotionPicture = typeof PICTURES[number];
 /* For promotions saved before pictures could be chosen. */
 const THEME_PICTURES: Record<PromotionTheme, PromotionPicture> = {orange: "delivery", green: "discount", blue: "gift", purple: "discount"};
-/* Until an admin chooses, a promotion about the first order is only for customers without one. */
-const firstOrderOnly = (saved: unknown, title: string) => typeof saved === "boolean" ? saved : /\bfirst[ -]order/i.test(title);
 const topCard = () => db.collection("settings").doc("homeTopCard");
 
 function text(value: unknown, maximum: number): string {
@@ -69,7 +69,12 @@ function promotionData(value: unknown) {
     throw new HttpsError("invalid-argument", "The end date must be after the start date.");
   }
 
-  return {title, subtitle, ctaLabel, targetPath: targetPath || null, theme, picture, startsAt, endsAt, position, isActive: input.isActive === true, firstOrderOnly: firstOrderOnly(input.firstOrderOnly, title)};
+  const freeFrom = freeDeliveryFromCents({...input, title, subtitle});
+  if (freeFrom !== null && (!Number.isInteger(freeFrom) || freeFrom < LOWEST_FREE_DELIVERY_CENTS || freeFrom > HIGHEST_FREE_DELIVERY_CENTS)) {
+    throw new HttpsError("invalid-argument", "Free delivery must start between $1 and $1,000.");
+  }
+
+  return {title, subtitle, ctaLabel, targetPath: targetPath || null, theme, picture, startsAt, endsAt, position, isActive: input.isActive === true, firstOrderOnly: isFirstOrderOnly({...input, title}), freeDeliveryFromCents: freeFrom};
 }
 
 function toClient(id: string, data: Record<string, unknown>) {
@@ -86,7 +91,8 @@ function toClient(id: string, data: Record<string, unknown>) {
     endsAt: text(data.endsAt, 64) || null,
     position: typeof data.position === "number" ? data.position : 0,
     isActive: data.isActive === true,
-    firstOrderOnly: firstOrderOnly(data.firstOrderOnly, text(data.title, 80)),
+    firstOrderOnly: isFirstOrderOnly(data),
+    freeDeliveryFromCents: freeDeliveryFromCents(data),
   };
 }
 
@@ -109,7 +115,7 @@ export const saveAdminHomePromotion = onCall({region: "us-central1"}, async (req
   if (id && !(await reference.get()).exists) throw new HttpsError("not-found", "Promotion banner not found.");
   await reference.set({...promotion, updatedAt: FieldValue.serverTimestamp(), updatedBy: administrator.uid, ...(id ? {} : {createdAt: FieldValue.serverTimestamp(), createdBy: administrator.uid})}, {merge: true});
   await announceHomeChange();
-  await writeAdminAuditLog(administrator, {action: id ? "home_promotion.updated" : "home_promotion.created", targetType: "homePromotion", targetId: reference.id, details: {isActive: promotion.isActive, theme: promotion.theme, position: promotion.position}});
+  await writeAdminAuditLog(administrator, {action: id ? "home_promotion.updated" : "home_promotion.created", targetType: "homePromotion", targetId: reference.id, details: {isActive: promotion.isActive, theme: promotion.theme, position: promotion.position, freeDeliveryFromCents: promotion.freeDeliveryFromCents}});
   return {id: reference.id};
 });
 
@@ -159,16 +165,11 @@ export const saveAdminHomeTopCard = onCall({region: "us-central1"}, async (reque
 });
 
 export const getCustomerHomePromotions = onCall({region: "us-central1"}, async (request) => {
-  const now = Date.now();
   const [snapshots, card] = await Promise.all([
     db.collection("homePromotions").orderBy("position").limit(100).get(),
     topCard().get(),
   ]);
-  const live = snapshots.docs.map((item) => toClient(item.id, item.data())).filter((promotion) =>
-    promotion.isActive &&
-    (!promotion.startsAt || new Date(promotion.startsAt).getTime() <= now) &&
-    (!promotion.endsAt || new Date(promotion.endsAt).getTime() > now),
-  );
+  const live = snapshots.docs.map((item) => toClient(item.id, item.data())).filter((promotion) => isShowing(promotion));
   /* Someone signed out may be new. */
   const newCustomer = !request.auth || !live.some((promotion) => promotion.firstOrderOnly) || await isFirstOrder(request.auth.uid);
   const promotions = live.filter((promotion) => newCustomer || !promotion.firstOrderOnly).slice(0, 30);

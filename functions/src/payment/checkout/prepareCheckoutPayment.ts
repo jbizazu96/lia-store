@@ -41,6 +41,7 @@
 | - Transfer money to the store or driver
 */
 
+import {promotedFreeDelivery} from "../../services/freeDeliveryPromotion";
 import {
   claimFirstOrder,
   hasFirstOrderFreeDelivery,
@@ -734,9 +735,14 @@ export const prepareCheckoutPayment =
               customerData,
               {homeZoneId: checkoutData.store.homeZoneId, serviceZoneIds: checkoutData.store.serviceZoneIds},
             );
-        const marketplacePricingPolicy = await getMarketplacePricingPolicyForZone(
-          isPickup ? null : deliveryZoneDecision?.pricingZoneId ?? null,
-        );
+        const [zonePricingPolicy, promoted] = await Promise.all([
+          getMarketplacePricingPolicyForZone(
+            isPickup ? null : deliveryZoneDecision?.pricingZoneId ?? null,
+          ),
+          promotedFreeDelivery(request.auth.uid),
+        ]);
+        /* Saved on the order, so payouts and refunds follow it too. */
+        const marketplacePricingPolicy = {...zonePricingPolicy, ...promoted};
 
         const destinationLatitude = isPickup
           ? defaultAddress.latitude
