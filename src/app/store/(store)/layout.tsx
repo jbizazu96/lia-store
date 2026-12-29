@@ -21,6 +21,7 @@ import {
   BarChart3,
   Settings,
   Bell,
+  Tag,
 } from "lucide-react";
 import { notificationService } from "@/services/notification/notificationService";
 import { listenForNotificationMutations } from "@/services/notification/notificationSync";
@@ -108,6 +109,7 @@ function StoreLayoutContent({ children }: { children: React.ReactNode }) {
     { name: "Dashboard", icon: LayoutDashboard, href: "/store/dashboard", section: "Manage" },
     { name: "Orders", icon: ShoppingBag, href: "/store/store-orders", section: "Manage", badgeCount: pendingOrdersCount, badgeLabel: "active" },
     { name: wording.catalog, icon: Package, href: "/store/products", section: "Manage" },
+    { name: "Promotions", icon: Tag, href: "/store/promotions", section: "Manage" },
     { name: "Notifications", icon: Bell, href: "/store/notifications", section: "Manage", badgeCount: unreadNotificationCount, badgeLabel: "unread" },
     { name: "Earnings", icon: DollarSign, href: "/store/earnings", section: "Performance" },
     { name: "Analytics", icon: BarChart3, href: "/store/analytics", section: "Performance" },
@@ -117,7 +119,7 @@ function StoreLayoutContent({ children }: { children: React.ReactNode }) {
     ? allNavItems.filter((item) =>
       item.href === "/store/notifications" ||
       (item.href === "/store/store-orders" && Boolean(entry.access.permissions.orders)) ||
-      (item.href === "/store/products" && Boolean(entry.access.permissions.products)),
+      (["/store/products", "/store/promotions"].includes(item.href) && Boolean(entry.access.permissions.products)),
     )
     : allNavItems;
   const homeHref = navItems[0].href;
@@ -133,7 +135,7 @@ function StoreLayoutContent({ children }: { children: React.ReactNode }) {
     if (entry.access.role === "staff") {
       const allowed = pathname.startsWith("/store/notifications") ||
         (pathname.startsWith("/store/store-orders") && Boolean(entry.access.permissions.orders)) ||
-        (pathname.startsWith("/store/products") && Boolean(entry.access.permissions.products));
+        (/^\/store\/(products|promotions)(\/|$)/.test(pathname) && Boolean(entry.access.permissions.products));
       if (!allowed) {
         router.replace(entry.access.permissions.orders ? "/store/store-orders" : "/store/products");
         return;

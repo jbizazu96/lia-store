@@ -3,7 +3,7 @@
 import {useRef, useState} from "react";
 import Link from "next/link";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
-import {ArrowDown, ArrowUp, ChevronRight, Megaphone, Plus, Store} from "lucide-react";
+import {ArrowDown, ArrowUp, ChevronRight, Megaphone, Percent, Plus, Store} from "lucide-react";
 import {BANNER_STATUS, bannerBackground, BannerPicture, BannerStatusBadge} from "@/components/admin/promotions/BannerParts";
 import {PromotionLayoutCard} from "@/components/admin/promotions/PromotionLayoutCard";
 import {focusRing} from "@/components/store/StoreFormFields";
@@ -65,6 +65,15 @@ export function AdminBannersView() {
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-slate-900">Stores on the top card</span>
           <span className="mt-0.5 block text-sm text-slate-600">Choose the stores, their dates and the speed of the big orange card</span>
+        </span>
+        <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-300 group-hover:text-slate-500" />
+      </Link>
+
+      <Link href={`${pathname}/stores`} className={`group flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 transition-colors hover:bg-slate-50 sm:gap-4 sm:p-5 ${focusRing}`}>
+        <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><Percent className="h-5 w-5" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-slate-900">Store sales</span>
+          <span className="mt-0.5 block text-sm text-slate-600">See what stores put on sale, and turn one off</span>
         </span>
         <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-300 group-hover:text-slate-500" />
       </Link>

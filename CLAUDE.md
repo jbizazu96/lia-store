@@ -99,6 +99,15 @@ There were 310; the goal is about 90. **Step 1 is done and published (2026-12-29
 - When a callable moves to another group: deploy the group, release the website, then delete the old function. Don't call hundreds of functions at once to test them; Google answers "Rate exceeded".
 - With step 8 delete `getCustomerOrderMetrics`, `customerOrderMetricsSync`, `getCustomerFavoriteStores`, `getCustomerTermsStatus` and `saveCustomerRecentSearch`: 90.
 
+## Store sales
+
+A store puts its own products on sale at `/store/promotions` and pays for the discount. It needs no approval (the owner's choice); every administrator gets a notification and can turn a sale off at `/admin/promotions/stores`.
+- A sale is one `storeSales/{id}` document (`functions/src/callable/storeSales.ts`, `services/storeSales.ts`). Its products carry a copy as `promotion`, so prices follow the dates by themselves. A product is in one sale at a time. Never write `promotion` anywhere else; `mutateStoreProduct` ignores it.
+- Two kinds: a discount, or "Buy 1, get 1 free" (`bogo`): every second one of a cart line is free, a restaurant's extras are paid on each. Stores can't offer free delivery, because checkout never gave it.
+- Add up a cart line with `shared/product/lineTotal.ts` and an ordered one with `orderLineTotal`, never with price times quantity. Checkout counts in `payment/pricing/productSale.ts`; a test compares both.
+- `syncShipday` looks each minute for sales whose `dueAt` has come. It sends one message a few minutes after the start, only to customers the store can deliver to, at most one a week per store, and takes an ended sale off its products.
+- Product promotions with an id like "promotion-…" are from before; a new sale takes their place.
+
 ## Delivery updates
 
 Shipday knows when a driver picks up and delivers; LIA asks it through its API (no webhook). While a delivery is "ready" or "on the way", an open order page in the app, the store or the admin calls `refreshDelivery` every 30 seconds, and `syncShipday` checks all active deliveries every minute. Both go through `deliverySyncService.checkOrder`, which asks Shipday at most once per 25 seconds per order (`deliveryChecks` collection). Shipday's request limit is not confirmed; to slow down, change `DELIVERY_CHECK_MS` in `shared/order/deliveryChecks.ts` and `MINIMUM_CHECK_INTERVAL_MS` together.

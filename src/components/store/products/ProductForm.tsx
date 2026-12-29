@@ -27,8 +27,9 @@ import {AlertCircle, Loader2} from "lucide-react";
 import {MenuItemOptionsField} from "@/components/store/products/options/MenuItemOptionsField";
 import {FormCard, FormField, SwitchField, focusRing, inputClass} from "@/components/store/StoreFormFields";
 import {ProductImageGalleryField} from "@/components/store/products/ProductImageGalleryField";
+import type {Product} from "@/types/product";
 import {ProductPreviewCard} from "@/components/store/products/ProductPreviewCard";
-import {ProductPromotionSection} from "@/components/store/products/ProductPromotionSection";
+import {ProductSaleNote} from "@/components/store/products/ProductSaleNote";
 import {ProductTaxField} from "@/components/store/products/ProductTaxField";
 import {PRODUCT_SIZE_UNITS} from "@/config/productFormOptions";
 import {RESTAURANT_AVAILABLE_STOCK, categoryStoreKinds, restaurantStock} from "@/config/storeKinds";
@@ -47,6 +48,8 @@ type FormErrors = Partial<Record<ValidatedField, string>>;
 const fieldId = (field: ValidatedField) => `product-${field}`;
 
 interface ProductFormProps {
+  /** Only for a product that is already saved. */
+  savedProduct?: Product;
   initialData?:
     | Partial<ProductFormData>
     | null;
@@ -114,7 +117,6 @@ ProductFormData = {
 
   size: null,
 
-  promotion: null,
 
   optionGroupIds: [],
 
@@ -132,6 +134,7 @@ ProductFormData = {
 */
 
 export function ProductForm({
+  savedProduct,
   initialData,
   initialImages = EMPTY_INITIAL_IMAGES,
   onSubmit,
@@ -323,7 +326,6 @@ export function ProductForm({
         price,
         stock,
         size,
-        promotion: initialData.promotion ?? null,
       });
       setPriceInput(price > 0 ? price.toString() : "");
       setStockInput(stock.toString());
@@ -623,9 +625,6 @@ export function ProductForm({
         formData.size.value > 0
           ? formData.size
           : null,
-
-      promotion:
-        formData.promotion,
     };
 
     /*
@@ -839,9 +838,11 @@ export function ProductForm({
             />
           )}
 
-          <FormCard title="Promotion" description="Optional. Pick one to run an offer.">
-            <ProductPromotionSection promotion={formData.promotion} price={formData.price} onChange={(promotion) => updateField("promotion", promotion)} />
-          </FormCard>
+          {savedProduct && (
+            <FormCard title="Sale">
+              <ProductSaleNote productId={savedProduct.id} promotion={savedProduct.promotion} />
+            </FormCard>
+          )}
         </div>
 
         <div className="min-w-0 space-y-5 lg:sticky lg:top-8">
@@ -850,7 +851,7 @@ export function ProductForm({
             <SwitchField label="Featured" description={`Highlight it in your ${wording.business}.`} checked={formData.featured} onChange={(checked) => updateField("featured", checked)} />
           </FormCard>
           <div className="hidden lg:block">
-            <ProductPreviewCard data={formData} imageUrl={frontPreviewUrl} itemLabel={wording.Item} showsSize={wording.showsSize} />
+            <ProductPreviewCard promotion={savedProduct?.promotion} data={formData} imageUrl={frontPreviewUrl} itemLabel={wording.Item} showsSize={wording.showsSize} />
           </div>
         </div>
       </fieldset>

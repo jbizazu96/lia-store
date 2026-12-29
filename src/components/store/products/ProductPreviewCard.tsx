@@ -2,19 +2,23 @@ import Image from "next/image";
 import {ImageIcon} from "lucide-react";
 import {promotionService} from "@/services/promotion/promotionService";
 import type {ProductFormData} from "@/types/productForm";
+import type {Promotion} from "@/types/promotion";
 import {formatMoney} from "@/utils/formatMoney";
 import {formatProductName} from "@/utils/productDisplay";
 
 interface ProductPreviewCardProps {
   data: ProductFormData;
+  /** The sale it is in. */
+  promotion?: Promotion | null;
   imageUrl: string;
   itemLabel: string;
   showsSize: boolean;
 }
 
 /** Rough preview of the customer's product card, updated while typing. */
-export function ProductPreviewCard({data, imageUrl, itemLabel, showsSize}: ProductPreviewCardProps) {
-  const salePrice = promotionService.getDiscountedPrice(data.price, data.promotion);
+export function ProductPreviewCard({data, promotion, imageUrl, itemLabel, showsSize}: ProductPreviewCardProps) {
+  const salePrice = promotionService.getDiscountedPrice(data.price, promotion);
+  const offer = promotionService.getOffer({price: data.price, promotion});
   const isOnSale = salePrice < data.price;
 
   return (
@@ -25,8 +29,8 @@ export function ProductPreviewCard({data, imageUrl, itemLabel, showsSize}: Produ
           {imageUrl
             ? <Image src={imageUrl} alt="" fill sizes="320px" className="object-contain p-4" />
             : <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-50 text-sm text-slate-500"><ImageIcon aria-hidden="true" className="h-8 w-8 text-slate-300" /> Your photo</span>}
-          {promotionService.isActive(data.promotion) && (
-            <span className="absolute left-3 top-3 rounded-full bg-orange-600 px-2.5 py-1 text-xs font-semibold text-white">{promotionService.getLabel(data.promotion)}</span>
+          {offer && (
+            <span className="absolute left-3 top-3 rounded-full bg-orange-600 px-2.5 py-1 text-xs font-semibold text-white">{offer}</span>
           )}
         </div>
         <div className="p-4">

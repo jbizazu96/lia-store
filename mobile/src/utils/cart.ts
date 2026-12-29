@@ -1,4 +1,5 @@
 import type {OrderQuote} from "@shared/delivery/orderQuote";
+import {lineTotalCents, usualLineTotalCents} from "@shared/product/lineTotal";
 import {promotionService} from "@shared/product/promotionService";
 import {getProductImageUrl} from "@shared/product/productImageSelector";
 import {cartLineKey, type CartItem} from "@shared/types/cart";
@@ -43,6 +44,7 @@ export function cartLine(product: Product, store: Store, choices: CartItemChoice
     name: product.name,
     price: (toCents(price) + toCents(extra)) / 100,
     ...(price < product.price ? {originalPrice: (toCents(product.price) + toCents(extra)) / 100} : {}),
+    ...(promotionService.isBuyOneGetOne(product.promotion) ? {buyOneGetOne: true} : {}),
     ...(imageUrl ? {imageUrl} : {}),
     stock: product.stock,
     storeId: store.id,
@@ -76,13 +78,12 @@ export function setLineQuantity(items: CartItem[], key: string, quantity: number
 }
 
 export function subtotalCents(items: CartItem[]): number {
-  return items.reduce((total, item) => total + toCents(item.price) * item.quantity, 0);
+  return items.reduce((total, item) => total + lineTotalCents(item), 0);
 }
 
-/* What sale prices take off this cart. */
+/* What sales take off this cart. */
 export function savingsCents(items: CartItem[]): number {
-  return items.reduce((total, {price, originalPrice, quantity}) =>
-    total + Math.max(toCents(originalPrice ?? price) - toCents(price), 0) * quantity, 0);
+  return items.reduce((total, item) => total + usualLineTotalCents(item) - lineTotalCents(item), 0);
 }
 
 /* Before tax and tip. Without an address, the delivery fee isn't known yet. */
@@ -142,18 +143,20 @@ export function refreshCart(
     }
     const price = promotionService.getDiscountedPrice(product.price, product.promotion);
     const extra = toCents(choicesExtraPrice(choices));
-    const {originalPrice: _old, size: _size, choices: _choices, ...rest} = item;
+    const {originalPrice: _old, buyOneGetOne: wasBuyOneGetOne, size: _size, choices: _choices, ...rest} = item;
     const updated: CartItem = {
       ...rest,
       name: product.name,
       price: (toCents(price) + extra) / 100,
       ...(price < product.price ? {originalPrice: (toCents(product.price) + extra) / 100} : {}),
+      ...(promotionService.isBuyOneGetOne(product.promotion) ? {buyOneGetOne: true} : {}),
       stock: product.stock,
       ...(product.size?.value && product.size.unit ? {size: product.size} : {}),
       ...(choices.length ? {choices} : {}),
       quantity: Math.min(item.quantity, maxQuantity(product)),
     };
     if (toCents(updated.price) !== toCents(item.price)) changes.push(`The price of ${item.name} changed.`);
+    if (wasBuyOneGetOne && !updated.buyOneGetOne) changes.push(`"Buy 1, get 1 free" ended for ${item.name}.`);
     if (updated.quantity !== item.quantity) changes.push(`Only ${updated.quantity} of ${item.name} left.`);
     return [updated];
   });

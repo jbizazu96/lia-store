@@ -1,3 +1,4 @@
+import {freeQuantity, lineTotal} from "@shared/product/lineTotal";
 import {cartLineKey, type CartItem} from "@shared/types/cart";
 import {formatMoney} from "@shared/utils/formatMoney";
 import {formatProductName} from "@shared/utils/productDisplay";
@@ -31,9 +32,10 @@ export function OrderItems({items, onEdit}: {items: CartItem[]; onEdit: () => vo
                 <Text style={styles.count}>{item.quantity} × </Text>{formatProductName(item.name)}
               </Text>
               {details ? <Text style={styles.detail} numberOfLines={2}>{details}</Text> : null}
+              {freeQuantity(item) ? <Text style={styles.free}>{freeQuantity(item)} free</Text> : null}
               {item.specialInstructions ? <Text style={styles.detail}>Note: {item.specialInstructions}</Text> : null}
             </View>
-            <Text style={styles.price}>{formatMoney(item.price * item.quantity)}</Text>
+            <Text style={styles.price}>{formatMoney(lineTotal(item))}</Text>
           </View>
         );
       })}
@@ -50,5 +52,6 @@ const styles = StyleSheet.create({
   name: {fontSize: 15, lineHeight: 20, fontWeight: "600", color: colors.text},
   count: {fontWeight: "800"},
   detail: {fontSize: 14, lineHeight: 19, color: colors.muted},
+  free: {fontSize: 14, lineHeight: 19, fontWeight: "700", color: colors.green},
   price: {fontSize: 15, lineHeight: 20, fontWeight: "700", color: colors.text},
 });

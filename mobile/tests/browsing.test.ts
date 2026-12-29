@@ -13,7 +13,7 @@ import type {MenuOptionGroup} from "@shared/types/optionGroup";
 import type {Product} from "@shared/types/product";
 import type {Store} from "@shared/types/store";
 import {normalizeSearchTerm} from "@shared/utils/searchTerm";
-import {homeCategories, nextMoment, notEnded, outsideDates, promotionRows, storeHighlights, storePicks, storePictures} from "@/utils/home";
+import {homeCategories, nextMoment, notEnded, outsideDates, promotionRows, salesNear, storeHighlights, storePicks, storePictures} from "@/utils/home";
 import {linkTarget} from "@/utils/links";
 import {menuSections} from "@/utils/restaurant";
 import {suggestionRows} from "@/utils/suggestions";
@@ -141,8 +141,8 @@ describe("Home", () => {
   });
 
   it("mixes categories in a store's row and leaves out what is sold out", () => {
-    expect(storeHighlights(market).map(({id}) => id)).toEqual(["palm", "okra", "yam"]);
-    expect(storeHighlights(kitchen).map(({id}) => id)).toEqual(["egusi", "salad", "attieke"]);
+    expect(storeHighlights({...market, onSale: []}).map(({id}) => id)).toEqual(["palm", "okra", "yam"]);
+    expect(storeHighlights({...kitchen, onSale: []}).map(({id}) => id)).toEqual(["egusi", "salad", "attieke"]);
   });
 
   it("gives every store its own products in a random order that a refresh keeps", () => {
@@ -273,10 +273,37 @@ describe("suggestions below a product", () => {
     const [s1, s2] = [item("s1", "b", sale), item("s2", "c", sale)];
     const bogo = item("bogo", "c", {promotion: {type: "bogo"}});
     expect(rows(a1, [group("a", [a1, a2, a3]), group("b", [s1, b1]), group("c", [s2, c1, bogo])]))
-      .toEqual(["More in A: a2 a3", "On sale at this store: s1 s2", "More from this store: b1 c1 bogo"]);
+      .toEqual(["More in A: a2 a3", "On sale at this store: s1 s2 bogo", "More from this store: b1 c1"]);
+  });
+  it("show a sale product the categories' samples don't have", () => {
+    const [s1, s2] = [item("s1", "b", sale), item("s2", "b", sale)];
+    expect(suggestionRows(a1, [group("a", [a1, a2, a3])], [s1, s2])[1].products).toEqual([s1, s2]);
   });
   it("leave out a row with one product", () => {
     expect(rows(a1, [group("a", [a1, a2])])).toEqual([]);
     expect(rows(a1, [group("a", [a1, a2]), group("b", [b1])])).toEqual(["More from this store: b1 a2"]);
+  });
+});
+
+describe("sales near the customer", () => {
+  const onSale = (id: string, storeId: string, extra: Partial<Product> = {}) => ({
+    id, storeId, name: id, price: 10, stock: 5, isAvailable: true, imageStatus: "ready",
+    promotion: {type: "discount", discountPercentage: 20}, ...extra,
+  }) as Product;
+  const catalog = (id: string, products: Product[]) => ({store: {id, name: id} as Store, categories: [], onSale: products});
+
+  it("take turns between stores and leave out what is sold out or over", () => {
+    const over = {type: "discount", discountPercentage: 20, endsAt: "2020-01-01T00:00:00.000Z"} as Product["promotion"];
+    const found = salesNear([
+      catalog("a", [onSale("a1", "a"), onSale("a2", "a"), onSale("a3", "a", {stock: 0})]),
+      catalog("b", [onSale("b1", "b"), onSale("b2", "b", {promotion: over})]),
+      catalog("c", []),
+    ]);
+    expect(found.map(({product, store}) => `${store.id}:${product.id}`)).toEqual(["a:a1", "b:b1", "a:a2"]);
+  });
+
+  it("come first on a restaurant's menu", () => {
+    expect(menuSections([], [onSale("a1", "a")])).toMatchObject([{title: "On sale", rail: true}]);
+    expect(menuSections([], [])).toEqual([]);
   });
 });

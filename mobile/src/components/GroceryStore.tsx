@@ -1,4 +1,5 @@
 import {FlashList} from "@shopify/flash-list";
+import type {Product} from "@shared/types/product";
 import type {Store} from "@shared/types/store";
 import {useRouter} from "expo-router";
 import {useMemo, useState, type ReactElement} from "react";
@@ -16,13 +17,14 @@ import {homeCategories} from "@/utils/home";
 interface GroceryStoreProps {
   store: Store;
   categories: StoreCategory[];
+  onSale: Product[];
   /* Shown in place of products while there are none. */
   empty: ReactElement;
   refreshControl: ReactElement<RefreshControlProps>;
 }
 
 /* A grocery store: its banner on top, then its categories, and search floating below. */
-export function GroceryStore({store, categories, empty, refreshControl}: GroceryStoreProps) {
+export function GroceryStore({store, categories, onSale, empty, refreshControl}: GroceryStoreProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [solid, setSolid] = useState(false);
@@ -51,6 +53,7 @@ export function GroceryStore({store, categories, empty, refreshControl}: Grocery
           <>
             <StoreBanner store={store}/>
             {tiles.length ? <View style={styles.tiles}><CategoryTiles categories={tiles} icons/></View> : null}
+            {onSale.length ? <View style={styles.category}><ProductRail title="On sale" products={onSale}/></View> : null}
           </>
         )}
         ListEmptyComponent={empty}

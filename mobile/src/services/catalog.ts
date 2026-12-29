@@ -47,21 +47,31 @@ const previewKey = (storeId: string) => `store-preview:${storeId}`;
 
 export const forgetStorePreview = (storeId: string) => forget(previewKey(storeId));
 
-/* A store's categories, each with a few products. */
-export function getStorePreview(storeId: string): Promise<StoreCategory[]> {
+export interface StorePreview {
+  /* Each with a few products. */
+  categories: StoreCategory[];
+  /* A few products that are on sale today. */
+  onSale: Product[];
+}
+
+export function getStorePreview(storeId: string): Promise<StorePreview> {
   return cached(previewKey(storeId), PRODUCT_CACHE_MS, async () => {
-    const {categories} = await callFunction<{
+    const {categories, onSale} = await callFunction<{
       categories: (Omit<StoreCategory, "products"> & {products: RawProduct[]})[];
+      onSale?: RawProduct[];
     }>("getCustomerStoreProductPreview", {storeId});
-    return categories
-      .map((category) => ({...category, products: toProducts(category.products)}))
-      .filter((category) => category.productCount > 0);
+    return {
+      categories: categories
+        .map((category) => ({...category, products: toProducts(category.products)}))
+        .filter((category) => category.productCount > 0),
+      onSale: toProducts(onSale ?? []),
+    };
   });
 }
 
 /* The same, kept longer, for pages that only need pictures. */
 export function getStorePictureCatalog(storeId: string): Promise<StoreCategory[]> {
-  return cached(`store-pictures:${storeId}`, PICTURE_CACHE_MS, () => getStorePreview(storeId));
+  return cached(`store-pictures:${storeId}`, PICTURE_CACHE_MS, async () => (await getStorePreview(storeId)).categories);
 }
 
 export interface ProductCursor {

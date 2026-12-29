@@ -1,4 +1,5 @@
 import {FlashList, type FlashListRef} from "@shopify/flash-list";
+import type {Product} from "@shared/types/product";
 import type {Store} from "@shared/types/store";
 import {useRouter} from "expo-router";
 import {useMemo, useRef, useState, type ReactElement} from "react";
@@ -26,13 +27,14 @@ import {menuSections, type MenuSection} from "@/utils/restaurant";
 interface RestaurantStoreProps {
   store: Store;
   categories: StoreCategory[];
+  onSale: Product[];
   /* Shown in place of dishes while there are none. */
   empty: ReactElement;
   refreshControl: ReactElement<RefreshControlProps>;
 }
 
 /* A restaurant: its banner, delivery or pickup, then its menu with tabs to move through it. */
-export function RestaurantStore({store, categories, empty, refreshControl}: RestaurantStoreProps) {
+export function RestaurantStore({store, categories, onSale, empty, refreshControl}: RestaurantStoreProps) {
   const insets = useSafeAreaInsets();
   const space = useCartBarSpace();
   const [solid, setSolid] = useState(false);
@@ -40,7 +42,7 @@ export function RestaurantStore({store, categories, empty, refreshControl}: Rest
   const list = useRef<FlashListRef<MenuSection>>(null);
   /* After a tap the tapped tab stays chosen until the page is moved by hand. */
   const tapped = useRef(false);
-  const sections = useMemo(() => menuSections(categories), [categories]);
+  const sections = useMemo(() => menuSections(categories, onSale), [categories, onSale]);
   const covered = insets.top + STORE_BAR + SECTION_TABS;
 
   function follow({nativeEvent: {contentOffset, contentSize, layoutMeasurement}}: NativeSyntheticEvent<NativeScrollEvent>) {

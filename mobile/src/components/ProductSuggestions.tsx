@@ -12,7 +12,7 @@ export function ProductSuggestions({product}: {product: Product}) {
   const router = useRouter();
   const {storeId} = product;
   const {data} = useLoad(`suggestions ${storeId}`, () => getStorePreview(storeId));
-  const rows = useMemo(() => data ? suggestionRows(product, data) : [], [data, product]);
+  const rows = useMemo(() => data ? suggestionRows(product, data.categories, data.onSale) : [], [data, product]);
   if (!rows.length) return null;
   return (
     <View style={styles.rows}>

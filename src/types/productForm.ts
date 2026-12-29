@@ -13,10 +13,6 @@
 */
 
 import type {ItemMenuOption, ItemOptionSettings} from "./optionGroup";
-import type {
-  Promotion,
-} from "@/types/promotion";
-
 /*
 |--------------------------------------------------------------------------
 | Product Size
@@ -61,8 +57,6 @@ export interface ProductFormData {
   featured: boolean;
 
   size: ProductSize | null;
-
-  promotion: Promotion | null;
 
   /* Restaurant menu items only. */
   optionGroupIds: string[];

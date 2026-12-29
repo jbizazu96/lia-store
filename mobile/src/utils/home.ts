@@ -1,3 +1,4 @@
+import {promotionService} from "@shared/product/promotionService";
 import {getProductImageUrl} from "@shared/product/productImageSelector";
 import type {HomePromotion, TopCardDates} from "@shared/types/homePromotion";
 import type {Product} from "@shared/types/product";
@@ -9,10 +10,11 @@ const RAIL_LENGTH = 12;
 const SHORT_NAME = 24;
 const PICKS_LENGTH = 12;
 
-/* What one store sells: each category with a few products. */
+/* What one store sells: each category with a few products, and what is on sale. */
 export interface StoreCatalog {
   store: Store;
   categories: StoreCategory[];
+  onSale: Product[];
 }
 
 export interface HomeCategory {
@@ -23,7 +25,7 @@ export interface HomeCategory {
 }
 
 /* The same category from every store as one, the fullest first. */
-export function homeCategories(catalogs: StoreCatalog[]): HomeCategory[] {
+export function homeCategories(catalogs: Pick<StoreCatalog, "store" | "categories">[]): HomeCategory[] {
   const found = new Map<string, HomeCategory>();
   for (const {store, categories} of catalogs) {
     for (const category of categories) {
@@ -44,8 +46,20 @@ export function homeCategories(catalogs: StoreCatalog[]): HomeCategory[] {
 
 export const storeHighlights = ({categories}: StoreCatalog): Product[] => mixedProducts(categories).slice(0, RAIL_LENGTH);
 
+/* What the stores have on sale, taking turns so one store doesn't fill the row. */
+export function salesNear(catalogs: StoreCatalog[]): {product: Product; store: Store}[] {
+  const stores = new Map(catalogs.map(({store}) => [store.id, store]));
+  return mixedProducts(catalogs.map(({onSale}) => ({products: onSale})))
+    .filter((product) => promotionService.getOffer(product))
+    .slice(0, RAIL_LENGTH)
+    .flatMap((product) => {
+      const store = stores.get(product.storeId);
+      return store ? [{product, store}] : [];
+    });
+}
+
 /* A mix of the categories' products: the first of each, then the second. */
-export function mixedProducts(categories: StoreCategory[]): Product[] {
+export function mixedProducts(categories: Pick<StoreCategory, "products">[]): Product[] {
   const lists = categories.map(({products}) => products.filter(isPurchasable));
   const longest = Math.max(0, ...lists.map(({length}) => length));
   return Array.from({length: longest}, (_, index) => lists.flatMap((list) => list[index] ?? []))
@@ -65,7 +79,7 @@ function scatter(text: string): number {
  * once. The same seed gives the same order, so a refresh doesn't change the
  * picture a customer is looking at.
  */
-export function storePicks(catalogs: StoreCatalog[], seed: string): {store: Store; products: Product[]}[] {
+export function storePicks(catalogs: Pick<StoreCatalog, "store" | "categories">[], seed: string): {store: Store; products: Product[]}[] {
   return catalogs.flatMap(({store, categories}) => {
     const byPicture = new Map<string, Product>();
     for (const product of categories.flatMap((category) => category.products)) {

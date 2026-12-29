@@ -7,12 +7,14 @@ import {GUTTER} from "@/theme";
 interface ProductRailProps {
   title: string;
   products: Product[];
-  action: string;
-  onPress: () => void;
+  action?: string;
+  onPress?: () => void;
+  /* A line below a product's name in place of its size, such as its store. */
+  noteFor?: (product: Product) => string;
 }
 
 /* A titled row of products to swipe through. */
-export function ProductRail({title, products, action, onPress}: ProductRailProps) {
+export function ProductRail({title, products, action, onPress, noteFor}: ProductRailProps) {
   return (
     <View>
       <Heading title={title} action={action} onPress={onPress}/>
@@ -20,7 +22,7 @@ export function ProductRail({title, products, action, onPress}: ProductRailProps
         horizontal
         data={products}
         keyExtractor={(product) => product.id}
-        renderItem={({item}) => <ProductCard product={item} width={150}/>}
+        renderItem={({item}) => <ProductCard product={item} width={150} note={noteFor?.(item)}/>}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.products}
       />

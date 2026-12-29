@@ -2,6 +2,7 @@ import {onSchedule} from "firebase-functions/v2/scheduler";
 import {runAll} from "../common/documentTasks";
 import {deliverySyncService} from "../delivery/deliverySyncService";
 import {carrierSyncService} from "../services/shipday/carrierSyncService";
+import {runDueStoreSales} from "../services/storeSales";
 import {endHomePromotions} from "./endHomePromotions";
 
 /*
@@ -9,7 +10,8 @@ import {endHomePromotions} from "./endHomePromotions";
  * location, photo) every second minute, from Shipday. A delivery's new status
  * then notifies the customer through onOrderChange. Open order pages check
  * their own delivery sooner; see callable/refreshDelivery.ts.
- * It is LIA's only timer that runs every minute, so it also ends promotions.
+ * It is LIA's only timer that runs every minute, so it also ends
+ * promotions and looks after the sales of stores.
  */
 export const syncShipday = onSchedule(
   {
@@ -23,6 +25,7 @@ export const syncShipday = onSchedule(
     {name: "deliveries", run: () => deliverySyncService.syncActiveDeliveries()},
     {name: "delivery proof", run: () => deliverySyncService.retryMissingProofs()},
     {name: "ended promotions", run: () => endHomePromotions()},
+    {name: "store sales", run: () => runDueStoreSales()},
     ...(new Date(scheduleTime).getUTCMinutes() % 2 === 0
       ? [{name: "drivers", run: () => carrierSyncService.syncApprovedDrivers()}]
       : []),

@@ -54,27 +54,3 @@ export const PRODUCT_SIZE_UNITS = [
     label: "Box",
   },
 ] as const;
-
-/*
-|--------------------------------------------------------------------------
-| Promotion Types
-|--------------------------------------------------------------------------
-|
-| These values match the shared Promotion domain model.
-|
-*/
-
-export const PRODUCT_PROMOTION_TYPES = [
-  {
-    value: "discount",
-    label: "Discount",
-  },
-  {
-    value: "bogo",
-    label: "Buy One Get One",
-  },
-  {
-    value: "free_shipping",
-    label: "Free Shipping",
-  },
-] as const;

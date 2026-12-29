@@ -25,7 +25,6 @@ import {
   Gift,
   Percent,
   Tag,
-  Truck,
 } from "lucide-react";
 
 import { promotionService } from "@/services/promotion/promotionService";
@@ -45,11 +44,6 @@ const promoThemes = {
     gradient: "from-violet-600 via-purple-600 to-fuchsia-600",
     accent: "bg-fuchsia-300/35",
     icon: Gift,
-  },
-  free_shipping: {
-    gradient: "from-sky-500 via-blue-600 to-indigo-600",
-    accent: "bg-cyan-300/35",
-    icon: Truck,
   },
 } as const;
 

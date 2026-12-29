@@ -22,7 +22,7 @@ export interface SuggestionRow {
  * everything. The store's fullest categories fill in for a missing row. No
  * product comes twice, and nothing that is sold out.
  */
-export function suggestionRows(product: Pick<Product, "id" | "category">, categories: StoreCategory[]): SuggestionRow[] {
+export function suggestionRows(product: Pick<Product, "id" | "category">, categories: StoreCategory[], onSale: Product[] = []): SuggestionRow[] {
   const used = new Set([product.id]);
   const rows: SuggestionRow[] = [];
   const add = (row: SuggestionRow) => {
@@ -39,7 +39,7 @@ export function suggestionRows(product: Pick<Product, "id" | "category">, catego
   add({
     id: "sale",
     title: "On sale at this store",
-    products: categories.flatMap(({products}) => products).filter(({price, promotion}) => promotionService.getDiscountedPrice(price, promotion) < price),
+    products: [...onSale, ...categories.flatMap(({products}) => products)].filter((item) => promotionService.getOffer(item)),
   });
   const others = categories.filter((category) => category !== own).sort((first, second) => second.productCount - first.productCount);
   for (const category of others) {

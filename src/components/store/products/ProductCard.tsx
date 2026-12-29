@@ -52,7 +52,7 @@ export function ProductCard({
   const editHref = `/store/products/${product.id}`;
   const salePrice = promotionService.getDiscountedPrice(product.price, product.promotion);
   const isOnSale = salePrice < product.price;
-  const hasPromotion = promotionService.isActive(product.promotion);
+  const offer = promotionService.getOffer(product);
   const isOutOfStock = product.stock <= 0;
   const isLowStock = !isOutOfStock && product.stock <= (product.lowStockThreshold ?? 10);
   const optionCount = wording.countsStock ? 0 : product.optionGroupIds?.length ?? 0;
@@ -89,9 +89,7 @@ export function ProductCard({
         {readOnly ? photo : <Link href={editHref} tabIndex={-1} aria-hidden="true" className="absolute inset-0">{photo}</Link>}
         <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex flex-wrap gap-1">
           {!product.isAvailable && <span className={`${badgeClass} bg-slate-800 text-white`}>Inactive</span>}
-          {hasPromotion
-            ? <span className={`${badgeClass} bg-orange-600 text-white`}>{promotionService.getLabel(product.promotion)}</span>
-            : isOnSale && <span className={`${badgeClass} bg-orange-600 text-white`}>Sale</span>}
+          {offer && <span className={`${badgeClass} bg-orange-600 text-white`}>{offer}</span>}
           {imageFailed && <span className={`${badgeClass} bg-red-600 text-white`}>Image failed</span>}
           {imageProcessing && <span className={`${badgeClass} bg-slate-100 text-slate-700`}>Image processing</span>}
         </div>

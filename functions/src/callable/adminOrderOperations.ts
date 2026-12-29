@@ -108,7 +108,7 @@ export const getAdminOrder = onCall({region: "us-central1"}, async (request) => 
   if (!snapshot.exists || snapshot.data()?.checkoutStatus !== "confirmed") throw new Error("The paid order was not found.");
   const data = snapshot.data() ?? {}; const store = record(data.store); const customer = record(data.customer);
   const delivery = record(data.delivery); const address = record(delivery.address); const shipday = record(data.shipday); const payment = record(data.payment);
-  const items = Array.isArray(data.items) ? data.items.map((value) => { const item = record(value); return {name: text(item.name) || "Product", quantity: number(item.quantity), unitPriceAmount: money(item.unitPriceAmount), lineTotalAmount: money(item.lineTotalAmount)}; }) : [];
+  const items = Array.isArray(data.items) ? data.items.map((value) => { const item = record(value); return {name: text(item.name) || "Product", quantity: number(item.quantity), unitPriceAmount: money(item.unitPriceAmount), freeQuantity: number(item.freeQuantity), lineTotalAmount: money(item.lineTotalAmount)}; }) : [];
   const history = Array.isArray(data.statusHistory) ? data.statusHistory.map((value) => { const item = record(value); return {status: text(item.status), timestamp: date(item.timestamp), note: text(item.note) || null}; }) : [];
   return {
     ...listItem(snapshot as FirebaseFirestore.QueryDocumentSnapshot),

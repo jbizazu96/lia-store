@@ -19,6 +19,7 @@ import {
   HttpsError,
   onCall,
 } from "firebase-functions/v2/https";
+import {isSaleOn} from "../payment/pricing/productSale";
 import {normalizeCatalogSearchText} from "../services/catalog/catalogSearchTokens";
 
 if (admin.apps.length === 0) {
@@ -30,6 +31,8 @@ const DEFAULT_PRODUCT_PAGE_SIZE = 60;
 const MAXIMUM_PRODUCT_PAGE_SIZE = 100;
 const STORE_PREVIEW_PRODUCTS_PER_CATEGORY = 10;
 const MAXIMUM_STORE_PREVIEW_CATEGORIES = 50;
+const STORE_PREVIEW_SALE_PRODUCTS = 20;
+const MAXIMUM_PROMOTED_PRODUCTS = 60;
 
 function pageSize(value: unknown): number {
   const requested = typeof value === "number" ? Math.floor(value) : 0;
@@ -200,6 +203,14 @@ export const getCustomerStoreProductPreview = onCall(
       throw new HttpsError("not-found", "This store is not available.");
     }
 
+    /* Coming sales are in it too, so only those that are on today are sent. */
+    const promoted = db.collection("productPublicProfiles")
+      .where("storeId", "==", storeId)
+      .where("isAvailable", "==", true)
+      .where(new admin.firestore.FieldPath("promotion", "type"), "in", ["discount", "bogo"])
+      .limit(MAXIMUM_PROMOTED_PRODUCTS)
+      .get();
+
     const previews = await Promise.all(categories.docs.map(async (category) => {
       const products = db.collection("productPublicProfiles")
         .where("storeId", "==", storeId)
@@ -228,6 +239,10 @@ export const getCustomerStoreProductPreview = onCall(
 
     return {
       categories: previews.filter((category) => category.productCount > 0),
+      onSale: (await promoted).docs
+        .filter((product) => number(product.get("stock")) > 0 && isSaleOn(product.get("promotion")))
+        .slice(0, STORE_PREVIEW_SALE_PRODUCTS)
+        .map((product) => publicProduct(product.id, product.data(), store.data()?.storeKind)),
       previewLimit: STORE_PREVIEW_PRODUCTS_PER_CATEGORY,
     };
   },

@@ -1,4 +1,5 @@
 import Image from "next/image";
+import {orderLineTotal} from "@/services/product/lineTotal";
 import {Package} from "lucide-react";
 import type {StoreWording} from "@/config/storeWording";
 import type {OrderItem} from "@/types/order";
@@ -52,9 +53,9 @@ export function OrderItems({items, wording}: OrderItemsProps) {
                     <span className="font-semibold">Customer note:</span> {item.specialInstructions}
                   </p>
                 )}
-                <p className="mt-1 text-sm tabular-nums text-slate-500">{formatMoney(item.price || 0)} each</p>
+                <p className="mt-1 text-sm tabular-nums text-slate-500">{formatMoney(item.price || 0)} each{item.freeQuantity ? ` · ${item.freeQuantity} free` : ""}</p>
               </div>
-              <p className="shrink-0 font-semibold tabular-nums text-slate-900">{formatMoney((item.price || 0) * quantity)}</p>
+              <p className="shrink-0 font-semibold tabular-nums text-slate-900">{formatMoney(orderLineTotal(item))}</p>
             </li>
           );
         })}

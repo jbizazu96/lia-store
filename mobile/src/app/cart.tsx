@@ -1,3 +1,4 @@
+import {freeQuantity, lineTotalCents, nextIsFree, usualLineTotalCents} from "@shared/product/lineTotal";
 import {cartLineKey, type CartItem} from "@shared/types/cart";
 import {formatMoney} from "@shared/utils/formatMoney";
 import {formatProductName} from "@shared/utils/productDisplay";
@@ -142,7 +143,9 @@ function CartRow({item, onQuantity}: {item: CartItem; onQuantity: (quantity: num
   const name = formatProductName(item.name);
   const size = item.size ? `${item.size.value} ${item.size.unit}` : "";
   const details = [size, item.quantity > 1 ? `${formatMoney(item.price)} each` : ""].filter(Boolean).join("  ·  ");
-  const onSale = item.originalPrice !== undefined && item.originalPrice > item.price;
+  const total = lineTotalCents(item);
+  const usual = usualLineTotalCents(item);
+  const free = freeQuantity(item);
   return (
     <View style={styles.row}>
       <ProductTile imageUrl={item.imageUrl} size={76}/>
@@ -151,10 +154,15 @@ function CartRow({item, onQuantity}: {item: CartItem; onQuantity: (quantity: num
         {details ? <Text style={styles.detail}>{details}</Text> : null}
         {item.choices?.length ? <Text style={styles.detail}>{item.choices.map((choice) => choice.name).join(", ")}</Text> : null}
         {item.specialInstructions ? <Text style={styles.detail}>Note: {item.specialInstructions}</Text> : null}
+        {item.buyOneGetOne ? (
+          <Text style={styles.offer}>
+            {nextIsFree(item) ? "Buy 1, get 1 free: add 1 more, it's free" : `Buy 1, get 1 free${free ? `: ${free} free` : ""}`}
+          </Text>
+        ) : null}
         <View style={styles.bottom}>
           <View>
-            <Text style={[styles.price, onSale && styles.sale]}>{formatMoney(item.price * item.quantity)}</Text>
-            {onSale ? <Text style={styles.old}>{formatMoney((item.originalPrice ?? 0) * item.quantity)}</Text> : null}
+            <Text style={[styles.price, total < usual && styles.sale]}>{formatMoney(total / 100)}</Text>
+            {total < usual ? <Text style={styles.old}>{formatMoney(usual / 100)}</Text> : null}
           </View>
           <QuantityStepper
             name={name}
@@ -187,6 +195,7 @@ const styles = StyleSheet.create({
   info: {flex: 1, gap: 2},
   name: {fontSize: 16, lineHeight: 21, fontWeight: "600", color: colors.text},
   detail: {fontSize: 14, lineHeight: 19, color: colors.muted},
+  offer: {fontSize: 14, lineHeight: 19, fontWeight: "700", color: colors.primary},
   bottom: {flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 4},
   price: {fontSize: 17, lineHeight: 22, fontWeight: "800", color: colors.text},
   sale: {color: colors.red},

@@ -43,7 +43,8 @@ export default function StoreScreen() {
   return (
     <Page
       store={store}
-      categories={data ?? []}
+      categories={data?.categories ?? []}
+      onSale={data?.onSale ?? []}
       empty={empty}
       refreshControl={(
         <RefreshControl

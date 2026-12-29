@@ -1,5 +1,6 @@
 "use client";
 
+import {lineTotal} from "@/services/product/lineTotal";
 import {
   use,
   useEffect,
@@ -20,7 +21,6 @@ import {
   Plus,
   ShoppingBag,
   Trash2,
-  Truck,
   X,
 } from "lucide-react";
 
@@ -359,14 +359,10 @@ export default function ProductPage({ params }: ProductPageProps) {
     : null;
   const PromotionIcon = activePromotion?.type === "bogo"
     ? Gift
-    : activePromotion?.type === "free_shipping"
-      ? Truck
-      : Percent;
+    : Percent;
   const promotionColors = activePromotion?.type === "bogo"
     ? "border-violet-200 bg-violet-50 text-violet-800"
-    : activePromotion?.type === "free_shipping"
-      ? "border-blue-200 bg-blue-50 text-blue-800"
-      : "border-rose-200 bg-rose-50 text-rose-800";
+    : "border-rose-200 bg-rose-50 text-rose-800";
 
   const changeImage = (direction: -1 | 1) => {
     if (galleryImages.length < 2) return;
@@ -396,6 +392,7 @@ export default function ProductPage({ params }: ProductPageProps) {
         discountedPrice < target.price
           ? target.price
           : undefined,
+      buyOneGetOne: promotionService.isBuyOneGetOne(target.promotion),
       imageUrl: productImageSelector.getUrl(target, "card"),
       storeId: store.id,
       storeName: store.name,
@@ -503,6 +500,7 @@ export default function ProductPage({ params }: ProductPageProps) {
           discountedPrice < product.price
             ? Math.round((product.price + choicesPrice) * 100) / 100
             : undefined,
+      buyOneGetOne: promotionService.isBuyOneGetOne(product.promotion),
         imageUrl: productImageSelector.getUrl(product, "card"),
         storeId: store.id,
         storeName: store.name,
@@ -826,7 +824,7 @@ export default function ProductPage({ params }: ProductPageProps) {
               : isRestaurant
                 ? missingGroups.length > 0
                   ? "Choose required options"
-                  : `Add to cart · $${(unitPrice * selectedQuantity).toFixed(2)}`
+                  : `Add to cart · $${lineTotal({price: unitPrice, quantity: selectedQuantity, choices: pickedChoices, buyOneGetOne: promotionService.isBuyOneGetOne(product.promotion)}).toFixed(2)}`
                 : "Add to cart"}
           </button>
         </div>

@@ -6,6 +6,7 @@
   ✅ Shows loading state while cart is being loaded from Firestore.
 */
 
+import {nextIsFree} from "@/services/product/lineTotal";
 import {
   useCartPricing,
 } from "@/hooks/useCartPricing";
@@ -423,6 +424,11 @@ export default function CartPage() {
                         {item.size && item.size.value > 0 && (
                           <p className="text-xs leading-4 text-gray-500">
                             {item.size.value}{item.size.unit}
+                          </p>
+                        )}
+                        {item.buyOneGetOne && (
+                          <p className="text-xs font-semibold text-orange-700">
+                            Buy 1, get 1 free{nextIsFree(item) ? ": add 1 more, it's free" : ""}
                           </p>
                         )}
                         <CartLineChoices

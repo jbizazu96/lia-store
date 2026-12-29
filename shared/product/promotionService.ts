@@ -54,6 +54,12 @@ export const promotionService = {
         return false;
       }
 
+      /* Stores could once pick "Free Delivery", which checkout never gave. */
+
+      if (promotion.type !== "discount" && promotion.type !== "bogo") {
+        return false;
+      }
+
       /*
       * Invalid date strings should not accidentally activate a promotion.
       */
@@ -125,10 +131,7 @@ export const promotionService = {
       return "Discount";
 
       case "bogo":
-        return "Buy One Get One";
-
-      case "free_shipping":
-        return "Free Delivery";
+        return "Buy 1, get 1 free";
 
       default:
         return "";
@@ -151,20 +154,24 @@ export const promotionService = {
       return price;
     }
 
-    let discountedPrice = price;
+    const discountedPrice = promotion.discountPercentage && promotion.discountPercentage > 0
+      ? price * (1 - promotion.discountPercentage / 100)
+      : price - Math.max(promotion.discountAmount ?? 0, 0);
+    const cents = Math.round(discountedPrice * 100);
 
-    if (
-      typeof promotion.discountPercentage === "number" &&
-      promotion.discountPercentage > 0
-    ) {
-      discountedPrice = price * (1 - Math.min(promotion.discountPercentage, 100) / 100);
-    } else if (
-      typeof promotion.discountAmount === "number" &&
-      promotion.discountAmount > 0
-    ) {
-      discountedPrice = price - promotion.discountAmount;
-    }
+    /* A discount as large as the price is a mistake, so it is ignored. */
+    return cents > 0 ? cents / 100 : price;
+  },
 
-    return Math.round(Math.max(0, discountedPrice) * 100) / 100;
+  /** Every second one is free. */
+  isBuyOneGetOne(promotion: Promotion | null | undefined): boolean {
+    return promotion?.type === "bogo" && this.isActive(promotion);
+  },
+
+  /** What a sale does to this product today, in a few words. Empty without one. */
+  getOffer({price, promotion}: {price: number; promotion?: Promotion | null}): string {
+    return this.isBuyOneGetOne(promotion) || this.getDiscountedPrice(price, promotion) < price
+      ? this.getLabel(promotion)
+      : "";
   },
 };

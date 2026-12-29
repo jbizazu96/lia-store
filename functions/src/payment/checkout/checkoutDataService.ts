@@ -31,6 +31,7 @@
 | again when payment succeeds.
 */
 
+import {productSale, saleLine} from "../pricing/productSale";
 import {
   getFirestore,
   type DocumentData,
@@ -211,84 +212,6 @@ function dollarsToCents(
   }
 
   return amount;
-}
-
-
-/*
-  Get the trusted discounted price from the product document.
-
-  Cart prices are intentionally never trusted for payment. This mirrors the
-  customer promotion rules while using the current Firestore product data.
-*/
-function getTrustedDiscountedUnitPriceAmount(
-  price: number,
-  promotion: unknown,
-  originalUnitPriceAmount: number
-): number {
-  if (
-    !promotion ||
-    typeof promotion !== "object"
-  ) {
-    return originalUnitPriceAmount;
-  }
-
-  const data =
-    promotion as Record<string, unknown>;
-
-  if (
-    data.type !== "discount" ||
-    data.isActive === false
-  ) {
-    return originalUnitPriceAmount;
-  }
-
-  const now = Date.now();
-
-  for (const fieldName of ["startsAt", "endsAt"] as const) {
-    const value = data[fieldName];
-
-    if (value === null || value === undefined) {
-      continue;
-    }
-
-    if (typeof value !== "string") {
-      return originalUnitPriceAmount;
-    }
-
-    const time = Date.parse(value);
-
-    if (
-      Number.isNaN(time) ||
-      (fieldName === "startsAt" && now < time) ||
-      (fieldName === "endsAt" && now > time)
-    ) {
-      return originalUnitPriceAmount;
-    }
-  }
-
-  let discountedPrice = price;
-
-  if (
-    typeof data.discountPercentage === "number" &&
-    Number.isFinite(data.discountPercentage) &&
-    data.discountPercentage > 0
-  ) {
-    discountedPrice =
-      price *
-      (1 - Math.min(data.discountPercentage, 100) / 100);
-  } else if (
-    typeof data.discountAmount === "number" &&
-    Number.isFinite(data.discountAmount) &&
-    data.discountAmount > 0
-  ) {
-    discountedPrice =
-      price - data.discountAmount;
-  }
-
-  return Math.max(
-    0,
-    Math.round(discountedPrice * 100)
-  );
 }
 
 
@@ -636,19 +559,17 @@ function mapTrustedItem(
     }
   }
 
-  const baseUnitPriceAmount =
-    getTrustedDiscountedUnitPriceAmount(
-      product.price,
-      product.promotion,
-      originalUnitPriceAmount
-    );
+  /*
+    Cart prices are never trusted: the sale comes from the saved product.
+  */
+  const sale =
+    productSale(product.price, product.promotion);
 
   const unitPriceAmount =
-    baseUnitPriceAmount + extraAmount;
+    sale.unitAmount + extraAmount;
 
-  const lineTotalAmount =
-    unitPriceAmount *
-    input.quantity;
+  const {freeQuantity, lineTotalAmount} =
+    saleLine(sale, extraAmount, input.quantity);
 
   if (
     !Number.isSafeInteger(lineTotalAmount)
@@ -681,11 +602,13 @@ function mapTrustedItem(
     unitPriceAmount,
 
     originalUnitPriceAmount:
-      baseUnitPriceAmount < originalUnitPriceAmount
+      sale.unitAmount < originalUnitPriceAmount
         ? originalUnitPriceAmount + extraAmount
         : undefined,
 
     quantity: input.quantity,
+
+    ...(freeQuantity > 0 ? {freeQuantity} : {}),
 
     lineTotalAmount,
 

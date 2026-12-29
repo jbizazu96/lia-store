@@ -31,6 +31,7 @@ if (admin.apps.length === 0) {
 const db = getFirestore("default");
 const CART_EXPIRY_HOURS = 48;
 import {MENU_OPTION_LIMITS} from "../common/storeKinds";
+import {productSale} from "../payment/pricing/productSale";
 import {
   OPTION_ID_PATTERN,
   cartLineId,
@@ -47,6 +48,7 @@ export interface CustomerCartItem {
   name: string;
   price: number;
   originalPrice?: number;
+  buyOneGetOne?: boolean;
   imageUrl?: string;
   quantity: number;
   stock?: number;
@@ -240,6 +242,7 @@ function normalizeCartItem(value: unknown): CustomerCartItem {
     ...(originalPrice !== undefined
       ? { originalPrice: Math.round(originalPrice * 100) / 100 }
       : {}),
+    ...(item.buyOneGetOne === true ? {buyOneGetOne: true} : {}),
     ...(optionalString(item.imageUrl, 4_000)
       ? { imageUrl: optionalString(item.imageUrl, 4_000) }
       : {}),
@@ -546,10 +549,15 @@ export const repeatCustomerOrder = onCall(
       const choicesPrice = lineChoices.reduce((total, choice) => total + Math.round(choice.price * 100), 0);
       const lineId = cartLineId(product.id, lineChoices, note);
 
+      const usualAmount = Math.round(Math.max(0, finiteNumber(data.price)) * 100);
+      const sale = productSale(usualAmount / 100, data.promotion);
+
       items.push({
         id: product.id,
         name,
-        price: (Math.round(Math.max(0, finiteNumber(data.price)) * 100) + choicesPrice) / 100,
+        price: (sale.unitAmount + choicesPrice) / 100,
+        ...(sale.unitAmount < usualAmount ? {originalPrice: (usualAmount + choicesPrice) / 100} : {}),
+        ...(sale.buyOneGetOne ? {buyOneGetOne: true} : {}),
         ...(optionalString(data.imageUrl, 4_000)
           ? { imageUrl: optionalString(data.imageUrl, 4_000) }
           : {}),

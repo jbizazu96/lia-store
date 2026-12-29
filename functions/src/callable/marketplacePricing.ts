@@ -1,10 +1,8 @@
 import * as admin from "firebase-admin";
 import {onCall} from "firebase-functions/v2/https";
 import {getFirestore} from "firebase-admin/firestore";
-import {
-  parseMarketplacePricingPolicy,
-  type MarketplacePricingPolicy,
-} from "../payment/pricing/marketplacePricingPolicy";
+import {parseMarketplacePricingPolicy} from "../payment/pricing/marketplacePricingPolicy";
+import {zonePolicy} from "../payment/pricing/zonePolicy";
 import {
   resolvePickupZoneDecision,
   resolveZonePricingDecision,
@@ -36,32 +34,6 @@ function storeIds(value: Record<string, unknown>): string[] {
     : typeof value.storeId === "string" && value.storeId.trim()
       ? [value.storeId.trim()]
       : [])];
-}
-
-function zonePolicy(
-  zone: FirebaseFirestore.DocumentSnapshot | undefined,
-  defaultPolicy: MarketplacePricingPolicy,
-): MarketplacePricingPolicy {
-  if (!zone?.exists || zone.get("isActive") !== true) return defaultPolicy;
-  const maximumRouteMiles = zone.get("maximumRouteMiles");
-  try {
-    const policy = parseMarketplacePricingPolicy(record(zone.get("pricingPolicy")));
-    return {
-      ...policy,
-      ...(typeof maximumRouteMiles === "number" ? {maxRadiusMiles: maximumRouteMiles} : {}),
-      pickupEnabled: defaultPolicy.pickupEnabled,
-      pickupMaximumDistanceMiles: defaultPolicy.pickupMaximumDistanceMiles,
-      pickupMinimumOrderCents: defaultPolicy.pickupMinimumOrderCents,
-      pickupPreparationMinutes: defaultPolicy.pickupPreparationMinutes,
-      pickupServiceFeeRate: defaultPolicy.pickupServiceFeeRate,
-      pickupMinimumServiceFeeCents: defaultPolicy.pickupMinimumServiceFeeCents,
-      pickupMaximumServiceFeeCents: defaultPolicy.pickupMaximumServiceFeeCents,
-    };
-  } catch {
-    return typeof maximumRouteMiles === "number"
-      ? {...defaultPolicy, maxRadiusMiles: maximumRouteMiles}
-      : defaultPolicy;
-  }
 }
 
 export const getMarketplacePricing = onCall({region: "us-central1"}, async (request) => {

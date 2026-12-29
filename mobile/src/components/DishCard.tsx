@@ -16,9 +16,7 @@ import {colors} from "@/theme";
 export const DishCard = memo(function DishCard({product, width}: {product: Product; width?: number}) {
   const router = useRouter();
   const soldOut = product.stock <= 0;
-  const offer = promotionService.isActive(product.promotion)
-    ? promotionService.getLabel(product.promotion)
-    : "";
+  const offer = promotionService.getOffer(product);
   const price = promotionService.getDiscountedPrice(product.price, product.promotion);
   const onSale = price < product.price;
   return (

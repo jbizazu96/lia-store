@@ -3,9 +3,9 @@
 | Customer Store Events
 |--------------------------------------------------------------------------
 |
-| Store marketing notices go only to customers who have already ordered from
-| that store. This avoids sending unrelated store activity to every customer
-| in the marketplace.
+| News about a store's products goes only to customers who already ordered
+| from it, and news about its sale to customers it can deliver to. This avoids
+| sending unrelated store activity to every customer in the marketplace.
 |
 */
 
@@ -14,6 +14,8 @@ import { getFirestore } from "firebase-admin/firestore";
 import { notificationService } from "../services/notificationService";
 import { notificationStore } from "../services/notificationStore";
 import type { NotificationPreference } from "../services/notificationService";
+
+const CUSTOMERS_AT_ONCE = 50;
 
 interface StoreCustomerNotification {
   storeId: string;
@@ -127,20 +129,30 @@ export class CustomerStoreEvents {
     });
   }
 
-  async newPromotion(
-    productId: string,
-    productName: string,
-    storeName: string,
-    promotionLabel: string
-  ): Promise<void> {
-    await this.notifyAllCustomers({
-      title: "New store promotion",
-      body: `${promotionLabel} on ${productName} at ${storeName}.`,
-      icon: "tag",
-      color: "orange",
-      deepLink: `/product/${productId}`,
-      preference: "promotions",
-    });
+  /* One message for a whole sale, to customers the store delivers to. */
+  async newStoreSale({customers, saleId, storeId, title, body}: {
+    customers: string[];
+    saleId: string;
+    storeId: string;
+    title: string;
+    body: string;
+  }): Promise<void> {
+    const deepLink = `/store/${storeId}`;
+    for (let start = 0; start < customers.length; start += CUSTOMERS_AT_ONCE) {
+      await Promise.allSettled(customers.slice(start, start + CUSTOMERS_AT_ONCE).map(async (uid) => {
+        const isNew = await notificationStore.createNotification({
+          uid,
+          title,
+          body,
+          type: "promotion",
+          icon: "tag",
+          color: "orange",
+          navigationPath: deepLink,
+          dedupeKey: `store-sale-${saleId}`,
+        });
+        if (isNew) await notificationService.sendToUser(uid, title, body, deepLink, "promotions");
+      }));
+    }
   }
 
   async newPlatformPromotion(

@@ -96,68 +96,6 @@ function optionalSize(value: unknown): { value: number; unit: string } | null {
   return { value: amount, unit };
 }
 
-function optionalPromotion(value: unknown): Record<string, unknown> | null {
-  if (value === null || value === undefined) {
-    return null;
-  }
-
-  const promotion = record(value);
-  const type = text(promotion.type, 30);
-
-  if (type !== "discount" && type !== "bogo" && type !== "free_shipping") {
-    throw new HttpsError("invalid-argument", "Select a valid promotion type.");
-  }
-
-  const discountPercentage = promotion.discountPercentage;
-  const discountAmount = promotion.discountAmount;
-
-  if (
-    discountPercentage !== undefined &&
-    (typeof discountPercentage !== "number" || !Number.isFinite(discountPercentage) || discountPercentage <= 0 || discountPercentage >= 100)
-  ) {
-    throw new HttpsError("invalid-argument", "Promotion percentage must be between 0 and 100.");
-  }
-
-  if (
-    discountAmount !== undefined &&
-    (typeof discountAmount !== "number" || !Number.isFinite(discountAmount) || discountAmount <= 0)
-  ) {
-    throw new HttpsError("invalid-argument", "Promotion amount must be greater than zero.");
-  }
-
-  if (type === "discount" && discountPercentage === undefined && discountAmount === undefined) {
-    throw new HttpsError("invalid-argument", "A discount promotion needs a percentage or amount.");
-  }
-
-  const startsAt = optionalText(promotion.startsAt, 40);
-  const endsAt = optionalText(promotion.endsAt, 40);
-
-  if (startsAt && Number.isNaN(Date.parse(startsAt))) {
-    throw new HttpsError("invalid-argument", "Promotion start date is invalid.");
-  }
-
-  if (endsAt && Number.isNaN(Date.parse(endsAt))) {
-    throw new HttpsError("invalid-argument", "Promotion end date is invalid.");
-  }
-
-  if (startsAt && endsAt && Date.parse(endsAt) <= Date.parse(startsAt)) {
-    throw new HttpsError("invalid-argument", "Promotion end date must be after its start date.");
-  }
-
-  return {
-    id: optionalText(promotion.id, 100) ?? "",
-    title: optionalText(promotion.title, 160) ?? "",
-    description: optionalText(promotion.description, 1_000) ?? "",
-    imageUrl: optionalText(promotion.imageUrl, 2_000) ?? "",
-    type,
-    isActive: promotion.isActive !== false,
-    ...(startsAt ? { startsAt } : {}),
-    ...(endsAt ? { endsAt } : {}),
-    ...(discountPercentage !== undefined ? { discountPercentage } : {}),
-    ...(discountAmount !== undefined ? { discountAmount } : {}),
-  };
-}
-
 /* Ordered, unique saved-group IDs attached to a menu item. */
 function optionGroupIds(value: unknown): string[] {
   if (value === undefined || value === null) return [];
@@ -171,7 +109,10 @@ function optionGroupIds(value: unknown): string[] {
   return ids;
 }
 
-/* Only store-editable catalog fields may cross the callable boundary. */
+/*
+ * Only store-editable catalog fields may cross the callable boundary. A
+ * product goes on sale through callable/storeSales.ts, never here.
+ */
 function editableProductData(
   value: unknown,
   requireCompleteProduct = true,
@@ -207,7 +148,6 @@ function editableProductData(
   if (requireCompleteProduct || product.isAvailable !== undefined) data.isAvailable = product.isAvailable !== false;
   if (requireCompleteProduct || product.featured !== undefined) data.featured = product.featured === true;
   if (requireCompleteProduct || product.size !== undefined) data.size = optionalSize(product.size);
-  if (requireCompleteProduct || product.promotion !== undefined) data.promotion = optionalPromotion(product.promotion);
   if (requireCompleteProduct || product.optionGroupIds !== undefined) data.optionGroupIds = optionGroupIds(product.optionGroupIds);
   if (requireCompleteProduct || product.allowSpecialInstructions !== undefined) data.allowSpecialInstructions = product.allowSpecialInstructions !== false;
   /* Per-item choices and limits for each attached group (checked in checkOptions). */
@@ -519,7 +459,7 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
       const sku = normalizedSku(data.sku);
       const reservation = sku ? skuReservationReference(store.id, sku) : null;
       if (reservation && (await transaction.get(reservation)).exists) throw new HttpsError("already-exists", "That SKU is already assigned to another product.");
-      transaction.create(created, {...data, ...productSearchFields(data), storeId: store.id, isArchived: false, imageUrl: "", imageVariants: null, primaryImageId: primaryImageId ?? null, imageStatus: primaryImageId ? "uploading" : "none", originalImagePath: null, optimizedImagePath: null, imageError: null, rating: 0, reviewCount: 0, soldCount: 0, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
+      transaction.create(created, {...data, ...productSearchFields(data), promotion: null, storeId: store.id, isArchived: false, imageUrl: "", imageVariants: null, primaryImageId: primaryImageId ?? null, imageStatus: primaryImageId ? "uploading" : "none", originalImagePath: null, optimizedImagePath: null, imageError: null, rating: 0, reviewCount: 0, soldCount: 0, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
       if (reservation) transaction.create(reservation, {sku, productId: created.id, createdAt: FieldValue.serverTimestamp()});
       transaction.create(db.collection("storeInventoryAuditLogs").doc(), inventoryAuditData({storeId: store.id, productId: created.id, productName: String(data.name), action: "product_created", actorUid: request.auth!.uid, next: data}));
     });
@@ -632,6 +572,7 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
       ...data,
       name: `${data.name} (Copy)`,
       ...productSearchFields({...data, name: `${data.name} (Copy)`}),
+      promotion: null,
       storeId: store.id,
       isArchived: false,
       isAvailable: false,

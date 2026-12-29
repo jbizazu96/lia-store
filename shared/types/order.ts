@@ -90,6 +90,11 @@ export interface OrderItem {
 
   quantity: number;
 
+  /* What was charged for the line, in cents, and how many of it were free. */
+  lineTotalAmount?: number;
+
+  freeQuantity?: number;
+
   imageUrl?: string;
 
       /**

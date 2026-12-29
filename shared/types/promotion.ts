@@ -45,8 +45,7 @@ export interface Promotion {
    */
   type:
     | "discount"
-    | "bogo"
-    | "free_shipping";
+    | "bogo";
 
   /*
   |--------------------------------------------------------------------------

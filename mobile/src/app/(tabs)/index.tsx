@@ -19,7 +19,7 @@ import {useCatalogs} from "@/hooks/useCatalogs";
 import {useHomeContent} from "@/hooks/useHomeContent";
 import {forgetHomeContent} from "@/services/catalog";
 import {colors, GUTTER} from "@/theme";
-import {homeCategories, promotionRows, storeHighlights} from "@/utils/home";
+import {homeCategories, promotionRows, salesNear, storeHighlights} from "@/utils/home";
 import {sortStores, splitStores} from "@/utils/stores";
 
 const STORES_SHOWN = 8;
@@ -81,6 +81,8 @@ const HomeContent = memo(function HomeContent({top, onWhite}: HomeContentProps) 
     .map((catalog) => ({store: catalog.store, products: storeHighlights(catalog)}))
     .filter(({products}) => products.length > 0), [catalogs, near]);
 
+  const sales = useMemo(() => salesNear((catalogs ?? []).filter(({store}) => near.some(({id}) => id === store.id))), [catalogs, near]);
+
   const {cardsPerRow, cardSeconds} = content?.promotionLayout ?? DEFAULT_PROMOTION_LAYOUT;
   const rows = useMemo(() => promotionRows(content?.promotions ?? [], cardsPerRow, rails.length), [content, cardsPerRow, rails.length]);
 
@@ -139,6 +141,13 @@ const HomeContent = memo(function HomeContent({top, onWhite}: HomeContentProps) 
         </View>
       ) : null}
       <PromotionCards promotions={rows.first} seconds={cardSeconds}/>
+      {sales.length ? (
+        <ProductRail
+          title="Sales near you"
+          products={sales.map(({product}) => product)}
+          noteFor={(product) => sales.find((sale) => sale.product.id === product.id)?.store.name ?? ""}
+        />
+      ) : null}
       {rails.map(({store, products}, index) => (
         <Fragment key={store.id}>
           <ProductRail

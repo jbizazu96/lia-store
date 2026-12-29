@@ -18,7 +18,7 @@ export default function CategoryScreen() {
     useLocalSearchParams<{storeId: string; categoryId: string; name?: string}>();
   const store = useMarketplace().stores?.find(({id}) => id === storeId);
   /* Only for the names to switch between; the page works without them. */
-  const categories = useLoad(`store ${storeId}`, () => getStorePreview(storeId)).data ?? [];
+  const categories = useLoad(`store ${storeId}`, () => getStorePreview(storeId)).data?.categories ?? [];
   const chips = useRef<ScrollViewRef>(null);
   const title = categories.find(({id}) => id === categoryId)?.name || name || "Products";
   return (

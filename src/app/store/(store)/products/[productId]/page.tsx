@@ -386,8 +386,6 @@ async ({
         size:
           data.size,
 
-        promotion:
-          data.promotion,
         /* Older items not yet converted keep pointing at their groups. */
         ...(data.menuOptions
           ? {menuOptions: data.menuOptions}
@@ -665,6 +663,7 @@ async ({
       </header>
 
       <ProductForm
+        savedProduct={product}
         initialData={product}
         initialImages={galleryImages}
         onSubmit={handleSubmit}

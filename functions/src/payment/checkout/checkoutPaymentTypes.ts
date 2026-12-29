@@ -173,7 +173,12 @@ export interface TrustedCheckoutItem {
   quantity: number;
 
   /*
-    unitPriceAmount × quantity
+    How many of them are free ("Buy 1, get 1 free"). Omitted when none is.
+  */
+  freeQuantity?: number;
+
+  /*
+    unitPriceAmount × quantity, less the free ones.
   */
   lineTotalAmount: number;
 

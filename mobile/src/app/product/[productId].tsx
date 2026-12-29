@@ -1,3 +1,4 @@
+import {freeQuantity, lineTotal, nextIsFree} from "@shared/product/lineTotal";
 import {
   initialMenuSelections,
   missingRequiredGroups,
@@ -19,6 +20,7 @@ import {Button} from "@/components/Button";
 import {CartButton} from "@/components/CartButton";
 import {Field} from "@/components/Field";
 import {FooterScreen} from "@/components/FooterScreen";
+import {Icon} from "@/components/Icon";
 import {MenuOptions} from "@/components/MenuOptions";
 import {PageState} from "@/components/PageState";
 import {Price} from "@/components/Price";
@@ -72,14 +74,17 @@ function ProductDetails({product, store}: {product: Product; store: Store}) {
   const soldOut = !isPurchasable(product);
   const missing = missingRequiredGroups(groups, selections);
   const choices = pickedMenuChoices(groups, selections);
-  const total = quantity
-    * (promotionService.getDiscountedPrice(product.price, product.promotion) + choicesExtraPrice(choices));
+  const line = {
+    price: promotionService.getDiscountedPrice(product.price, product.promotion) + choicesExtraPrice(choices),
+    quantity,
+    stock: product.stock,
+    choices,
+    buyOneGetOne: promotionService.isBuyOneGetOne(product.promotion),
+  };
   const stock = stockLabel(product, soldOut);
   const detail = [product.brand, product.size?.value ? `${product.size.value} ${product.size.unit}` : ""]
     .filter(Boolean).join(" · ");
-  const offer = promotionService.isActive(product.promotion)
-    ? promotionService.getLabel(product.promotion)
-    : "";
+  const offer = promotionService.getOffer(product);
   const storePage = {pathname: "/store/[storeId]", params: {storeId: store.id}} as const;
 
   const addToCart = () => add(store, cartLine(product, store, choices, note), quantity, () => {
@@ -110,7 +115,7 @@ function ProductDetails({product, store}: {product: Product; store: Store}) {
                   ? stock
                   : missing.length
                     ? `Choose: ${missing[0].name}`
-                    : status === "ready" ? `Add · ${formatMoney(total)}` : "Sign in to order"}
+                    : status === "ready" ? `Add · ${formatMoney(lineTotal(line))}` : "Sign in to order"}
                 onPress={addToCart}
               />
             </View>
@@ -122,6 +127,17 @@ function ProductDetails({product, store}: {product: Product; store: Store}) {
             <Text accessibilityRole="header" style={styles.name}>{formatProductName(product.name)}</Text>
             {detail ? <Text style={styles.detail}>{detail}</Text> : null}
             <Price product={product} large/>
+            {line.buyOneGetOne && !soldOut ? (
+              <View style={styles.free}>
+                <Icon name="tag" size={20} color={colors.primary}/>
+                <Text style={styles.freeWords}>
+                  <Text style={styles.freeTitle}>Buy 1, get 1 free. </Text>
+                  {nextIsFree(line)
+                    ? "Add 1 more and it's free."
+                    : freeQuantity(line) ? `${freeQuantity(line)} of your ${quantity} ${freeQuantity(line) === 1 ? "is" : "are"} free.` : ""}
+                </Text>
+              </View>
+            ) : null}
             {stock ? <Text style={[styles.stock, soldOut && styles.soldOut]}>{stock}</Text> : null}
             {product.description ? <Text style={styles.description}>{product.description}</Text> : null}
             <MenuOptions groups={groups} selections={selections} onChange={setSelections}/>
@@ -205,6 +221,9 @@ const styles = StyleSheet.create({
   },
   offerOver: {position: "absolute", top: 14, left: GUTTER},
   offerAlone: {alignSelf: "flex-start", marginTop: GUTTER, marginLeft: GUTTER},
+  free: {flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 16, backgroundColor: colors.primarySoft},
+  freeWords: {flex: 1, fontSize: 15, lineHeight: 21, color: colors.text},
+  freeTitle: {fontWeight: "800"},
   store: {marginTop: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border},
   name: {fontSize: 27, lineHeight: 32, fontWeight: "800", letterSpacing: -0.5, color: colors.text},
   detail: {fontSize: 15, color: colors.muted},

@@ -396,6 +396,8 @@ async function createPaymentPendingOrder(
 
               quantity: item.quantity,
 
+              ...(item.freeQuantity ? {freeQuantity: item.freeQuantity} : {}),
+
               imageUrl: item.imageUrl ?? null,
 
               size: item.size ?? null,

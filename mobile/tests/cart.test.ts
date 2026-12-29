@@ -41,6 +41,23 @@ describe("cart", () => {
     expect(cartTotalCents("pickup", 6147, {deliveryFeeCents: 0, serviceFeeCents: 184}, 5.3)).toBe(6331);
   });
 
+  it("gives every second one free, but not a dish's extras", () => {
+    const bogo = {type: "bogo"} as Product["promotion"];
+    const total = (product: Product, quantity: number, choices = [] as typeof beef[]) =>
+      subtotalCents([line({...product, promotion: bogo}, quantity, choices)]);
+    expect([1, 2, 3, 4].map((quantity) => total(rice, quantity))).toEqual([1010, 1010, 2020, 2020]);
+    expect(total(dish, 2, [beef])).toBe(1010 + 2 * 235);
+    expect(savingsCents([line({...rice, promotion: bogo}, 3)])).toBe(1010);
+  });
+
+  it("says when a sale that was in the cart ended", () => {
+    const saved = [line({...rice, promotion: {type: "bogo"} as Product["promotion"]}, 2)];
+    const {items, changes} = refreshCart(saved, new Map([["rice", rice]]));
+    expect(items[0].buyOneGetOne).toBeUndefined();
+    expect(subtotalCents(items)).toBe(2020);
+    expect(changes).toEqual(['"Buy 1, get 1 free" ended for Rice.']);
+  });
+
   it("adds the same line together and stops at the stock", () => {
     const items = addLine(addLine([], cartLine(rice, store, [], ""), 3), cartLine(rice, store, [], ""), 3);
     expect(items).toHaveLength(1);

@@ -210,6 +210,7 @@ export default function StoreCategoryPage({
         discountedPrice < product.price
           ? product.price
           : undefined,
+      buyOneGetOne: promotionService.isBuyOneGetOne(product.promotion),
       imageUrl: product.imageUrl,
       storeId: store.id,
       storeName: store.name,

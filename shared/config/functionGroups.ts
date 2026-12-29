@@ -138,6 +138,8 @@ export const FUNCTION_GROUPS: Readonly<Record<string, readonly string[]>> = {
     "saveAdminHomePromotion",
     "saveAdminHomePromotionLayout",
     "saveAdminHomeTopCard",
+    "getAdminStoreSales",
+    "setAdminStoreSale",
   ],
   adminLegal: [
     "archiveAdminLegalDocument",
@@ -207,6 +209,9 @@ export const FUNCTION_GROUPS: Readonly<Record<string, readonly string[]>> = {
     "mutateStoreOptionGroup",
     "getStoreProductSizeUnits",
     "getStoreProductTaxConfiguration",
+    "endStoreSale",
+    "getStoreSales",
+    "saveStoreSale",
   ],
   storeGallery: [
     "failStoreProductGalleryImageUpload",

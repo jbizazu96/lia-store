@@ -5,6 +5,7 @@
   ✅ Real-time updates using Firestore onSnapshot
 */
 
+import {orderLineTotal} from "@/services/product/lineTotal";
 import {
   formatOrderDate,
   formatOrderPrice,
@@ -460,7 +461,7 @@ export default function OrderDetailPage({params}: OrderPageProps) {
           <div className="space-y-3">
             {order.items.map((item) => {
               const price = formatOrderPrice(item.price);
-              const totalPrice = formatOrderPrice(item.price * item.quantity);
+              const totalPrice = formatOrderPrice(orderLineTotal(item));
               return (
                 <div key={item.lineId || item.id} className="flex items-center gap-3 py-2 border-b border-gray-100 last:border-0">
                   <div className="relative w-14 h-14 rounded-lg overflow-hidden flex-shrink-0 bg-white border border-gray-100">

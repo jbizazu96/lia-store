@@ -313,8 +313,6 @@ async ({
           soldCount:
             0,
 
-          promotion:
-            data.promotion,
           ...(data.menuOptions
             ? {menuOptions: data.menuOptions}
             : {optionGroupIds: data.optionGroupIds, optionGroupSettings: data.optionGroupSettings}),

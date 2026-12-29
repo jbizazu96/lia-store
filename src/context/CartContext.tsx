@@ -5,6 +5,7 @@
   ✅ Persistent cart stored in Firestore with 48-hour expiry.
 */
 
+import {lineTotal} from "@/services/product/lineTotal";
 import {
   useCallback,
   createContext,
@@ -401,14 +402,14 @@ const addItem = async (
   // Get total price for a specific store
   const getStoreTotalPrice = (storeId: string): number => {
     const storeItems = items.filter(item => item.storeId === storeId);
-    return storeItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    return storeItems.reduce((sum, item) => sum + lineTotal(item), 0);
   };
 
   // Calculate total items across all stores
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
 
   // Calculate total price across all stores
-  const totalPrice = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+  const totalPrice = items.reduce((sum, item) => sum + lineTotal(item), 0);
 
   return (
     <CartContext.Provider value={{

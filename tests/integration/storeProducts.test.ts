@@ -31,14 +31,15 @@ beforeAll(async () => {
 }, 30_000);
 
 describe("the store's products page after a change", () => {
-  it("shows a new promotion, a new category and an archived product right away", async () => {
+  it("shows a new name, a new category and an archived product right away", async () => {
     const {productId} = await change({action: "create", product: {name: "Cassava flour", category: "flour", price: 10, stock: 5}});
     /* The summary a real store already has. No background task runs after this, so only the save itself can update the page. */
     await backgroundTask({data: {before: {data: () => undefined}, after: {data: () => ({storeId: "products-store", category: "flour"})}}});
     expect((await productsPage())[0].products[0]).toMatchObject({id: productId, promotion: null});
 
-    await change({action: "update", productId, product: {promotion: {type: "discount", discountPercentage: 20}}});
-    expect((await productsPage())[0].products[0].promotion).toMatchObject({type: "discount", discountPercentage: 20, isActive: true});
+    /* A product goes on sale through its store's sales, never here. */
+    await change({action: "update", productId, product: {name: "Cassava flour 1 kg", promotion: {type: "discount", discountPercentage: 20}}});
+    expect((await productsPage())[0].products[0]).toMatchObject({name: "Cassava flour 1 kg", promotion: null});
 
     await change({action: "bulk_update", productIds: [productId], isAvailable: false});
     expect((await productsPage())[0].products[0].isAvailable).toBe(false);

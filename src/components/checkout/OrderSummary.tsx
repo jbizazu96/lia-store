@@ -1,5 +1,6 @@
 "use client";
 
+import {freeQuantity, lineTotalCents, usualLineTotalCents} from "@/services/product/lineTotal";
 import {useState} from "react";
 import {AnimatePresence} from "framer-motion";
 import {CartLineChoices} from "@/components/customer/cart/CartLineChoices";
@@ -93,18 +94,17 @@ export function OrderSummary({
                   choices={item.choices}
                   specialInstructions={item.specialInstructions}
                 />
-                <p className="text-xs text-gray-500">Qty: {item.quantity}</p>
+                <p className="text-xs text-gray-500">Qty: {item.quantity}{freeQuantity(item) > 0 ? ` · ${freeQuantity(item)} free` : ""}</p>
               </div>
               
               <div className="text-right">
-                {typeof item.originalPrice === "number" &&
-                  item.originalPrice > item.price && (
+                {usualLineTotalCents(item) > lineTotalCents(item) && (
                     <p className="mb-0.5 text-xs text-gray-400 line-through">
-                      ${(item.originalPrice * item.quantity).toFixed(2)}
+                      ${(usualLineTotalCents(item) / 100).toFixed(2)}
                     </p>
                   )}
                 <ProductPrice
-                  price={item.price * item.quantity}
+                  price={lineTotalCents(item) / 100}
                   className="text-gray-900"
                 />
               </div>

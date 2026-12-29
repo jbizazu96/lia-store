@@ -212,6 +212,7 @@ import {
   getStoreInventoryAudit,
   mutateStoreProduct,
 } from "./storeProducts";
+import {endStoreSale, getAdminStoreSales, getStoreSales, saveStoreSale, setAdminStoreSale} from "./storeSales";
 import {
   createStoreStaffUser,
   deleteStoreStaffUser,
@@ -390,6 +391,8 @@ export const adminPromotions = groupCallables({
   saveAdminHomePromotion,
   saveAdminHomePromotionLayout,
   saveAdminHomeTopCard,
+  getAdminStoreSales,
+  setAdminStoreSale,
 });
 
 export const adminLegal = groupCallables({
@@ -468,6 +471,9 @@ export const storeProducts = groupCallables({
   mutateStoreOptionGroup,
   getStoreProductSizeUnits,
   getStoreProductTaxConfiguration,
+  endStoreSale,
+  getStoreSales,
+  saveStoreSale,
 });
 
 export const storeGallery = groupCallables({

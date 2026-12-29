@@ -1,3 +1,4 @@
+import {orderLineTotal} from "@shared/product/lineTotal";
 import type {Order, OrderItem} from "@shared/types/order";
 import {formatMoney} from "@shared/utils/formatMoney";
 import {formatProductName} from "@shared/utils/productDisplay";
@@ -208,9 +209,9 @@ function ItemRow({item}: {item: OrderItem}) {
       <View style={styles.itemName}>
         <Text style={styles.name}>{formatProductName(item.name)}</Text>
         {details ? <Text style={styles.detail}>{details}</Text> : null}
-        <Text style={styles.detail}>{item.quantity} × {formatMoney(item.price)}</Text>
+        <Text style={styles.detail}>{item.quantity} × {formatMoney(item.price)}{item.freeQuantity ? ` · ${item.freeQuantity} free` : ""}</Text>
       </View>
-      <Text style={styles.name}>{formatMoney(item.price * item.quantity)}</Text>
+      <Text style={styles.name}>{formatMoney(orderLineTotal(item))}</Text>
     </View>
   );
 }

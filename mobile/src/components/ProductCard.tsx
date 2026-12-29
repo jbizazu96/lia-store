@@ -20,9 +20,7 @@ export const ProductCard = memo(function ProductCard({product, width, note}: {
 }) {
   const router = useRouter();
   const soldOut = product.stock <= 0;
-  const offer = promotionService.isActive(product.promotion)
-    ? promotionService.getLabel(product.promotion)
-    : "";
+  const offer = promotionService.getOffer(product);
   const detail = note || (product.size?.value ? `${product.size.value} ${product.size.unit}` : "");
   const stock = product.storeKind === "restaurant" ? null : stockNote(product.stock);
   return (

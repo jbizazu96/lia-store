@@ -31,7 +31,7 @@ const DAY_MS = 24 * 60 * 60_000;
 const at = (year: number, month: number, day: number, end = false) => end ? new Date(year, month, day, 23, 59) : new Date(year, month, day);
 
 /** From some days before a yearly day until its end. Next year's when this year's is over. */
-function around(before: number, dayIn: (year: number) => [month: number, day: number]) {
+export function around(before: number, dayIn: (year: number) => [month: number, day: number]) {
   return (now: Date): PromotionDates => {
     const inYear = (year: number) => {
       const [month, day] = dayIn(year);
@@ -43,7 +43,7 @@ function around(before: number, dayIn: (year: number) => [month: number, day: nu
 }
 
 /** The day of the month for, say, the 4th Thursday. Months and weekdays count from 0. */
-const nth = (year: number, month: number, weekday: number, count: number) =>
+export const nth = (year: number, month: number, weekday: number, count: number) =>
   1 + (weekday - new Date(year, month, 1).getDay() + 7) % 7 + (count - 1) * 7;
 
 /** Friday to Sunday: this weekend while it lasts, or the next one. */
@@ -53,7 +53,7 @@ export function weekend(now: Date): PromotionDates {
   return {starts: at(year, month, day + toSunday - 2), ends: at(year, month, day + toSunday, true)};
 }
 
-const forDays = (days: number) => (now: Date): PromotionDates => {
+export const forDays = (days: number) => (now: Date): PromotionDates => {
   const last = new Date(now.getTime() + days * DAY_MS);
   return {starts: null, ends: at(last.getFullYear(), last.getMonth(), last.getDate(), true)};
 };

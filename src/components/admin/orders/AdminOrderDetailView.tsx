@@ -75,7 +75,7 @@ function ItemsCard({order}: {order: AdminOrderDetail}) {
             <span className={`mt-px shrink-0 rounded-md px-1.5 text-sm font-bold tabular-nums ${item.quantity > 1 ? "bg-orange-600 text-white" : "bg-slate-100 text-slate-700"}`}>{item.quantity}×</span>
             <span className="min-w-0 flex-1 text-sm">
               <span className="block break-words font-medium text-slate-900">{formatProductName(item.name)}</span>
-              {item.quantity > 1 && item.unitPriceAmount > 0 && <span className="mt-0.5 block tabular-nums text-slate-500">{money(item.unitPriceAmount)} each</span>}
+              {item.quantity > 1 && item.unitPriceAmount > 0 && <span className="mt-0.5 block tabular-nums text-slate-500">{money(item.unitPriceAmount)} each{item.freeQuantity > 0 ? ` · ${item.freeQuantity} free` : ""}</span>}
             </span>
             <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">{money(item.lineTotalAmount)}</span>
           </li>

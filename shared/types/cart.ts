@@ -20,6 +20,9 @@ export interface CartItem {
 
   originalPrice?: number;
 
+  /* On sale as "Buy 1, get 1 free": see product/lineTotal.ts. */
+  buyOneGetOne?: boolean;
+
   imageUrl?: string;
 
   quantity: number;

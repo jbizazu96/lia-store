@@ -125,6 +125,7 @@ export function StoreResult({
       originalPrice: discountedPrice < product.price
         ? product.price
         : undefined,
+      buyOneGetOne: promotionService.isBuyOneGetOne(product.promotion),
       imageUrl: product.imageUrl,
       storeId: group.storeId,
       storeName: group.storeName,

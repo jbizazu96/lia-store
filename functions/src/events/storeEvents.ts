@@ -25,6 +25,24 @@ import {queueStoreScheduledPreparationEmail} from "../email/emailEventService";
 
 export class StoreEvents {
 
+  /* LIA turned the store's sale off, or allows it again. */
+  async saleChanged(storeOwnerUid: string, saleName: string, on: boolean): Promise<void> {
+    const title = on ? "Your sale is allowed again" : "LIA turned off your sale";
+    const body = on
+      ? `"${saleName}" follows its dates again.`
+      : `"${saleName}" is off and the usual prices are back. Contact LIA support if you have a question.`;
+    await notificationStore.createNotification({
+      uid: storeOwnerUid,
+      title,
+      body,
+      type: "system",
+      icon: "tag",
+      color: "orange",
+      navigationPath: "/store/promotions",
+    });
+    await notificationService.sendToUser(storeOwnerUid, title, body, "/store/promotions");
+  }
+
   /**
    * Customer placed a new order.
    */

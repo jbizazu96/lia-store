@@ -55,6 +55,8 @@ export interface CheckoutItem {
   /** Regular unit price before an active product discount. */
   originalPrice?: number;
 
+  buyOneGetOne?: boolean;
+
   quantity: number;
 
   imageUrl?: string;
