@@ -1,5 +1,5 @@
-import {AdminUsersWorkspace} from "@/components/admin/AdminUsersWorkspace";
+import {AdminTeamView} from "@/components/admin/team/AdminTeamView";
 
 export default function AdminUsersPage() {
-  return <AdminUsersWorkspace />;
+  return <AdminTeamView />;
 }

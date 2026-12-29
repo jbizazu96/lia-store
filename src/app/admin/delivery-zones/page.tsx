@@ -1,7 +1,6 @@
-import {
-  AdminDeliveryZonesWorkspace,
-} from "@/components/admin/AdminDeliveryZonesWorkspace";
+import {Suspense} from "react";
+import {AdminDeliveryZonesView} from "@/components/admin/zones/AdminDeliveryZonesView";
 
 export default function AdminDeliveryZonesPage() {
-  return <AdminDeliveryZonesWorkspace />;
+  return <Suspense><AdminDeliveryZonesView /></Suspense>;
 }

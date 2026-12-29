@@ -1,7 +1,5 @@
-import {
-  AdminAuditLogsWorkspace,
-} from "@/components/admin/AdminAuditLogsWorkspace";
+import {AdminActivityLogView} from "@/components/admin/settings/AdminActivityLogView";
 
-export default function AdminAuditLogsPage() {
-  return <AdminAuditLogsWorkspace />;
+export default function AdminActivityLogPage() {
+  return <AdminActivityLogView />;
 }

@@ -1,2 +1,5 @@
-import {AdminOperationsWorkspace} from "@/components/admin/AdminOperationsWorkspace";
-export default function AdminOperationsPage() { return <AdminOperationsWorkspace/>; }
+import {AdminOperationsView} from "@/components/admin/operations/AdminOperationsView";
+
+export default function AdminOperationsPage() {
+  return <AdminOperationsView />;
+}

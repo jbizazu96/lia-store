@@ -1,5 +1,6 @@
-import {AdminProductCategoriesWorkspace} from "@/components/admin/AdminProductCategoriesWorkspace";
+import {Suspense} from "react";
+import {AdminCatalogView} from "@/components/admin/catalog/AdminCatalogView";
 
-export default function AdminProductCategoriesPage() {
-  return <AdminProductCategoriesWorkspace />;
+export default function AdminCatalogPage() {
+  return <Suspense><AdminCatalogView /></Suspense>;
 }

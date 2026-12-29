@@ -1,2 +1,6 @@
-import {AdminSupportWorkspace} from "@/components/admin/AdminSupportWorkspace";
-export default function AdminSupportPage() { return <AdminSupportWorkspace/>; }
+import {Suspense} from "react";
+import {AdminSupportView} from "@/components/admin/support/AdminSupportView";
+
+export default function AdminSupportPage() {
+  return <Suspense><AdminSupportView /></Suspense>;
+}

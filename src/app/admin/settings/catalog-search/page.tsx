@@ -1,5 +1,5 @@
-import {AdminCatalogSearchWorkspace} from "@/components/admin/AdminCatalogSearchWorkspace";
+import {AdminSearchRefreshView} from "@/components/admin/settings/AdminSearchRefreshView";
 
-export default function AdminCatalogSearchPage() {
-  return <AdminCatalogSearchWorkspace/>;
+export default function AdminSearchRefreshPage() {
+  return <AdminSearchRefreshView />;
 }

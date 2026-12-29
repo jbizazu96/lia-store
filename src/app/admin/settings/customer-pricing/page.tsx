@@ -1,5 +1,5 @@
-import {AdminCustomerPricingWorkspace} from "@/components/admin/AdminCustomerPricingWorkspace";
+import {AdminPricesView} from "@/components/admin/settings/AdminPricesView";
 
-export default function AdminCustomerPricingPage() {
-  return <AdminCustomerPricingWorkspace/>;
+export default function AdminCustomerPricesPage() {
+  return <AdminPricesView />;
 }

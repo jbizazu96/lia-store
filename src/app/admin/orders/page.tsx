@@ -1,2 +1,6 @@
-import {AdminOrderOperationsWorkspace} from "@/components/admin/AdminOrderOperationsWorkspace";
-export default function AdminOrdersPage() { return <AdminOrderOperationsWorkspace />; }
+import {Suspense} from "react";
+import {AdminOrdersView} from "@/components/admin/orders/AdminOrdersView";
+
+export default function AdminOrdersPage() {
+  return <Suspense><AdminOrdersView /></Suspense>;
+}

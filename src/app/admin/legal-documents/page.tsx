@@ -1,2 +1,5 @@
-import {AdminLegalDocumentsWorkspace} from "@/components/admin/AdminLegalDocumentsWorkspace";
-export default function AdminLegalDocumentsPage() { return <AdminLegalDocumentsWorkspace/>; }
+import {AdminLegalView} from "@/components/admin/legal/AdminLegalView";
+
+export default function AdminLegalDocumentsPage() {
+  return <AdminLegalView />;
+}

@@ -1,2 +1,5 @@
-import {AdminSettingsMenu} from "@/components/admin/AdminPlatformSettingsWorkspace";
-export default function AdminSettingsPage(){return <AdminSettingsMenu/>;}
+import {AdminSettingsView} from "@/components/admin/settings/AdminSettingsView";
+
+export default function AdminSettingsPage() {
+  return <AdminSettingsView />;
+}

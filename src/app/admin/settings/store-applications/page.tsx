@@ -1,5 +1,5 @@
-import {AdminStoreApplicationSettingsWorkspace} from "@/components/admin/AdminStoreApplicationSettingsWorkspace";
+import {AdminStoreRequirementsView} from "@/components/admin/settings/AdminStoreRequirementsView";
 
-export default function AdminStoreApplicationSettingsPage() {
-  return <AdminStoreApplicationSettingsWorkspace/>;
+export default function AdminStoreRequirementsPage() {
+  return <AdminStoreRequirementsView />;
 }

@@ -1,10 +1,6 @@
-import {AdminCustomerPricingWorkspace} from "@/components/admin/AdminCustomerPricingWorkspace";
+import {AdminPricesView} from "@/components/admin/settings/AdminPricesView";
 
-interface DeliveryZonePricingPageProps {
-  params: Promise<{zoneId: string}>;
-}
-
-export default async function DeliveryZonePricingPage({params}: DeliveryZonePricingPageProps) {
+export default async function DeliveryZonePricesPage({params}: {params: Promise<{zoneId: string}>}) {
   const {zoneId} = await params;
-  return <AdminCustomerPricingWorkspace zoneId={zoneId} />;
+  return <AdminPricesView key={zoneId} zoneId={zoneId} />;
 }

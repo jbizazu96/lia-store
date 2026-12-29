@@ -1,7 +1,6 @@
-import {
-  AdminPlatformReportsWorkspace,
-} from "@/components/admin/AdminPlatformReportsWorkspace";
+import {Suspense} from "react";
+import {AdminReportsView} from "@/components/admin/reports/AdminReportsView";
 
 export default function AdminReportsPage() {
-  return <AdminPlatformReportsWorkspace />;
+  return <Suspense><AdminReportsView /></Suspense>;
 }

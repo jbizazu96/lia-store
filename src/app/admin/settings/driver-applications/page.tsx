@@ -1,5 +1,5 @@
-import {AdminDriverApplicationSettingsWorkspace} from "@/components/admin/AdminDriverApplicationSettingsWorkspace";
+import {AdminDriverRequirementsView} from "@/components/admin/settings/AdminDriverRequirementsView";
 
-export default function AdminDriverApplicationSettingsPage() {
-  return <AdminDriverApplicationSettingsWorkspace/>;
+export default function AdminDriverRequirementsPage() {
+  return <AdminDriverRequirementsView />;
 }

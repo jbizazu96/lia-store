@@ -1,2 +1,5 @@
-import {AdminPlatformSettingsWorkspace} from "@/components/admin/AdminPlatformSettingsWorkspace";
-export default function AdminCommissionSettingsPage(){return <AdminPlatformSettingsWorkspace/>;}
+import {AdminStoreCommissionView} from "@/components/admin/settings/AdminStoreCommissionView";
+
+export default function AdminStoreCommissionPage() {
+  return <AdminStoreCommissionView />;
+}

@@ -1,17 +1,10 @@
-import {
-  AccountDeletionReviewWorkspace,
-} from "@/components/admin/AccountDeletionReviewWorkspace";
+import {AdminDeletionDetailView} from "@/components/admin/deletions/AdminDeletionDetailView";
+import {deletionStatusFrom} from "@/utils/accountDeletions";
 
-export default async function AdminDeletionRequestPage({
-  params,
-}: {
-  params: Promise<{
-    requestId: string;
-  }>;
+export default async function AdminDeletionRequestPage({params, searchParams}: {
+  params: Promise<{requestId: string}>;
+  searchParams: Promise<{from?: string}>;
 }) {
-  const {
-    requestId,
-  } = await params;
-
-  return <AccountDeletionReviewWorkspace requestId={requestId} />;
+  const [{requestId}, {from}] = await Promise.all([params, searchParams]);
+  return <AdminDeletionDetailView key={requestId} requestId={requestId} from={deletionStatusFrom(from)} />;
 }

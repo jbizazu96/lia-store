@@ -1,5 +1,6 @@
-import {AdminHomePromotionsWorkspace} from "@/components/admin/AdminHomePromotionsWorkspace";
+import {Suspense} from "react";
+import {AdminBannersView} from "@/components/admin/promotions/AdminBannersView";
 
 export default function AdminPromotionsPage() {
-  return <AdminHomePromotionsWorkspace/>;
+  return <Suspense><AdminBannersView /></Suspense>;
 }

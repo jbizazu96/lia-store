@@ -1,18 +1,11 @@
-import {
-  ApplicationReviewWorkspace,
-} from "@/components/admin/ApplicationReviewWorkspace";
-import type {AdminApplicationStatus} from "@/types/adminWorkspace";
+import {AdminStoreReviewView} from "@/components/admin/stores/AdminStoreReviewView";
+import {reviewStatusFrom} from "@/config/applicationStatus";
+import {isStoreKind} from "@/config/storeKinds";
 
-const statuses = new Set<AdminApplicationStatus>(["pending_review", "approved", "rejected", "suspended"]);
-
-export default async function AdminStoreApplicationDetailPage({
-  params,
-  searchParams,
-}: {
+export default async function AdminStoreApplicationPage({params, searchParams}: {
   params: Promise<{storeId: string}>;
-  searchParams: Promise<{from?: string}>;
+  searchParams: Promise<{from?: string; kind?: string}>;
 }) {
-  const {storeId} = await params;
-  const requested = (await searchParams).from as AdminApplicationStatus | undefined;
-  return <ApplicationReviewWorkspace type="store" applicationId={storeId} initialStatus={requested && statuses.has(requested) ? requested : "pending_review"} />;
+  const [{storeId}, {from, kind}] = await Promise.all([params, searchParams]);
+  return <AdminStoreReviewView key={storeId} storeId={storeId} from={reviewStatusFrom(from)} kind={isStoreKind(kind) ? kind : null} />;
 }

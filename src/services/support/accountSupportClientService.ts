@@ -13,7 +13,7 @@ async function call<T>(name: string, data: Record<string, unknown> = {}): Promis
 export const accountSupportClientService = {
   create: (input: {reason: AccountSupportReason; message: string}) => call<{success: boolean; requestId: string}>("createAccountSupportRequest", input),
   listAdmin: (status = "all", cursor?: string) => call<{requests: AccountSupportRequest[]; nextCursor: string | null}>("getAdminAccountSupportRequests", {status, ...(cursor ? {cursor} : {})}),
-  respondAdmin: (input: {requestId: string; message: string; status: "in_review" | "responded" | "resolved"}) => call<{success: boolean}>("respondAdminAccountSupportRequest", input),
+  respondAdmin: (input: {requestId: string; message: string; status: "in_review" | "responded" | "resolved"}) => call<{success: boolean; emailed: boolean}>("respondAdminAccountSupportRequest", input),
   getConversation: (requestId: string) => call<{request: AccountSupportRequest; messages: AccountSupportMessage[]}>("getAdminAccountSupportConversation", {requestId}),
   assignAdmin: (requestId: string, assigneeId: string) => call<{success: boolean}>("assignAdminAccountSupportRequest", {requestId, assigneeId}),
   getAssignees: () => call<{assignees: Array<{uid: string; name: string; email: string}>}>("getAdminSupportAssignees"),

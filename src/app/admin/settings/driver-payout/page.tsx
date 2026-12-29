@@ -1,2 +1,5 @@
-import {AdminDriverPayoutWorkspace} from "@/components/admin/AdminPlatformSettingsWorkspace";
-export default function AdminDriverPayoutPage(){return <AdminDriverPayoutWorkspace/>;}
+import {AdminDriverPayView} from "@/components/admin/settings/AdminDriverPayView";
+
+export default function AdminDriverPayPage() {
+  return <AdminDriverPayView />;
+}

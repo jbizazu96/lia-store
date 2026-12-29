@@ -1,5 +1,6 @@
-import {AdminLiaFinanceReport} from "@/components/admin/AdminLiaFinanceReport";
+import {Suspense} from "react";
+import {AdminRevenueView} from "@/components/admin/revenue/AdminRevenueView";
 
 export default function AdminLiaFinancePage() {
-  return <AdminLiaFinanceReport />;
+  return <Suspense><AdminRevenueView /></Suspense>;
 }

@@ -5,7 +5,7 @@ import {getStatusTimestamp} from "@/utils/orderDisplay";
 
 const stepTime = new Intl.DateTimeFormat("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
 
-export function OrderTimeline({order}: {order: Order}) {
+export function OrderTimeline({order}: {order: Pick<Order, "status" | "fulfillmentType" | "statusHistory">}) {
   const isPickup = order.fulfillmentType === "pickup";
   const steps = ORDER_STATUS_STEPS
     .filter((step) => !isPickup || step.key !== "out_for_delivery")

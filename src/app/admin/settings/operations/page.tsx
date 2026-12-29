@@ -1,2 +1,5 @@
-import {AdminOperationalControlsWorkspace} from "@/components/admin/AdminOperationalControlsWorkspace";
-export default function AdminOperationalControlsPage() { return <AdminOperationalControlsWorkspace/>; }
+import {AdminEmergencyControlsView} from "@/components/admin/settings/AdminEmergencyControlsView";
+
+export default function AdminEmergencyControlsPage() {
+  return <AdminEmergencyControlsView />;
+}

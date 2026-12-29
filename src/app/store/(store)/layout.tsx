@@ -35,17 +35,9 @@ import {customerLogoutService} from "@/services/auth/customerLogoutService";
 import {auth} from "@/lib/firebase";
 import {useStoreWording} from "@/hooks/useStoreWording";
 import {StoreMobileBar} from "@/components/store/StoreMobileBar";
-import {StoreSidebar, type StoreSidebarItem} from "@/components/store/StoreSidebar";
-
-const SIDEBAR_COLLAPSED_KEY = "lia:store-sidebar-collapsed";
-
-function readSidebarCollapsed(): boolean {
-  try {
-    return typeof window !== "undefined" && window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
+import {StoreSidebar} from "@/components/store/StoreSidebar";
+import type {WorkspaceSidebarItem} from "@/components/workspace/WorkspaceSidebar";
+import {useCollapsedSidebar} from "@/hooks/useCollapsedSidebar";
 
 interface StoreData {
   id: string;
@@ -61,7 +53,7 @@ function StoreLayoutContent({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [storeData, setStoreData] = useState<StoreData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
+  const [sidebarCollapsed, toggleSidebarCollapsed] = useCollapsedSidebar("lia:store-sidebar-collapsed");
   const { user } = useAuth();
   const {entry, loading: workspaceLoading, error: workspaceError, refresh: refreshWorkspace} = useStoreWorkspace();
   const wording = useStoreWording();
@@ -74,16 +66,6 @@ function StoreLayoutContent({ children }: { children: React.ReactNode }) {
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
   // Close the phone menu after navigating.
   useEffect(() => setSidebarOpen(false), [pathname]);
-
-  const toggleSidebarCollapsed = () => {
-    const next = !sidebarCollapsed;
-    setSidebarCollapsed(next);
-    try {
-      window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
-    } catch {
-      /* The choice still applies until the page reloads. */
-    }
-  };
 
   /* New order and stock notifications also refresh the matching data. */
   useEffect(() => {
@@ -122,7 +104,7 @@ function StoreLayoutContent({ children }: { children: React.ReactNode }) {
   useEffect(() => setPendingOrdersCount(entry?.pendingOrderCount ?? 0), [entry?.pendingOrderCount]);
 
   // Navigation items with dynamic badge
-  const allNavItems: StoreSidebarItem[] = [
+  const allNavItems: WorkspaceSidebarItem[] = [
     { name: "Dashboard", icon: LayoutDashboard, href: "/store/dashboard", section: "Manage" },
     { name: "Orders", icon: ShoppingBag, href: "/store/store-orders", section: "Manage", badgeCount: pendingOrdersCount, badgeLabel: "active" },
     { name: wording.catalog, icon: Package, href: "/store/products", section: "Manage" },
