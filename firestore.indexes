@@ -671,6 +671,492 @@
         {"fieldPath": "isLowStock", "order": "ASCENDING"},
         {"fieldPath": "isArchived", "order": "ASCENDING"}
       ]
+    },
+    {
+      "collectionGroup": "orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "checkoutStatus", "order": "ASCENDING"},
+        {"fieldPath": "createdAt", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "store.id", "order": "ASCENDING"},
+        {"fieldPath": "checkoutStatus", "order": "ASCENDING"},
+        {"fieldPath": "payment.status", "order": "ASCENDING"},
+        {"fieldPath": "status", "order": "ASCENDING"},
+        {"fieldPath": "createdAt", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "orderNumber", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "delivery.driverId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "users",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "accountType", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "users",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "accountType", "order": "ASCENDING"},
+        {"fieldPath": "isActive", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "users",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "email", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "stores",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "ownerId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "stores",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "status", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "stores",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "onboardingCompleted", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "stores",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "name", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "drivers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "status", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "drivers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "onboardingCompleted", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "drivers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "shipday.carrierId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "notificationDevices",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "uid", "order": "ASCENDING"},
+        {"fieldPath": "active", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "notificationDevices",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "deviceId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "notifications",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "createdAt", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "notifications",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        {"fieldPath": "createdAt", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "productPublicProfiles",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "searchTokens", "arrayConfig": "CONTAINS"}
+      ]
+    },
+    {
+      "collectionGroup": "productPublicProfiles",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "storeId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "storePublicProfiles",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "searchTokens", "arrayConfig": "CONTAINS"}
+      ]
+    },
+    {
+      "collectionGroup": "storePublicProfiles",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "name", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "products",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "storeId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "products",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "storeId", "order": "ASCENDING"},
+        {"fieldPath": "promotion.id", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "products",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "optionGroupIds", "arrayConfig": "CONTAINS"}
+      ]
+    },
+    {
+      "collectionGroup": "refundClaims",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "orderId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "refundClaims",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "customerId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "refundClaims",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "refundId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "refundClaims",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "status", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "orderSupportRequests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "orderId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "orderSupportRequests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "customerId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "storeReviews",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "customerId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "storeReviews",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "storeId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "orderZoneRequests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "customerId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "checkoutSessions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "customerUid", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "paymentRefunds",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "orderId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "paymentRefunds",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "updatedAt", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "paymentTransfers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "orderId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "paymentTransfers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "updatedAt", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "paymentSettlements",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "storeId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "paymentSettlements",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "driverId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "paymentSettlements",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "createdAt", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "paymentLedger",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "orderId", "order": "ASCENDING"},
+        {"fieldPath": "createdAt", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "paymentLedger",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "event", "order": "ASCENDING"},
+        {"fieldPath": "createdAt", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "paymentLedger",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "createdAt", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "accountSupportRequests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "createdAt", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "accountSupportRequests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "ownerEmail", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "accountDeletionRequests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "ownerId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "adminAuditLogs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "createdAt", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "settingsAuditLogs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "createdAt", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "adminDailyFinanceReports",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "date", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "platformDailyReports",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "date", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "platformDailyZoneReports",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "date", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "clientErrorReports",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "severity", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "clientErrorReports",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "expiresAt", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "carts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "expiresAt", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "customerPickupCodes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "expiresAt", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "customerPickupCodes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "code", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "deliveryChecks",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "expiresAt", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "deliveryRouteCache",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "expiresAt", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "emailJobs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "createdAt", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "emailJobs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "resendEmailId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "storeStaff",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "storeId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "storeSales",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "storeId", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "storeSales",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "startsAt", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "deliveryZones",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "placeIds", "arrayConfig": "CONTAINS"}
+      ]
+    },
+    {
+      "collectionGroup": "deliveryZones",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "postalCodes", "arrayConfig": "CONTAINS"}
+      ]
+    },
+    {
+      "collectionGroup": "deliveryZoneCityAssignments",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "stateCode", "order": "ASCENDING"}
+      ]
     }
   ],
   "fieldOverrides": []
