@@ -26,9 +26,6 @@ import {
   getFirestore,
   Timestamp,
 } from "firebase-admin/firestore";
-import {
-  getStorage,
-} from "firebase-admin/storage";
 
 import {
   mapShipdayStatus,
@@ -37,6 +34,7 @@ import {
 import {
   shipdayService,
 } from "../services/shipdayService";
+import {copyDeliveryProof, shipdayProofUrls, type ShipdayProof} from "./deliveryProof";
 import {isAccountDeletionRestricted} from "../accountDeletion/accountDeletionAccessService";
 
 
@@ -69,22 +67,9 @@ interface ShipdayOrderDetails {
     orderState: string;
   };
 
-  proofOfDelivery?: {
-    signaturePath?: string | null;
-    imageUrls?: unknown;
-  } | null;
+  proofOfDelivery?: ShipdayProof | null;
 
   [key: string]: unknown;
-}
-
-interface DeliveryProofFile {
-  storagePath: string;
-  contentType: string;
-}
-
-interface DeliveryProof {
-  signature: DeliveryProofFile | null;
-  images: DeliveryProofFile[];
 }
 
 /* Just under the 30 seconds between a page's checks, so none is lost to timing. */
@@ -93,192 +78,12 @@ const CHECK_RECORD_LIFETIME_MS = 24 * 60 * 60 * 1000;
 /* Firestore's code when a record changed after we read it. */
 const CHANGED_SINCE_READ = 9;
 
-const MAXIMUM_PROOF_FILE_BYTES =
-  10 * 1024 * 1024;
-
-function text(value: unknown): string {
-  return typeof value === "string"
-    ? value.trim()
-    : "";
-}
-
-function shipdayProofUrls(
-  proof: ShipdayOrderDetails["proofOfDelivery"],
-): {
-  signatureUrl: string | null;
-  imageUrls: string[];
-} {
-  const signatureUrl = text(proof?.signaturePath) || null;
-  const candidateImageUrls = proof?.imageUrls;
-  const imageUrls = Array.isArray(candidateImageUrls)
-    ? candidateImageUrls
-      .map(text)
-      .filter(Boolean)
-    : [];
-
-  return {
-    signatureUrl,
-    imageUrls,
-  };
-}
-
-function isSafeShipdayProofUrl(
-  value: string,
-): boolean {
-  try {
-    const url = new URL(value);
-
-    /*
-     * Shipday currently returns its proof files from Amazon S3. Do not let
-     * an external provider response turn this server into a general-purpose
-     * URL fetcher.
-     */
-    return url.protocol === "https:" &&
-      url.hostname.endsWith("amazonaws.com");
-  } catch {
-    return false;
-  }
-}
-
-function extensionForContentType(
-  contentType: string,
-): string {
-  if (contentType === "image/png") {
-    return "png";
-  }
-
-  if (contentType === "image/webp") {
-    return "webp";
-  }
-
-  return "jpg";
-}
-
-async function copyShipdayProofFile(
-  sourceUrl: string,
-  destinationBasePath: string,
-): Promise<DeliveryProofFile> {
-  if (!isSafeShipdayProofUrl(sourceUrl)) {
-    throw new Error("Shipday returned an unsupported proof URL.");
-  }
-
-  const response = await fetch(sourceUrl);
-
-  if (!response.ok) {
-    throw new Error(
-      `Unable to download Shipday delivery proof (${response.status}).`,
-    );
-  }
-
-  const contentType = text(
-    response.headers.get("content-type"),
-  ).toLowerCase().split(";")[0];
-
-  if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
-    throw new Error("Shipday delivery proof is not a supported image.");
-  }
-
-  const contentLength = Number(
-    response.headers.get("content-length") ?? 0,
-  );
-
-  if (
-    Number.isFinite(contentLength) &&
-    contentLength > MAXIMUM_PROOF_FILE_BYTES
-  ) {
-    throw new Error("Shipday delivery proof exceeds the file-size limit.");
-  }
-
-  const bytes = Buffer.from(
-    await response.arrayBuffer(),
-  );
-
-  if (
-    bytes.length === 0 ||
-    bytes.length > MAXIMUM_PROOF_FILE_BYTES
-  ) {
-    throw new Error("Shipday delivery proof has an invalid file size.");
-  }
-
-  const destinationPath =
-    `${destinationBasePath}.${extensionForContentType(contentType)}`;
-
-  await getStorage()
-    .bucket()
-    .file(destinationPath)
-    .save(bytes, {
-      metadata: {
-        contentType,
-        cacheControl: "private, no-store",
-      },
-    });
-
-  return {
-    storagePath: destinationPath,
-    contentType,
-  };
-}
-
-async function synchronizeDeliveryProof(
-  orderId: string,
-  shipdayOrder: ShipdayOrderDetails,
-  existingProof: unknown,
-): Promise<DeliveryProof | null> {
-  const source = shipdayProofUrls(
-    shipdayOrder.proofOfDelivery,
-  );
-
-  if (!source.signatureUrl && source.imageUrls.length === 0) {
-    return null;
-  }
-
-  const previous = existingProof &&
-    typeof existingProof === "object"
-    ? existingProof as {
-      signature?: DeliveryProofFile | null;
-      images?: DeliveryProofFile[];
-    }
-    : {};
-  const currentImages = Array.isArray(previous.images)
-    ? previous.images.filter((image) =>
-      typeof image?.storagePath === "string" &&
-      typeof image?.contentType === "string",
-    )
-    : [];
-  let signature = previous.signature &&
-    typeof previous.signature.storagePath === "string" &&
-    typeof previous.signature.contentType === "string"
-    ? previous.signature
-    : null;
-
-  if (source.signatureUrl && !signature) {
-    signature = await copyShipdayProofFile(
-      source.signatureUrl,
-      `orders/${orderId}/delivery-proof/signature`,
-    );
-  }
-
-  const images = [...currentImages];
-
-  for (
-    let index = currentImages.length;
-    index < source.imageUrls.length;
-    index += 1
-  ) {
-    const sourceUrl = source.imageUrls[index];
-    const image = await copyShipdayProofFile(
-      sourceUrl,
-      `orders/${orderId}/delivery-proof/photo-${index + 1}`,
-    );
-    images.push(image);
-  }
-
-  return {
-    signature,
-    images,
-  };
-}
-
+/*
+ * Minutes to wait before looking again for proof that was missing or failed
+ * at delivery: the driver's app can upload it a little later.
+ */
+const PROOF_RETRY_MINUTES = [1, 5, 30, 360];
+const PROOF_RETRIES_PER_RUN = 50;
 
 /*
 |--------------------------------------------------------------------------
@@ -538,31 +343,73 @@ export class DeliverySyncService {
 
 
   /*
-   * Asks Shipday about one order, unless somebody just did. Open order pages
-   * and the background job share this limit. Returns whether it asked.
+   * True when nobody asked Shipday about this order in the last seconds.
+   * Open order pages and the background job share this limit.
    */
-  async checkOrder(
-    orderId: string
-  ): Promise<boolean> {
-    const reference =
-      this.db
-        .collection("deliveryChecks")
-        .doc(orderId);
+  private async mayAsk(orderId: string): Promise<boolean> {
+    const reference = this.db.collection("deliveryChecks").doc(orderId);
+    return this.db.runTransaction(async (transaction) => {
+      const last = (await transaction.get(reference)).data()?.checkedAt;
+      const now = Date.now();
+      if (last instanceof Timestamp && now - last.toMillis() < MINIMUM_CHECK_INTERVAL_MS) return false;
+      transaction.set(reference, {
+        checkedAt: Timestamp.fromMillis(now),
+        expiresAt: Timestamp.fromMillis(now + CHECK_RECORD_LIFETIME_MS),
+      }, {merge: true});
+      return true;
+    });
+  }
 
-    const allowed =
-      await this.db.runTransaction(async (transaction) => {
-        const last = (await transaction.get(reference)).data()?.checkedAt;
-        const now = Date.now();
-        if (last instanceof Timestamp && now - last.toMillis() < MINIMUM_CHECK_INTERVAL_MS) return false;
-        transaction.set(reference, {
-          checkedAt: Timestamp.fromMillis(now),
-          expiresAt: Timestamp.fromMillis(now + CHECK_RECORD_LIFETIME_MS),
-        });
-        return true;
-      });
-
+  /* Updates one order from Shipday. Returns whether it asked. */
+  async checkOrder(orderId: string): Promise<boolean> {
+    const allowed = await this.mayAsk(orderId);
     if (allowed) await this.syncOrder(orderId);
     return allowed;
+  }
+
+  /* Looks once more for the proof of a delivered order that has none. */
+  async findMissingProof(orderId: string): Promise<void> {
+    if (await this.mayAsk(orderId)) await this.copyProof(orderId);
+  }
+
+  /* Tries again for the deliveries whose proof was missing or failed. */
+  async retryMissingProofs(): Promise<void> {
+    const due = await this.db.collection("deliveryChecks")
+      .where("nextProofAt", "<=", Timestamp.now())
+      .limit(PROOF_RETRIES_PER_RUN)
+      .get();
+    await Promise.all(due.docs.map(async (document) => {
+      /* Planned first, so an overlapping run doesn't repeat this one. */
+      await this.planProofCheck(document.id, Number(document.data().proofAttempt) + 1);
+      try {
+        if (await this.copyProof(document.id)) await this.planProofCheck(document.id, PROOF_RETRY_MINUTES.length);
+      } catch (error) {
+        console.error("Unable to look for delivery proof.", {orderId: document.id, error});
+      }
+    }));
+  }
+
+  /* After the last attempt there is no next one. */
+  private async planProofCheck(orderId: string, attempt: number): Promise<void> {
+    const minutes = PROOF_RETRY_MINUTES[attempt];
+    const now = Date.now();
+    await this.db.collection("deliveryChecks").doc(orderId).set({
+      proofAttempt: attempt,
+      nextProofAt: minutes === undefined ? FieldValue.delete() : Timestamp.fromMillis(now + minutes * 60_000),
+      expiresAt: Timestamp.fromMillis(now + CHECK_RECORD_LIFETIME_MS),
+    }, {merge: true});
+  }
+
+  /* Saves what Shipday has now. Returns whether LIA has all of it. */
+  private async copyProof(orderId: string): Promise<boolean> {
+    const reference = this.db.collection("orders").doc(orderId);
+    const order = (await reference.get()).data();
+    if (typeof order?.orderNumber !== "string" || !order.shipday?.orderId) return true;
+    const shipdayOrder = await shipdayService.getOrderDetails(order.orderNumber);
+    if (!isShipdayOrderDetails(shipdayOrder)) throw new Error("Shipday returned an invalid order.");
+    const {proof, changed, complete} = await copyDeliveryProof(orderId, shipdayOrder.proofOfDelivery, order.delivery?.proofOfDelivery);
+    if (changed) await reference.update({"delivery.proofOfDelivery": {...proof, receivedAt: new Date()}});
+    return complete;
   }
 
 
@@ -737,41 +584,18 @@ export class DeliverySyncService {
     );
 
     /*
-     * Shipday proof URLs are copied into LIA private Storage before the
-     * terminal order stops polling. Proof is optional: a missing or failed
-     * copy must never delay delivery completion, settlement, or any other
-     * order-processing step.
+     * Shipday's links are copied into LIA's private storage. A missing or
+     * failed file never delays the delivery itself; it is tried again later.
      */
-    let deliveryProof: DeliveryProof | null = null;
-
-    try {
-      deliveryProof = await synchronizeDeliveryProof(
-        orderId,
-        shipdayOrder,
-        order.delivery?.proofOfDelivery,
-      );
-    } catch (error) {
-      console.error(
-        "Unable to synchronize Shipday delivery proof.",
-        {
-          orderNumber: order.orderNumber,
-          error: error instanceof Error
-            ? error.message
-            : "Unknown delivery-proof error.",
-        },
-      );
-    }
-
-    const currentProof = order.delivery?.proofOfDelivery;
-    const proofAlreadySynchronized =
-      deliveryProof === null ||
-      (
-        currentProof?.signature?.storagePath ===
-          deliveryProof.signature?.storagePath &&
-        Array.isArray(currentProof?.images) &&
-        currentProof.images.length ===
-          deliveryProof.images.length
-      );
+    const {
+      proof: deliveryProof,
+      changed: proofChanged,
+      complete: proofComplete,
+    } = await copyDeliveryProof(
+      orderId,
+      shipdayOrder.proofOfDelivery,
+      order.delivery?.proofOfDelivery,
+    );
 
     /*
       Step 5:
@@ -796,7 +620,7 @@ export class DeliverySyncService {
       (!mappedStatus.orderStatus ||
         order.status === mappedStatus.orderStatus) &&
       driverAlreadySynchronized &&
-      proofAlreadySynchronized
+      !proofChanged
     ) {
       console.log(
         "Order already synchronized."
@@ -824,7 +648,7 @@ export class DeliverySyncService {
           now,
       };
 
-    if (deliveryProof) {
+    if (proofChanged) {
       updateData[
         "delivery.proofOfDelivery"
       ] = {
@@ -934,6 +758,10 @@ export class DeliverySyncService {
     console.log(
       "Firestore synchronized successfully."
     );
+
+    if (mappedStatus.shipdayStatus === "delivered" && !proofComplete) {
+      await this.planProofCheck(orderId, 0);
+    }
   }
 }
 

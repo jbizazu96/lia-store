@@ -3,12 +3,20 @@ import {StyleSheet} from "react-native";
 import {Section} from "@/components/Section";
 import {Text} from "@/components/Text";
 import {useLoad} from "@/hooks/useLoad";
-import {getDeliveryProof} from "@/services/orders";
+import {checkDelivery, getDeliveryProof} from "@/services/orders";
 import {colors} from "@/theme";
+
+/* When LIA has no proof yet, the server asks Shipday for it once more. */
+async function loadProof(orderId: string) {
+  const proof = await getDeliveryProof(orderId);
+  if (proof) return proof;
+  await checkDelivery(orderId);
+  return getDeliveryProof(orderId);
+}
 
 /* The driver's photos and the signature, when there are any. */
 export function DeliveryProof({orderId}: {orderId: string}) {
-  const {data} = useLoad(`proof ${orderId}`, () => getDeliveryProof(orderId));
+  const {data} = useLoad(`proof ${orderId}`, () => loadProof(orderId));
   if (!data || (!data.signatureUrl && data.imageUrls.length === 0)) return null;
   return (
     <Section icon="image" title="Proof of delivery">

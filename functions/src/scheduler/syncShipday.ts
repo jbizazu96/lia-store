@@ -19,6 +19,7 @@ export const syncShipday = onSchedule(
   },
   ({scheduleTime}) => runAll([
     {name: "deliveries", run: () => deliverySyncService.syncActiveDeliveries()},
+    {name: "delivery proof", run: () => deliverySyncService.retryMissingProofs()},
     ...(new Date(scheduleTime).getUTCMinutes() % 2 === 0
       ? [{name: "drivers", run: () => carrierSyncService.syncApprovedDrivers()}]
       : []),

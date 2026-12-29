@@ -100,6 +100,8 @@ There were 310; the goal is about 90. **Step 1 is done and published (2026-12-29
 
 Shipday knows when a driver picks up and delivers; LIA asks it through its API (no webhook). While a delivery is "ready" or "on the way", an open order page in the app, the store or the admin calls `refreshDelivery` every 30 seconds, and `syncShipday` checks all active deliveries every minute. Both go through `deliverySyncService.checkOrder`, which asks Shipday at most once per 25 seconds per order (`deliveryChecks` collection). Shipday's request limit is not confirmed; to slow down, change `DELIVERY_CHECK_MS` in `shared/order/deliveryChecks.ts` and `MINIMUM_CHECK_INTERVAL_MS` together.
 
+At delivery, `functions/src/delivery/deliveryProof.ts` copies the signature and photos into LIA's private storage, each on its own. When some are missing or fail, `syncShipday` tries again after 1, 5 and 30 minutes and 6 hours, and so does opening the order in the app during the next 30 days.
+
 ## Things that are easy to get wrong
 
 - The Firestore database is named `default`, not Firebase's usual `(default)`. In mobile, import `db` from `@/lib/firebase`.
