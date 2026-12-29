@@ -68,9 +68,11 @@ function PromotionCard({promotion, width}: {promotion: HomePromotion; width: num
   const {id, title, subtitle, ctaLabel, theme, picture} = promotion;
   const {dark, bright} = PROMOTION_COLORS[theme];
   const link = linkTarget(promotion.targetPath);
-  /* The customer is already on Home, where all the stores are, so open their list. */
+  /* A Home saved on the phone by an older version has no storeIds. */
+  const storeIds = promotion.storeIds ?? [];
+  /* The customer is already on Home, where all the stores are, so open their list, or only the promotion's stores. */
   const target = link === "/"
-    ? {pathname: "/stores" as const, params: {freeFrom: promotion.freeDeliveryFromCents ?? ""}}
+    ? {pathname: "/stores" as const, params: {freeFrom: promotion.freeDeliveryFromCents ?? "", only: storeIds.join(","), title: storeIds.length ? title : ""}}
     : link;
   return (
     <Pressable

@@ -3,9 +3,10 @@
 import {useEffect, useState, type FormEvent} from "react";
 import {LoaderCircle} from "lucide-react";
 import {BANNER_COLORS, bannerBackground, BannerPicture, BannerPreview} from "@/components/admin/promotions/BannerParts";
+import {BannerStores} from "@/components/admin/promotions/BannerStores";
 import {PromotionIdeas} from "@/components/admin/promotions/PromotionIdeas";
 import {focusRing, FormCard, FormField, inputClass, SwitchField} from "@/components/store/StoreFormFields";
-import {HOME_PROMOTION_PICTURES, type HomePromotionPicture, type HomePromotionTheme} from "@/types/homePromotion";
+import {HOME_PROMOTION_PICTURES, MOST_PROMOTION_STORES, type HomePromotionPicture, type HomePromotionTheme} from "@/types/homePromotion";
 import {getTopCardStores} from "@/services/admin/adminBannerService";
 import type {AdminTopCardStore} from "@/types/adminWorkspace";
 import {fromLocalInput, isAboutFirstOrder, pageFromLink, pictureForTitle, toLocalInput, type BannerDraft} from "@/utils/homeBanners";
@@ -14,7 +15,7 @@ import {numberProblem, numberToText, textToNumber, type NumberRule} from "@/util
 import {PROMOTION_PICTURES} from "../../../../shared/config/promotionLooks";
 import {freeDeliveryAmount, HIGHEST_FREE_DELIVERY_CENTS, LOWEST_FREE_DELIVERY_CENTS} from "../../../../shared/config/promotionOffer";
 
-type Destination = "none" | "stores" | "store" | "search" | "page" | "saved";
+type Destination = "none" | "stores" | "store" | "some" | "search" | "page" | "saved";
 
 interface BannerFormProps {
   initial: BannerDraft;
@@ -39,7 +40,7 @@ function destinationOf(path: string | null): Destination {
 }
 
 export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) {
-  const savedDestination = destinationOf(initial.targetPath);
+  const savedDestination = initial.storeIds.length ? "some" : destinationOf(initial.targetPath);
   const [title, setTitle] = useState(initial.title);
   const [message, setMessage] = useState(initial.subtitle);
   /* Null follows the title, until the admin chooses. */
@@ -67,18 +68,19 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
   const offer = chosenAmount ?? {on: written !== null || (promises.freeDelivery && !promises.firstOrder), text: numberToText(written, AMOUNT)};
   const [idea, setIdea] = useState<PromotionIdea | null>(null);
   const [storeId, setStoreId] = useState(savedDestination === "store" ? initial.targetPath?.split("/")[2] ?? "" : "");
+  const [storeIds, setStoreIds] = useState(initial.storeIds);
   const [stores, setStores] = useState<AdminTopCardStore[] | null>(null);
   const [storesFailed, setStoresFailed] = useState(false);
   /* The name now in the words, to replace when another store is chosen. */
   const [storeName, setStoreName] = useState(STORE_BLANK);
-  const [errors, setErrors] = useState<{title?: string; message?: string; amount?: string; store?: string; link?: string; ends?: string}>({});
+  const [errors, setErrors] = useState<{title?: string; message?: string; amount?: string; store?: string; stores?: string; link?: string; ends?: string}>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const targetPath = destination === "none" ? null : destination === "search" ? "/search" : destination === "stores" ? STORES_PATH : destination === "saved" ? initial.targetPath : destination === "store" ? (storeId ? `/store/${storeId}` : null) : pageFromLink(link);
+  const targetPath = destination === "none" ? null : destination === "search" ? "/search" : destination === "stores" || destination === "some" ? STORES_PATH : destination === "saved" ? initial.targetPath : destination === "store" ? (storeId ? `/store/${storeId}` : null) : pageFromLink(link);
   const zone = new Intl.DateTimeFormat("en-US", {timeZoneName: "long"}).formatToParts().find((part) => part.type === "timeZoneName")?.value;
 
-  const needsStores = destination === "store" && !stores && !storesFailed;
+  const needsStores = (destination === "store" || destination === "some") && !stores && !storesFailed;
   useEffect(() => {
     if (!needsStores) return;
     let current = true;
@@ -98,6 +100,7 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
     setButton(next.button);
     setDestination(next.opens ?? "stores");
     setStoreId("");
+    setStoreIds([]);
     setStoreName(STORE_BLANK);
     setAmount(null);
     setFirstOrder(null);
@@ -116,6 +119,20 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
     setTitle(title.replaceAll(storeName, name).slice(0, 80));
     setMessage(message.replaceAll(storeName, name).slice(0, 180));
     setStoreName(name);
+  };
+
+  const chooseDestination = (next: Destination) => {
+    setDestination(next);
+    setErrors({...errors, store: undefined, stores: undefined, link: undefined, title: undefined});
+    /* A ready promotion has words for one store and for several. Words the admin changed stay. */
+    if (!idea?.several) return;
+    const named = (words: string) => words.replaceAll(STORE_BLANK, storeName).trim();
+    const one = {title: named(idea.title), message: named(idea.message), button: idea.button};
+    const [from, to] = next === "some" ? [one, idea.several] : next === "store" ? [idea.several, one] : [];
+    if (!from || !to) return;
+    if (title === from.title.slice(0, 80)) setTitle(to.title.slice(0, 80));
+    if (message === from.message.slice(0, 180)) setMessage(to.message.slice(0, 180));
+    if (button === from.button) setButton(to.button);
   };
 
   const typeAmount = (text: string) => {
@@ -141,6 +158,8 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
       ...(message.trim() ? {} : {message: "Enter a message."}),
       ...(wrongAmount ? {amount: wrongAmount} : {}),
       ...(destination === "store" && !storeId ? {store: "Choose a store."} : {}),
+      ...(destination !== "some" ? {} : storeIds.length < 2 ? {stores: "Choose two or more stores, or pick “One store” above."}
+        : storeIds.length > MOST_PROMOTION_STORES ? {stores: `Choose up to ${MOST_PROMOTION_STORES} stores.`} : {}),
       ...(destination === "page" && !targetPath ? {link: "Paste the link of a LIA product page."} : {}),
       ...(starts && ends && ends <= starts ? {ends: "Choose an end after the start."}
         : isActive && ends && new Date(ends).getTime() <= Date.now() ? {ends: "This end has passed. Choose a later one, or leave it empty."} : {}),
@@ -159,6 +178,7 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
         subtitle: message.trim(),
         ctaLabel: button.trim() || "Shop now",
         targetPath,
+        storeIds: destination === "some" ? storeIds : [],
         theme,
         picture,
         /* The field has no seconds, so an unchanged time keeps its saved value. */
@@ -201,7 +221,7 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
             <p className="text-sm text-slate-600">Checkout gives free delivery on a first order by itself, so there is nothing to fill in here. Keep it on in Customer prices.</p>
           </FormCard>
         ) : (promises.freeDelivery || offer.on || errors.amount) && <FormCard title="What customers get">
-          <SwitchField label="Free delivery on big orders" description="While this promotion shows, the app and checkout use this amount in place of the usual one, in every zone. LIA covers the delivery." checked={offer.on} onChange={(on) => { setAmount({on, text: offer.text || numberToText(written, AMOUNT)}); setErrors({...errors, amount: undefined}); }} />
+          <SwitchField label="Free delivery on big orders" description="While this promotion shows, the app and checkout use this amount in place of the usual one, in every zone and at every store. LIA covers the delivery." checked={offer.on} onChange={(on) => { setAmount({on, text: offer.text || numberToText(written, AMOUNT)}); setErrors({...errors, amount: undefined}); }} />
           {offer.on ? (
             <FormField id="banner-amount" label="Free delivery from" hint={written === null ? "Say this amount in your message too." : "The amount in your message changes with it."} error={errors.amount}>
               {(control) => (
@@ -246,10 +266,11 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
         <FormCard title="Button">
           <FormField id="banner-destination" label="Where it goes" hint={destination === "saved" ? "This page may not open in the app." : undefined}>
             {(control) => (
-              <select {...control} value={destination} onChange={(event) => { setDestination(event.target.value as Destination); setErrors({...errors, store: undefined, link: undefined}); }} className={inputClass}>
+              <select {...control} value={destination} onChange={(event) => chooseDestination(event.target.value as Destination)} className={inputClass}>
                 <option value="none">No button</option>
                 <option value="stores">All stores</option>
                 <option value="store">One store</option>
+                <option value="some">Some stores</option>
                 <option value="page">A product or other page</option>
                 <option value="search">Search</option>
                 {savedDestination === "saved" && <option value="saved">{initial.targetPath}</option>}
@@ -267,7 +288,8 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
               )}
             </FormField>
           )}
-          {destination === "store" && storesFailed && <button type="button" onClick={() => setStoresFailed(false)} className={`rounded text-sm font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>Try again</button>}
+          {destination === "some" && <BannerStores stores={stores} failed={storesFailed} chosen={storeIds} error={errors.stores} onChange={(ids) => { setStoreIds(ids); setErrors({...errors, stores: undefined}); }} />}
+          {(destination === "store" || destination === "some") && storesFailed && <button type="button" onClick={() => setStoresFailed(false)} className={`rounded text-sm font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>Try again</button>}
           {destination === "page" && (
             <FormField id="banner-link" label="Link to the page" hint="Open the product on the LIA website, then copy its address here." error={errors.link}>
               {(control) => <input {...control} inputMode="url" autoCapitalize="none" spellCheck={false} value={link} placeholder="https://liamarketplace.com/product/…" onChange={(event) => { setLink(event.target.value); setErrors({...errors, link: undefined}); }} className={inputClass} />}

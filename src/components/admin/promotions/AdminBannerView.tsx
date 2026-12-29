@@ -39,7 +39,7 @@ export function AdminBannerView({bannerId}: {bannerId: string | null}) {
 
   /* New banners go last. */
   const blank: BannerDraft = {
-    title: "", subtitle: "", ctaLabel: "Shop now", targetPath: "/home", theme: "orange", picture: "gift", startsAt: null, endsAt: null, isActive: false, firstOrderOnly: false, freeDeliveryFromCents: null,
+    title: "", subtitle: "", ctaLabel: "Shop now", targetPath: "/home", storeIds: [], theme: "orange", picture: "gift", startsAt: null, endsAt: null, isActive: false, firstOrderOnly: false, freeDeliveryFromCents: null,
     position: Math.min(1000, Math.max(-1, ...(loaded?.banners ?? []).map(({position}) => position)) + 1),
   };
 

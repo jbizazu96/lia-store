@@ -6,12 +6,17 @@ export const HOME_PROMOTION_PICTURES = [
 ] as const;
 export type HomePromotionPicture = typeof HOME_PROMOTION_PICTURES[number];
 
+/* The server has the same limit. */
+export const MOST_PROMOTION_STORES = 50;
+
 export interface HomePromotion {
   id: string;
   title: string;
   subtitle: string;
   ctaLabel: string;
   targetPath: string | null;
+  /* When it is about some stores: the button opens a list of only these. Empty for any other. */
+  storeIds: string[];
   theme: HomePromotionTheme;
   picture: HomePromotionPicture;
   startsAt: string | null;

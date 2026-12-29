@@ -3,13 +3,13 @@ import {describe, expect, it} from "vitest";
 import {freeDeliveryAmount as serverAmount} from "../../functions/src/common/promotionOffer";
 import {freeDeliveryAmount} from "../../shared/config/promotionOffer";
 import {PROMOTION_IDEAS, promisesIn, STORE_BLANK, weekend, withAmount} from "@/utils/promotionIdeas";
-import {HOME_PROMOTION_PICTURES, type HomePromotion} from "@/types/homePromotion";
+import {HOME_PROMOTION_PICTURES, MOST_PROMOTION_STORES, type HomePromotion} from "@/types/homePromotion";
 import {PROMOTION_COLORS, PROMOTION_PICTURES} from "../../shared/config/promotionLooks";
 import {motionAt} from "../../shared/config/promotionMotion";
 import {bannerStatus, fromLocalInput, movedBanners, pageFromLink, isAboutFirstOrder, pictureForTitle, toLocalInput} from "@/utils/homeBanners";
 
 const now = Date.parse("2026-12-28T12:00:00Z");
-const banner = (id: string, position: number): HomePromotion => ({id, position, title: id, subtitle: "", ctaLabel: "", targetPath: null, theme: "orange", picture: "gift", startsAt: null, endsAt: null, isActive: true, firstOrderOnly: false, freeDeliveryFromCents: null});
+const banner = (id: string, position: number): HomePromotion => ({id, position, title: id, subtitle: "", ctaLabel: "", targetPath: null, storeIds: [], theme: "orange", picture: "gift", startsAt: null, endsAt: null, isActive: true, firstOrderOnly: false, freeDeliveryFromCents: null});
 
 /* How well white text shows on a color, by the web accessibility rules. */
 const whiteContrast = (hex: string) => {
@@ -39,6 +39,12 @@ describe("promotion pictures", () => {
     ["Merry Christmas sale", "snow"], ["20% off today", "discount"], ["Happy birthday LIA", "cake"], ["Sunday dinner", "meal"], ["Flash sale", "clock"],
     ["New store in town", "store"], ["Save $5", "coin"], ["Happy Mother’s Day", "heart"], ["Teacher special", "gift"], ["", "gift"],
   ])("suits the title %s", (title, picture) => expect(pictureForTitle(title)).toBe(picture));
+});
+
+describe("promotions about some stores", () => {
+  it("have the same limit on the server", () => {
+    expect(readFileSync("functions/src/callable/homePromotions.ts", "utf8")).toContain(`const MOST_STORES = ${MOST_PROMOTION_STORES};`);
+  });
 });
 
 describe("home banners", () => {
@@ -104,10 +110,12 @@ describe("ready promotions", () => {
   const ideas = PROMOTION_IDEAS.flatMap((group) => group.ideas);
   it("fit the form and promise only what LIA gives", () => {
     expect(new Set(ideas.map(({name}) => name)).size).toBe(ideas.length);
-    for (const {name, title, message, button, picture, opens} of ideas) {
+    for (const {name, title, message, button, picture, opens, several} of ideas) {
       expect([title.length <= 80, message.length <= 180, button.length <= 40], name).toEqual([true, true, true]);
       expect(HOME_PROMOTION_PICTURES, name).toContain(picture);
       expect(`${title}${message}`.includes(STORE_BLANK), name).toBe(opens === "store");
+      expect(Boolean(several), name).toBe(opens === "store");
+      if (several) expect([several.title.length <= 80, several.message.length <= 180, `${several.title}${several.message}`.includes(STORE_BLANK)], name).toEqual([true, true, false]);
       const promises = promisesIn(title, message);
       expect(promises.discount, name).toBe(false);
       /* Free delivery needs an amount, unless it is the first order's. */

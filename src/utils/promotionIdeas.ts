@@ -19,6 +19,8 @@ export interface PromotionIdea {
   theme?: HomePromotionTheme;
   /** "store" asks which store. Every other promotion opens all stores. */
   opens?: "store" | "search";
+  /** The words to use when it is about more than one store. */
+  several?: {title: string; message: string; button: string};
   /** When it should show. Without it, the admin decides. */
   dates?: (now: Date) => PromotionDates;
   /** What to check before it shows. */
@@ -65,9 +67,9 @@ export const PROMOTION_IDEAS: {group: string; ideas: PromotionIdea[]}[] = [
     {name: "Pickup", title: "No delivery fee with pickup", message: "Order in the app and pick it up at the store.", button: "Find a store", picture: "store"},
   ]},
   {group: "Stores and food", ideas: [
-    {name: "New store", title: `New on LIA: ${STORE_BLANK}`, message: `${STORE_BLANK} is now on LIA. See what they have.`, button: "Visit the store", picture: "store", opens: "store", dates: forDays(14)},
-    {name: "Store of the week", title: `Store of the week: ${STORE_BLANK}`, message: `Get to know ${STORE_BLANK} and order something new.`, button: "Visit the store", picture: "store", theme: "purple", opens: "store", dates: forDays(7)},
-    {name: "Sale at a store", title: `Sale prices at ${STORE_BLANK}`, message: `Look for the lower prices at ${STORE_BLANK} while they last.`, button: "See the sale", picture: "discount", opens: "store", dates: forDays(7), note: "Check that the store has products on sale now."},
+    {name: "New store", title: `New on LIA: ${STORE_BLANK}`, message: `${STORE_BLANK} is now on LIA. See what they have.`, button: "Visit the store", picture: "store", opens: "store", dates: forDays(14), several: {title: "New stores on LIA", message: "Meet the stores that just joined LIA and see what they have.", button: "See the stores"}},
+    {name: "Store of the week", title: `Store of the week: ${STORE_BLANK}`, message: `Get to know ${STORE_BLANK} and order something new.`, button: "Visit the store", picture: "store", theme: "purple", opens: "store", dates: forDays(7), several: {title: "Stores of the week", message: "Get to know these stores and order something new.", button: "See the stores"}},
+    {name: "Sale at a store", title: `Sale prices at ${STORE_BLANK}`, message: `Look for the lower prices at ${STORE_BLANK} while they last.`, button: "See the sale", picture: "discount", opens: "store", dates: forDays(7), note: "Check that every store you choose has products on sale now.", several: {title: "Sale prices at these stores", message: "Look for the lower prices at these stores while they last.", button: "See the sale"}},
     {name: "Fresh groceries", title: "Fresh groceries, to your door", message: "Fill your kitchen from the markets near you.", button: "Shop groceries", picture: "groceries"},
     {name: "Hot meals", title: "A hot meal without cooking", message: "Order dinner from the restaurants near you.", button: "Order dinner", picture: "meal"},
     {name: "Lunch", title: "Lunch is a tap away", message: "Order from a restaurant near you and keep going with your day.", button: "Order lunch", picture: "burger"},

@@ -31,6 +31,8 @@ const PICTURES = [
 type PromotionPicture = typeof PICTURES[number];
 /* For promotions saved before pictures could be chosen. */
 const THEME_PICTURES: Record<PromotionTheme, PromotionPicture> = {orange: "delivery", green: "discount", blue: "gift", purple: "discount"};
+/* The same as MOST_PROMOTION_STORES in shared/types/homePromotion.ts. */
+const MOST_STORES = 50;
 const topCard = () => db.collection("settings").doc("homeTopCard");
 
 function text(value: unknown, maximum: number): string {
@@ -44,6 +46,10 @@ function date(value: unknown, name: string): string | null {
     throw new HttpsError("invalid-argument", `${name} must be a valid date.`);
   }
   return new Date(input).toISOString();
+}
+
+function storeIdsOf(value: unknown): string[] {
+  return Array.isArray(value) ? [...new Set(value.filter((id): id is string => typeof id === "string" && /^[\w-]{1,128}$/.test(id)))] : [];
 }
 
 function promotionData(value: unknown) {
@@ -65,6 +71,8 @@ function promotionData(value: unknown) {
   if (targetPath && (!targetPath.startsWith("/") || targetPath.startsWith("//"))) {
     throw new HttpsError("invalid-argument", "Banner links must point to a path inside LIA.");
   }
+  const storeIds = storeIdsOf(input.storeIds);
+  if (storeIds.length > MOST_STORES) throw new HttpsError("invalid-argument", `Choose up to ${MOST_STORES} stores.`);
   if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) {
     throw new HttpsError("invalid-argument", "The end date must be after the start date.");
   }
@@ -74,7 +82,7 @@ function promotionData(value: unknown) {
     throw new HttpsError("invalid-argument", "Free delivery must start between $1 and $1,000.");
   }
 
-  return {title, subtitle, ctaLabel, targetPath: targetPath || null, theme, picture, startsAt, endsAt, position, isActive: input.isActive === true, firstOrderOnly: isFirstOrderOnly({...input, title}), freeDeliveryFromCents: freeFrom};
+  return {title, subtitle, ctaLabel, targetPath: targetPath || null, storeIds, theme, picture, startsAt, endsAt, position, isActive: input.isActive === true, firstOrderOnly: isFirstOrderOnly({...input, title}), freeDeliveryFromCents: freeFrom};
 }
 
 function toClient(id: string, data: Record<string, unknown>) {
@@ -85,6 +93,7 @@ function toClient(id: string, data: Record<string, unknown>) {
     subtitle: text(data.subtitle, 180),
     ctaLabel: text(data.ctaLabel, 40) || "Shop now",
     targetPath: text(data.targetPath, 240) || null,
+    storeIds: storeIdsOf(data.storeIds),
     theme,
     picture: PICTURES.find((name) => name === data.picture) ?? THEME_PICTURES[theme],
     startsAt: text(data.startsAt, 64) || null,

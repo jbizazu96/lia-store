@@ -16,20 +16,22 @@ import {useMarketplace} from "@/context/MarketplaceContext";
 import {colors, GUTTER} from "@/theme";
 import {sortStores} from "@/utils/stores";
 
-/* Every store, nearest first. */
+/* Every store, or only those of a promotion, nearest first. */
 export default function StoresScreen() {
   const insets = useSafeAreaInsets();
   const {stores, failed, retry, deliveries} = useMarketplace();
   /* From a free delivery promotion: what it takes to get it. */
-  const freeFrom = Number(useLocalSearchParams<{freeFrom?: string}>().freeFrom) || 0;
+  const params = useLocalSearchParams<{freeFrom?: string; only?: string; title?: string}>();
+  const freeFrom = Number(params.freeFrom) || 0;
+  const {only} = params;
   const [kind, setKind] = useState<StoreKindChoice>("all");
   const shown = useMemo(() => sortStores(
-    (stores ?? []).filter(({storeKind}) => kind === "all" || resolveStoreKind(storeKind) === kind),
+    (stores ?? []).filter(({id, storeKind}) => only ? only.split(",").includes(id) : kind === "all" || resolveStoreKind(storeKind) === kind),
     deliveries,
-  ), [stores, kind, deliveries]);
+  ), [stores, kind, deliveries, only]);
   return (
     <View style={styles.screen}>
-      <TopBar title="Stores near you" right={<CartButton/>}/>
+      <TopBar title={only && params.title || "Stores near you"} right={<CartButton/>}/>
       {!stores ? (failed
         ? <PageState message="We couldn't load the stores." onRetry={retry}/>
         : <PageState/>)
@@ -50,10 +52,10 @@ export default function StoresScreen() {
                     </Text>
                   </View>
                 ) : null}
-                <StoreKinds value={kind} onChange={setKind}/>
+                {only ? null : <StoreKinds value={kind} onChange={setKind}/>}
               </View>
             )}
-            ListEmptyComponent={<PageState message="No stores here yet."/>}
+            ListEmptyComponent={<PageState message={only ? "These stores are not open on LIA now." : "No stores here yet."}/>}
           />
         )}
     </View>
