@@ -3,6 +3,7 @@ import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {requireAdminPermission} from "../admin/adminAuthorizationService";
 import {writeAdminAuditLog} from "../admin/adminAuditLogService";
+import {cursorDocument, listRows} from "../admin/adminLists";
 import {enforceCallableAbuseProtection} from "../security/callableAbuseProtection";
 import {notificationService} from "../services/notificationService";
 import {enqueueEmail} from "../email/emailQueueService";
@@ -77,25 +78,13 @@ export const createPublicSupportRequest = onCall({region: "us-central1"}, async 
 
 export const getAdminAccountSupportRequests = onCall({region: "us-central1"}, async (request) => {
   await requireAdminPermission(request, "support");
-  const input = record(request.data); const requestedStatus = text(input.status) || "all"; const cursorId = text(input.cursor);
-  let cursor = cursorId ? await db.collection("accountSupportRequests").doc(cursorId).get() : null;
-  const requests: ReturnType<typeof mapRequest>[] = [];
-  let exhausted = false;
-  while (requests.length < 40 && !exhausted) {
-    let query = db.collection("accountSupportRequests").orderBy("createdAt", "desc").limit(100);
-    if (cursor?.exists) query = query.startAfter(cursor);
-    const snapshot = await query.get();
-    let consumed = 0;
-    for (const document of snapshot.docs) {
-      consumed += 1;
-      cursor = document;
-      const item = mapRequest(document.id, document.data());
-      if (requestedStatus === "all" || item.status === requestedStatus) requests.push(item);
-      if (requests.length >= 40) break;
-    }
-    exhausted = consumed === snapshot.size && snapshot.size < 100;
-  }
-  return {requests, nextCursor: exhausted ? null : cursor?.id ?? null};
+  const input = record(request.data); const requestedStatus = text(input.status) || "all";
+  const all = db.collection("accountSupportRequests");
+  const {documents, nextCursor} = await listRows(
+    (requestedStatus === "all" ? all : all.where("status", "==", requestedStatus)).orderBy("createdAt", "desc"),
+    await cursorDocument(all, input.cursor),
+  );
+  return {requests: documents.map((document) => mapRequest(document.id, document.data())), nextCursor};
 });
 
 /* Website visitors have no LIA account, and notifications shorten the reply, so everyone also gets it in full by email. */

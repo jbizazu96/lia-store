@@ -3,6 +3,7 @@ import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import {HttpsError, onCall, type CallableRequest} from "firebase-functions/v2/https";
 import {writeAdminAuditLog} from "../admin/adminAuditLogService";
 import {requireAdminPermission} from "../admin/adminAuthorizationService";
+import {cursorDocument, listRows} from "../admin/adminLists";
 import {notifyActiveAdministrators} from "../admin/adminNotificationService";
 import {storeEvents} from "../events/storeEvents";
 import {discountedAmount} from "../payment/pricing/productSale";
@@ -221,8 +222,24 @@ export const endStoreSale = onCall({region: "us-central1", timeoutSeconds: 120, 
 
 export const getAdminStoreSales = onCall({region: "us-central1"}, async (request) => {
   await requireAdminPermission(request, "promotions");
-  const sales = await db.collection("storeSales").orderBy("startsAt", "desc").limit(200).get();
-  const shown = sales.docs.map((sale) => ({sale, productIds: (sale.get("productIds") as string[] | undefined ?? []).slice(0, 5)}));
+  const input = record(request.data);
+  const search = text(input.search, 120).toLowerCase();
+  const status = text(input.status, 20) || "all";
+  const now = Date.now();
+  const statusOf = (sale: Data) => sale.stoppedAt ? "stopped" : isOver(sale) ? "ended" : Date.parse(text(sale.startsAt)) > now ? "scheduled" : "live";
+  /* The sale of the notification that was opened comes first. */
+  const openedId = text(input.saleId, 128);
+  const saleList = db.collection("storeSales");
+  const opened = openedId && !openedId.includes("/") ? await saleList.doc(openedId).get() : null;
+  const {documents, nextCursor} = await listRows(
+    saleList.orderBy("startsAt", "desc"),
+    await cursorDocument(saleList, input.cursor),
+    openedId || search || status !== "all" ? (sale) => sale.id !== openedId &&
+      (status === "all" || statusOf(sale.data()) === status) &&
+      `${text(sale.get("storeName"))} ${text(sale.get("name"))}`.toLowerCase().includes(search) : undefined,
+  );
+  const sales = [...(opened?.exists && !input.cursor ? [opened as FirebaseFirestore.QueryDocumentSnapshot] : []), ...documents];
+  const shown = sales.map((sale) => ({sale, productIds: (sale.get("productIds") as string[] | undefined ?? []).slice(0, 5)}));
   const ids = [...new Set(shown.flatMap(({productIds}) => productIds))];
   const names = new Map((ids.length
     ? await db.getAll(...ids.map((id) => db.collection("products").doc(id)), {fieldMask: ["name"]})
@@ -232,7 +249,7 @@ export const getAdminStoreSales = onCall({region: "us-central1"}, async (request
     storeId: text(sale.get("storeId")),
     storeName: text(sale.get("storeName")),
     productNames: productIds.map((id) => names.get(id)).filter(Boolean),
-  }))};
+  })), nextCursor};
 });
 
 /* An administrator turns a store's sale off, or allows it again. */

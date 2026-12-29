@@ -1,0 +1,77 @@
+import {useRef, type ReactNode} from "react";
+import type {LucideIcon} from "lucide-react";
+import {focusRing} from "@/components/store/StoreFormFields";
+import {StorePagination} from "@/components/store/StorePagination";
+import {PAGE_SIZE, type usePagedList} from "@/hooks/usePagedList";
+
+const buttonClass = `inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 disabled:opacity-50 ${focusRing}`;
+
+interface AdminListProps<Item> {
+  list: ReturnType<typeof usePagedList<Item>>;
+  /** What the rows are, such as "orders". */
+  people: string;
+  /** What to show when nothing is listed. */
+  empty: {icon: LucideIcon; title: string; text: string};
+  children: (item: Item) => ReactNode;
+  rowKey: (item: Item) => string;
+}
+
+/** The rows of one page with Previous and Next, and what to show while loading, empty or failed. */
+export function AdminList<Item>({list, people, empty, children, rowKey}: AdminListProps<Item>) {
+  const {rows, page, loading, failed, hasNext, short} = list;
+  const Icon = empty.icon;
+  const topRef = useRef<HTMLDivElement>(null);
+  const goToPage = async (next: number) => {
+    if (await list.goToPage(next)) window.requestAnimationFrame(() => topRef.current?.scrollIntoView({block: "start"}));
+  };
+
+  return (
+    <div ref={topRef} aria-busy={loading} className="scroll-mt-20 space-y-5 md:scroll-mt-8">
+      {failed && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
+          <p className="text-sm font-medium text-red-800">The {people} didn’t load. Check your connection and try again.</p>
+          <button data-admin-read-action type="button" disabled={loading} onClick={list.retry} className={buttonClass}>Try again</button>
+        </div>
+      )}
+      {rows.length > 0 ? (
+        <ul className={`divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white transition-opacity ${loading ? "opacity-60" : ""}`}>
+          {rows.map((item) => <li key={rowKey(item)}>{children(item)}</li>)}
+        </ul>
+      ) : loading ? (
+        <div role="status" aria-label={`Loading ${people}`} className="animate-pulse divide-y divide-slate-100 rounded-2xl border border-slate-200/80 bg-white">
+          {Array.from({length: 5}, (_, index) => (
+            <div key={index} className="flex items-center gap-4 px-5 py-5">
+              <span className="h-11 w-11 rounded-full bg-slate-100" />
+              <span className="h-4 w-1/2 rounded bg-slate-100" />
+            </div>
+          ))}
+        </div>
+      ) : !failed && !short && (
+        <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-orange-50 text-orange-600"><Icon aria-hidden="true" className="h-7 w-7" /></span>
+          <h2 className="mt-4 text-lg font-semibold text-slate-900">{empty.title}</h2>
+          <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">{empty.text}</p>
+        </div>
+      )}
+      {short && !failed && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-100 p-4">
+          <p className="text-sm text-slate-700">{rows.length > 0 ? "There may be more." : `Nothing found in the ${people} checked so far.`}</p>
+          <button data-admin-read-action type="button" onClick={() => void list.loadMore()} className={buttonClass}>Keep looking</button>
+        </div>
+      )}
+      {rows.length > 0 && (page > 1 || hasNext) && (
+        <StorePagination
+          label={`Pages of ${people}`}
+          page={page}
+          pageSize={PAGE_SIZE}
+          visibleCount={rows.length}
+          totalCount={list.hasMore ? null : list.items.length}
+          hasNext={hasNext}
+          disabled={loading}
+          onPrevious={() => void goToPage(page - 1)}
+          onNext={() => void goToPage(page + 1)}
+        />
+      )}
+    </div>
+  );
+}

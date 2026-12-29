@@ -37,7 +37,7 @@ export function StoreRevenueList({stores}: {stores: StoreRevenue[]}) {
         <div className={`${cardClass} px-6 py-16 text-center`}>
           <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-orange-50 text-orange-600"><Store aria-hidden="true" className="h-7 w-7" /></span>
           <h2 className="mt-4 text-lg font-semibold text-slate-900">{query ? "No stores found" : "Nothing here yet"}</h2>
-          <p className="mt-1 text-sm text-slate-500">{query ? "Try another name." : "Stores show here after their first finished order."}</p>
+          <p className="mt-1 text-sm text-slate-500">{query ? "Try another name." : "No store finished an order in this period."}</p>
         </div>
       ) : (
         <ul className={`divide-y divide-slate-100 overflow-hidden ${cardClass}`}>

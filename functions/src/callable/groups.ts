@@ -49,7 +49,7 @@ import {
   getAdminDriverApplicationPolicy,
   saveAdminDriverApplicationPolicy,
 } from "./adminDriverApplicationSettings";
-import {getAdminFinanceOverview, getAdminLiaFinanceReport} from "./adminFinancialOperations";
+import {getAdminFinanceOverview, getAdminLiaFinanceReport, getAdminMoneyRecords} from "./adminFinancialOperations";
 import {
   clearAdminNotifications,
   getAdminNotifications,
@@ -351,6 +351,7 @@ export const adminDeletions = groupCallables({
 
 export const adminReports = groupCallables({
   getAdminFinanceOverview,
+  getAdminMoneyRecords,
   getAdminLiaFinanceReport,
   getAdminPlatformReport,
   getAdminDailyFinanceReports,

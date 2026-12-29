@@ -6,17 +6,24 @@ export interface ListBatch<Item> {
   nextCursor: string | null;
 }
 
-/** A server list fetched in batches. Passing a new `fetchBatch` starts again. */
-export function useListBatches<Item>(fetchBatch: (cursor?: string) => Promise<ListBatch<Item>>) {
+/** A server list fetched in batches. Passing a new `fetchBatch` starts again; null empties the list. */
+export function useListBatches<Item>(fetchBatch: ((cursor?: string) => Promise<ListBatch<Item>>) | null) {
   const [items, setItems] = useState<Item[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(fetchBatch !== null);
   const [failed, setFailed] = useState(false);
   const requestId = useRef(0);
 
   /** Resolves to false when the batch failed or a newer request replaced it. */
   const load = useCallback(async (cursor?: string): Promise<boolean> => {
     const id = ++requestId.current;
+    if (!fetchBatch) {
+      setItems([]);
+      setNextCursor(null);
+      setLoading(false);
+      setFailed(false);
+      return true;
+    }
     setLoading(true);
     setFailed(false);
     try {

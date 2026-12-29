@@ -25,6 +25,7 @@ import {
   requireActiveAdmin,
   requireAdminPermission,
 } from "../admin/adminAuthorizationService";
+import {ADMIN_PAGE_SIZE, findDriverIds, findStoreIds} from "../admin/adminLists";
 import {
   getStoreApplicationPolicy,
   type StoreApplicationPolicy,
@@ -61,11 +62,14 @@ async function countCollection(
   return aggregate.data().count;
 }
 
+/* Counting through a field every document has reads its index, not the documents. */
 async function countAllDocuments(
-  collection: string
+  collection: string,
+  field: string
 ): Promise<number> {
   const aggregate = await db
     .collection(collection)
+    .orderBy(field)
     .count()
     .get();
 
@@ -281,10 +285,11 @@ export const getAdminWorkspaceOverview = onCall(
       countCollection("paymentTransfers", "status", "failed"),
       /* Refunds are queued for Stripe processing with the eligible status. */
       countCollection("paymentRefunds", "status", "eligible"),
-      countAllDocuments("stores"),
-      countAllDocuments("drivers"),
+      countAllDocuments("stores", "ownerId"),
+      countAllDocuments("drivers", "status"),
       countCollection("users", "accountType", "customer"),
-      countAllDocuments("orders"),
+      /* Checkouts nobody paid stay in this collection too. */
+      countCollection("orders", "checkoutStatus", "confirmed"),
     ]);
 
     return {
@@ -308,7 +313,7 @@ export const getAdminWorkspaceOverview = onCall(
  * applications, private document images, and decisions are retrieved through
  * separate authenticated calls below.
  */
-const ADMIN_APPLICATION_PAGE_SIZE = 40;
+const ADMIN_APPLICATION_PAGE_SIZE = ADMIN_PAGE_SIZE;
 const ADMIN_APPLICATION_SCAN_SIZE = 100;
 
 async function applicationCounts(collection: "stores" | "drivers") {
@@ -336,8 +341,10 @@ async function applicationPage<T extends {status: string; submittedAt: string | 
   let exhausted = false;
 
   while (items.length < ADMIN_APPLICATION_PAGE_SIZE && !exhausted) {
-    let query = db.collection(input.collection)
-      .orderBy(admin.firestore.FieldPath.documentId())
+    const all = db.collection(input.collection);
+    /* The other two also depend on each document's own review, so they need the whole application. */
+    const saved = input.status === "rejected" || input.status === "suspended" ? all.where("status", "==", input.status) : all;
+    let query = saved.orderBy(admin.firestore.FieldPath.documentId())
       .limit(ADMIN_APPLICATION_SCAN_SIZE);
     if (cursor) query = query.startAfter(cursor);
     const snapshot = await query.get();
@@ -358,6 +365,20 @@ async function applicationPage<T extends {status: string; submittedAt: string | 
   };
 }
 
+/* A search looks at every status. */
+async function searchedApplications<T extends {submittedAt: string | null}>(
+  collection: "stores" | "drivers",
+  search: string,
+  map: (document: FirebaseFirestore.QueryDocumentSnapshot) => T,
+) {
+  const ids = collection === "stores" ? await findStoreIds(db, search) : await findDriverIds(db, search);
+  const documents = ids.length ? await db.getAll(...ids.map((id) => db.collection(collection).doc(id))) : [];
+  return {
+    applications: sortedNewest(documents.filter(({exists}) => exists).map((document) => map(document as FirebaseFirestore.QueryDocumentSnapshot))),
+    nextCursor: null,
+  };
+}
+
 export const getAdminStoreApplications = onCall(
   {region: "us-central1"},
   async (request) => {
@@ -366,6 +387,7 @@ export const getAdminStoreApplications = onCall(
     const input = record(request.data);
     const status = text(input.status) || "pending_review";
     const cursor = text(input.cursor);
+    const search = text(input.search).slice(0, 120);
     const storeKind = text(input.storeKind);
 
     if (!["draft", "pending_review", "approved", "rejected", "suspended"].includes(status)) {
@@ -376,7 +398,7 @@ export const getAdminStoreApplications = onCall(
     }
 
     const [page, counts] = await Promise.all([
-      applicationPage({
+      search ? searchedApplications("stores", search, (document) => storeListItem(document, policy)) : applicationPage({
         collection: "stores",
         status,
         cursor,
@@ -400,13 +422,14 @@ export const getAdminDriverApplications = onCall(
     const input = record(request.data);
     const status = text(input.status) || "pending_review";
     const cursor = text(input.cursor);
+    const search = text(input.search).slice(0, 120);
 
     if (!["draft", "pending_review", "approved", "rejected", "suspended"].includes(status)) {
       throw new HttpsError("invalid-argument", "A valid application status is required.");
     }
 
     const [page, counts] = await Promise.all([
-      applicationPage({collection: "drivers", status, cursor, map: (document) => driverListItem(document, policy)}),
+      search ? searchedApplications("drivers", search, (document) => driverListItem(document, policy)) : applicationPage({collection: "drivers", status, cursor, map: (document) => driverListItem(document, policy)}),
       applicationCounts("drivers"),
     ]);
     return {

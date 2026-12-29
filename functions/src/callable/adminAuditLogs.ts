@@ -17,13 +17,13 @@ import {
   onCall,
 } from "firebase-functions/v2/https";
 import {requireMasterAdmin} from "../admin/adminAuthorizationService";
+import {cursorDocument, listRows} from "../admin/adminLists";
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
 }
 
 const db = getFirestore("default");
-const MAX_AUDIT_LOGS = 50;
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -73,26 +73,14 @@ export const getAdminAuditLogs = onCall(
     await requireMasterAdmin(request);
     const input = record(request.data);
     const search = text(input.search).toLowerCase();
-    const cursorId = text(input.cursor);
-    let cursor = cursorId ? await db.collection("adminAuditLogs").doc(cursorId).get() : null;
-    const logs: Array<ReturnType<typeof mapLog>> = [];
-    let exhausted = false;
-    while (logs.length < MAX_AUDIT_LOGS && !exhausted) {
-      let query = db.collection("adminAuditLogs").orderBy("createdAt", "desc").limit(100);
-      if (cursor?.exists) query = query.startAfter(cursor);
-      const snapshot = await query.get();
-      let consumed = 0;
-      for (const document of snapshot.docs) {
-        consumed += 1;
-        cursor = document;
-        const log = mapLog(document);
-        if (!search || searchable(log).some((value) => value.toLowerCase().includes(search))) logs.push(log);
-        if (logs.length >= MAX_AUDIT_LOGS) break;
-      }
-      exhausted = consumed === snapshot.size && snapshot.size < 100;
-    }
+    const entries = db.collection("adminAuditLogs");
+    const {documents, nextCursor} = await listRows(
+      entries.orderBy("createdAt", "desc"),
+      await cursorDocument(entries, input.cursor),
+      search ? (document) => searchable(mapLog(document)).some((value) => value.toLowerCase().includes(search)) : undefined,
+    );
 
-    return {logs, limited: !exhausted, nextCursor: exhausted ? null : cursor?.id ?? null};
+    return {logs: documents.map(mapLog), nextCursor};
   }
 );
 

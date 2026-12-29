@@ -23,9 +23,11 @@ async function call<T>(name: string, data?: unknown): Promise<T> {
 }
 
 export const adminNotificationClientService = {
-  getNotifications: (cursor?: string) => call<{notifications: AdminNotification[]; unreadCount: number; nextCursor: string | null}>(
-    "getAdminNotifications", cursor ? {cursor} : undefined
+  getNotifications: (input: {cursor?: string; unreadOnly?: boolean} = {}) => call<{notifications: AdminNotification[]; unreadCount: number; nextCursor: string | null}>(
+    "getAdminNotifications", input
   ),
+
+  countUnread: async () => (await call<{unreadCount: number}>("getAdminNotifications", {countOnly: true})).unreadCount,
 
   markRead: async (notificationId: string) => {
     const result = await call<{success: boolean}>("markAdminNotificationRead", {notificationId});

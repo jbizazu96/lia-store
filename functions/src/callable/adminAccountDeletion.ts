@@ -276,7 +276,7 @@ export const getAdminAccountDeletionRequests = onCall(
     await requireAdminPermission(request, "deletion_requests");
     const input = record(request.data);
     const selectedStatus = text(input.status) || "pending_review";
-    const requestedPageSize = typeof input.pageSize === "number" ? input.pageSize : 50;
+    const requestedPageSize = typeof input.pageSize === "number" ? input.pageSize : 15;
     const pageSize = Math.min(100, Math.max(1, Math.floor(requestedPageSize)));
     const cursorId = text(input.cursor);
 

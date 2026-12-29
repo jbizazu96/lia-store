@@ -21,7 +21,7 @@ export function RevenueSummary({report}: {report: AdminLiaFinanceReport}) {
           <h2 id="kept-heading" className="text-sm font-medium">LIA has kept</h2>
           <p className="mt-2 break-words text-4xl font-bold tracking-tight tabular-nums sm:text-5xl">{formatCents(revenue.netPlatformRevenue)}</p>
           <p className="mt-3 text-sm">
-            {orders === 0 ? "No finished orders yet" : `${new Intl.NumberFormat("en-US", {style: "percent", maximumFractionDigits: 1}).format(share)} of what customers paid, from ${orders.toLocaleString("en-US")} ${orders === 1 ? "order" : "orders"}`}
+            {orders === 0 ? "No finished orders in this period" : `${new Intl.NumberFormat("en-US", {style: "percent", maximumFractionDigits: 1}).format(share)} of what customers paid, from ${orders.toLocaleString("en-US")} ${orders === 1 ? "order" : "orders"}`}
           </p>
         </section>
         <section aria-labelledby="passed-heading" className={`${cardClass} flex-1 p-5 sm:p-6`}>

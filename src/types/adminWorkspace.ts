@@ -188,11 +188,15 @@ export interface AdminDeliveryProof {signatureUrl: string | null; imageUrls: str
 
 export interface AdminTopCardStore {id: string; name: string; city: string; logoUrl: string; shown: boolean; startsAt: string | null; endsAt: string | null}
 
-export interface AdminFinanceOverview {
-  metrics: {completedTransferAmount: number; pendingTransferAmount: number; failedTransfers: number; pendingRefunds: number};
-  transfers: Array<{id: string; orderId: string; orderNumber: string | null; recipientType: string; recipientId: string; amount: number; currency: string; status: string; attemptCount: number; lastError: string | null; updatedAt: string | null; completedAt: string | null}>;
-  refunds: Array<{id: string; orderId: string; orderNumber: string | null; scope: string; reason: string; amount: number; currency: string; status: string; lastError: string | null; updatedAt: string | null; completedAt: string | null}>;
-  settlements: Array<{id: string; orderId: string; orderNumber: string | null; storeAmount: number; driverAmount: number; currency: string; status: string; createdAt: string | null; completedAt: string | null}>;
+export interface AdminFinanceProblems {failedPayouts: number; stuckPayouts: number; failedRefunds: number; stuckRefunds: number}
+export interface AdminFinanceTotals {sentAmount: number; waitingAmount: number}
+/** A payout, a completed order's money or a refund. Each list uses only some of the fields. */
+export interface AdminMoneyRecord {
+  id: string; orderId: string; orderNumber: string | null;
+  storeName: string | null; driverName: string | null; customerName: string | null;
+  currency: string; status: string; lastError: string | null; date: string | null;
+  recipientType: string; attemptCount: number; scope: string; reason: string;
+  amount: number; storeAmount: number; driverAmount: number;
 }
 
 export interface AdminLiaFinanceReport {

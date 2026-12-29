@@ -24,6 +24,7 @@ import {
 import {
   writeAdminAuditLog,
 } from "../admin/adminAuditLogService";
+import {cursorDocument, listRows, nameSpellings, startingWith} from "../admin/adminLists";
 import {
   notificationService,
 } from "../services/notificationService";
@@ -33,8 +34,6 @@ if (admin.apps.length === 0) {
 }
 
 const db = getFirestore("default");
-const CUSTOMER_PAGE_SIZE = 40;
-const CUSTOMER_SCAN_SIZE = 100;
 const MAX_RECENT_ORDERS = 20;
 
 type Data = Record<string, unknown>;
@@ -137,53 +136,63 @@ function notificationSummary(
   };
 }
 
+const FOUND_AT_ONCE = 50;
+/* Marks the slower look through every customer, which starts from the newest. */
+const LOOK_THROUGH = "look-through";
+
+/* Names, emails and phone numbers that start with what was typed. */
+async function quickCustomers(search: string) {
+  const customers = db.collection("users").where("accountType", "==", "customer");
+  const digits = search.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+  const [id, ...found] = await Promise.all([
+    search.includes("/") ? null : db.collection("users").doc(search).get(),
+    startingWith(customers, "email", [search.toLowerCase()], FOUND_AT_ONCE),
+    startingWith(customers, "displayName", nameSpellings(search), FOUND_AT_ONCE),
+    /* Saved as (615) 555 - 0100. */
+    digits.length === 10 && /^[\d\s()+.-]+$/.test(search)
+      ? customers.where("phone", "==", `(${digits.slice(0, 3)}) ${digits.slice(3, 6)} - ${digits.slice(6)}`).limit(FOUND_AT_ONCE).get().then(({docs}) => docs)
+      : [],
+  ]);
+  const documents = [...(id?.data()?.accountType === "customer" ? [id as FirebaseFirestore.QueryDocumentSnapshot] : []), ...found.flat()];
+  return [...new Map(documents.map((document) => [document.id, document])).values()];
+}
+
 export const getAdminCustomers = onCall(
   { region: "us-central1" },
   async (request) => {
     await requireAdminPermission(request, "customers");
     const input = record(request.data);
-    const search = text(input.search).toLowerCase();
+    const search = text(input.search).replace(/\s+/g, " ");
     const status = text(input.status) || "all";
-    let cursor = text(input.cursor);
+    const cursorId = text(input.cursor);
 
     if (!["all", "active", "suspended"].includes(status)) {
       throw new HttpsError("invalid-argument", "Choose a valid account status.");
     }
-
-    const [total, suspended] = await Promise.all([
-      db.collection("users").where("accountType", "==", "customer").count().get(),
-      db.collection("users").where("accountType", "==", "customer").where("isActive", "==", false).count().get(),
-    ]);
-    const counts = {
-      total: total.data().count,
-      active: total.data().count - suspended.data().count,
-      suspended: suspended.data().count,
-    };
-    const customers: ReturnType<typeof customerListItem>[] = [];
-    let exhausted = false;
-    while (customers.length < CUSTOMER_PAGE_SIZE && !exhausted) {
-      let query = db.collection("users")
-        .where("accountType", "==", "customer")
-        .orderBy(admin.firestore.FieldPath.documentId())
-        .limit(CUSTOMER_SCAN_SIZE);
-      if (cursor) query = query.startAfter(cursor);
-      const snapshot = await query.get();
-      let consumed = 0;
-      for (const document of snapshot.docs) {
-        consumed += 1;
-        cursor = document.id;
-        const item = customerListItem(document);
-        const matches = (status === "all" || item.accountStatus === status) && (!search || [
-          item.id, item.name, item.email, item.phone,
-        ].some((value) => value.toLowerCase().includes(search)));
-        if (matches) customers.push(item);
-        if (customers.length >= CUSTOMER_PAGE_SIZE) break;
-      }
-      exhausted = consumed === snapshot.size && snapshot.size < CUSTOMER_SCAN_SIZE;
+    if (search && (search.length < 2 || search.length > 120)) {
+      throw new HttpsError("invalid-argument", "Search using 2 to 120 characters.");
     }
-    customers.sort((left, right) => (right.createdAt ?? "").localeCompare(left.createdAt ?? ""));
 
-    return {customers, counts, limited: !exhausted, nextCursor: exhausted ? null : cursor};
+    const inStatus = (document: FirebaseFirestore.QueryDocumentSnapshot) => status === "all" || accountStatus(document.data()) === status;
+    if (search && !cursorId) {
+      const customers = (await quickCustomers(search)).filter(inStatus).map(customerListItem)
+        .sort((left, right) => (right.createdAt ?? "").localeCompare(left.createdAt ?? ""));
+      if (customers.length > 0) return {customers, nextCursor: LOOK_THROUGH};
+    }
+
+    const users = db.collection("users");
+    let query = users.where("accountType", "==", "customer");
+    if (status === "suspended") query = query.where("isActive", "==", false);
+    const words = search.toLowerCase();
+    const {documents, nextCursor} = await listRows(
+      query.orderBy("createdAt", "desc"),
+      cursorId === LOOK_THROUGH ? null : await cursorDocument(users, cursorId),
+      search || status === "active" ? (document) => {
+        const item = customerListItem(document);
+        return inStatus(document) && [item.id, item.name, item.email, item.phone].some((value) => value.toLowerCase().includes(words));
+      } : undefined,
+    );
+    return {customers: documents.map(customerListItem), nextCursor};
   }
 );
 

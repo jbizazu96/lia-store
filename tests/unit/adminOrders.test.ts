@@ -1,6 +1,6 @@
 import {describe, expect, it} from "vitest";
 import type {AdminOrderListItem} from "@/types/adminWorkspace";
-import {adminOrderStatus, formatCents, matchesOrderSearch, openOrderIssues, scheduledWindowLabel, sentenceLabel} from "@/utils/adminOrders";
+import {adminOrderStatus, formatCents, openOrderIssues, scheduledWindowLabel, sentenceLabel} from "@/utils/adminOrders";
 
 const order: AdminOrderListItem = {
   id: "abc", orderNumber: "LIA-1-XYZ", status: "ready_for_pickup", createdAt: null,
@@ -34,12 +34,5 @@ describe("admin orders", () => {
       scheduledWindowStart: "2026-08-31T15:00:00.000Z", scheduledWindowEnd: "2026-08-31T16:00:00.000Z",
     });
     expect(label).toMatch(/Mon, Aug 31.*10:00\sAM – 11:00\sAM CDT/);
-  });
-
-  it("searches number, customer, store and driver", () => {
-    expect(matchesOrderSearch(order, " xyz ")).toBe(true);
-    expect(matchesOrderSearch(order, "ada")).toBe(true);
-    expect(matchesOrderSearch(order, "nobody")).toBe(false);
-    expect(matchesOrderSearch(order, "")).toBe(true);
   });
 });

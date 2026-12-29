@@ -88,7 +88,7 @@ export const retryAdminFailedJob = onCall({region: "us-central1"}, async (reques
   await db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(reference);
     if (!snapshot.exists || text(snapshot.data()?.status) !== "failed") throw new HttpsError("failed-precondition", "Only a currently failed job can be retried.");
-    const changes: FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData> = {updatedAt: FieldValue.serverTimestamp(), lastError: null, recoveryRequestedBy: administrator.uid, recoveryReason: reason};
+    const changes: FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData> = {updatedAt: type === "email" ? FieldValue.serverTimestamp() : new Date().toISOString(), lastError: null, recoveryRequestedBy: administrator.uid, recoveryReason: reason};
     if (type === "email") Object.assign(changes, {status: "retry", attempts: 0, nextAttemptAt: FieldValue.serverTimestamp(), failedAt: null});
     else Object.assign(changes, {attemptCount: 0, nextRetryAt: new Date().toISOString()});
     if (type === "refund") {
@@ -137,7 +137,8 @@ export const searchAdminWorkspace = onCall({region: "us-central1"}, async (reque
 
 async function reconcileDate(date: string): Promise<Data> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new HttpsError("invalid-argument", "Use a valid YYYY-MM-DD date.");
-  const start = Timestamp.fromDate(new Date(`${date}T00:00:00.000Z`)); const end = Timestamp.fromDate(new Date(`${date}T23:59:59.999Z`));
+  /* Ledger dates are saved as text, and a Timestamp never matches text. */
+  const start = `${date}T00:00:00.000Z`; const end = `${date}T23:59:59.999Z`;
   const ledger = await db.collection("paymentLedger").where("createdAt", ">=", start).where("createdAt", "<=", end).get();
   const totals = {customerPayments: 0, platformRevenue: 0, stripeFees: 0, refunds: 0, storeAllocated: 0, driverAllocated: 0, transfersCompleted: 0};
   const orderIds = new Set<string>();

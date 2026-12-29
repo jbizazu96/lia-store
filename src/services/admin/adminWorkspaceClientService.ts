@@ -25,7 +25,9 @@ import type {
   AdminTopCardStore,
   AdminOrderDetail,
   AdminOrderListItem,
-  AdminFinanceOverview,
+  AdminFinanceProblems,
+  AdminFinanceTotals,
+  AdminMoneyRecord,
   AdminLiaFinanceReport,
   AdminCommissionSettings,
   AdminAccountDeletionRequestCounts,
@@ -188,16 +190,16 @@ export const adminWorkspaceClientService = {
     {ttlMs: 15_000}
   ),
 
-  getStoreApplications: (status: AdminApplicationStatus = "pending_review", cursor?: string, storeKind?: StoreKind) =>
+  getStoreApplications: (status: AdminApplicationStatus = "pending_review", cursor?: string, storeKind?: StoreKind, search?: string) =>
     call<{applications: AdminApplicationListItem[]; counts: AdminApplicationCounts; nextCursor: string | null}>(
       "getAdminStoreApplications",
-      {status, ...(cursor ? {cursor} : {}), ...(storeKind ? {storeKind} : {})}
+      {status, ...(cursor ? {cursor} : {}), ...(storeKind ? {storeKind} : {}), ...(search ? {search} : {})}
     ),
 
-  getDriverApplications: (status: AdminApplicationStatus = "pending_review", cursor?: string) =>
+  getDriverApplications: (status: AdminApplicationStatus = "pending_review", cursor?: string, search?: string) =>
     call<{applications: AdminApplicationListItem[]; counts: AdminApplicationCounts; nextCursor: string | null}>(
       "getAdminDriverApplications",
-      {status, ...(cursor ? {cursor} : {})}
+      {status, ...(cursor ? {cursor} : {}), ...(search ? {search} : {})}
     ),
 
   getStoreApplication: (storeId: string) =>
@@ -339,7 +341,7 @@ export const adminWorkspaceClientService = {
   reinstateAccountDeletionRequest: (requestId: string) =>
     call<{success: boolean}>("reinstateAdminAccountDeletionRequest", {requestId}),
 
-  getOrders: (input?: {status?: string; exception?: string; cursor?: string}) =>
+  getOrders: (input: {search?: string; searchBy?: string; status?: string; exception?: string; cursor?: string}) =>
     call<{orders: AdminOrderListItem[]; nextCursor: string | null}>("getAdminOrders", input),
 
   getOrder: (orderId: string) =>
@@ -354,11 +356,14 @@ export const adminWorkspaceClientService = {
     return load();
   },
 
-  getFinanceOverview: () =>
-    call<AdminFinanceOverview>("getAdminFinanceOverview"),
+  getFinanceProblems: async () => (await call<{problems: AdminFinanceProblems}>("getAdminFinanceOverview")).problems,
+  getFinanceTotals: async () => (await call<{totals: AdminFinanceTotals}>("getAdminFinanceOverview", {totals: true})).totals,
+  getMoneyRecords: (input: {view: string; search?: string; searchBy?: string; status?: string; cursor?: string}) =>
+    call<{records: AdminMoneyRecord[]; nextCursor: string | null}>("getAdminMoneyRecords", input),
 
-  getLiaFinanceReport: () =>
-    call<AdminLiaFinanceReport>("getAdminLiaFinanceReport"),
+  /** Zero days means since the first order. */
+  getLiaFinanceReport: (days: number) =>
+    call<AdminLiaFinanceReport>("getAdminLiaFinanceReport", {days}),
   getOperationsOverview: () => call<AdminOperationsOverview>("getAdminOperationsOverview"),
   searchWorkspace: (query: string) => call<{results: AdminSearchResult[]}>("searchAdminWorkspace", {query}),
   retryFailedJob: (type: string, id: string, reason: string) => call<{success: boolean}>("retryAdminFailedJob", {type, id, reason}),
@@ -380,8 +385,6 @@ export const adminWorkspaceClientService = {
   saveOrderDeliveryPolicy: (policy: AdminOrderDeliveryPolicy) => call<{success: boolean}>("saveAdminOrderDeliveryPolicy", {policy}),
   getCustomers: (input?: {search?: string; status?: "all" | "active" | "suspended"; cursor?: string}) => call<{
     customers: AdminCustomerListItem[];
-    counts: {total: number; active: number; suspended: number};
-    limited: boolean;
     nextCursor: string | null;
   }>("getAdminCustomers", input),
   getCustomer: (customerId: string) => call<AdminCustomerDetail>("getAdminCustomer", {customerId}),
@@ -394,7 +397,7 @@ export const adminWorkspaceClientService = {
     storesProcessed: number;
     nextAfterStoreId: string | null;
   }>("reindexAdminCatalogSearch", afterStoreId ? {afterStoreId} : undefined),
-  getAuditLogs: (search = "", cursor?: string) => call<{logs: AdminAuditLog[]; limited: boolean; nextCursor: string | null}>("getAdminAuditLogs", {search, ...(cursor ? {cursor} : {})}),
+  getAuditLogs: (search = "", cursor?: string) => call<{logs: AdminAuditLog[]; nextCursor: string | null}>("getAdminAuditLogs", {search, ...(cursor ? {cursor} : {})}),
   getHomeTopCard: () => call<{stores: AdminTopCardStore[]; layout: HomeTopCardLayout}>("getAdminHomeTopCard"),
   /* Only what changed. By store id: whether it shows, and its dates. */
   saveHomeTopCard: (input: {changes: Record<string, boolean>; dates: Record<string, TopCardDates>; layout?: HomeTopCardLayout}) => call<{success: boolean}>("saveAdminHomeTopCard", input),
@@ -485,7 +488,6 @@ export const adminWorkspaceClientService = {
   getRefundClaims: (status = "pending_review", cursor?: string) => call<{
     claims: AdminRefundClaimListItem[];
     counts: {pending_review: number; approved: number; rejected: number};
-    limited: boolean;
     nextCursor: string | null;
   }>("getAdminRefundClaims", {status, ...(cursor ? {cursor} : {})}),
   getRefundClaim: (claimId: string) =>

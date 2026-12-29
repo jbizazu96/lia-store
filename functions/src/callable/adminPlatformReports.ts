@@ -66,7 +66,7 @@ export const getAdminPlatformReport = onCall(
     beginning.setUTCDate(beginning.getUTCDate() - (periodDays - 1));
 
     const endingDay = dayKey(new Date());
-    const [dailyReports, activeStores, approvedDrivers, zoneDailyReports, customersSnapshot, storesSnapshot] = await Promise.all([
+    const [dailyReports, activeStores, approvedDrivers, zoneDailyReports, customers, customersWithZone, stores, storesWithZone] = await Promise.all([
       db.collection("platformDailyReports")
         .where("date", ">=", dayKey(beginning))
         .where("date", "<=", endingDay)
@@ -86,8 +86,10 @@ export const getAdminPlatformReport = onCall(
         .where("date", "<=", endingDay)
         .orderBy("date", "asc")
         .get(),
-      db.collection("users").where("accountType", "==", "customer").get(),
-      db.collection("stores").get(),
+      db.collection("users").where("accountType", "==", "customer").count().get(),
+      db.collection("users").where("accountType", "==", "customer").where("homeZoneId", ">", "").count().get(),
+      db.collection("stores").count().get(),
+      db.collection("stores").where("homeZoneId", ">", "").count().get(),
     ]);
 
     const days = Array.from({ length: periodDays }, (_, index) => {
@@ -181,8 +183,8 @@ export const getAdminPlatformReport = onCall(
       ...zone,
       averageRouteMiles: zone.orders > 0 ? zone.routeMiles / zone.orders : 0,
     })).sort((left, right) => right.orders - left.orders || left.pricingZoneName.localeCompare(right.pricingZoneName));
-    const customersWithoutZone = customersSnapshot.docs.filter((document) => !text(document.data().homeZoneId)).length;
-    const storesWithoutHomeZone = storesSnapshot.docs.filter((document) => !text(document.data().homeZoneId)).length;
+    const customersWithoutZone = customers.data().count - customersWithZone.data().count;
+    const storesWithoutHomeZone = stores.data().count - storesWithZone.data().count;
 
     return {
       periodDays,

@@ -2,19 +2,26 @@ import {useEffect, useState} from "react";
 import {adminNotificationClientService} from "@/services/admin/adminNotificationClientService";
 import {listenForNotificationMutations} from "@/services/notification/notificationSync";
 
+const CHECK_AGAIN_MS = 60_000;
+
 /**
  * Admin notifications are readable only through protected functions, so the
- * count refreshes when the administrator returns to the page.
+ * count refreshes when the administrator returns to the page, at most once a minute.
  */
 export function useAdminUnreadCount(): number {
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
+    let checkedAt = 0;
     const load = () => {
-      if (document.visibilityState !== "visible") return;
-      void adminNotificationClientService.getNotifications()
-        .then((result) => setUnreadCount(result.unreadCount))
-        .catch((error) => console.error("Failed to count admin notifications:", error));
+      if (document.visibilityState !== "visible" || Date.now() - checkedAt < CHECK_AGAIN_MS) return;
+      checkedAt = Date.now();
+      void adminNotificationClientService.countUnread()
+        .then(setUnreadCount)
+        .catch((error) => {
+          checkedAt = 0;
+          console.error("Failed to count admin notifications:", error);
+        });
     };
 
     load();

@@ -1,4 +1,4 @@
-import type {AdminFinanceOverview} from "@/types/adminWorkspace";
+import type {AdminMoneyRecord} from "@/types/adminWorkspace";
 import {formatCents, sentenceLabel} from "@/utils/adminOrders";
 import {displayOrderNumber} from "@/utils/orderDisplay";
 
@@ -32,6 +32,13 @@ const SAVED_STATUSES: Record<string, MoneyStatus> = {
 };
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** The statuses each list can have. */
+export const MONEY_STATUSES: Record<MoneyView, MoneyStatus[]> = {
+  payouts: ["waiting", "sending", "stuck", "failed", "done", "cancelled"],
+  orders: ["waiting", "sending", "partial", "failed", "done", "cancelled"],
+  refunds: ["waiting", "sending", "stuck", "partial", "failed", "done", "cancelled"],
+};
+
 /** LIA sends money every few minutes, so something unsent and unchanged for a day is stuck. */
 export function moneyStatus(saved: string, updatedAt: string | null, now: number): MoneyStatus {
   const status = SAVED_STATUSES[saved] ?? "waiting";
@@ -39,40 +46,28 @@ export function moneyStatus(saved: string, updatedAt: string | null, now: number
   return unsent && updatedAt && now - Date.parse(updatedAt) > DAY_MS ? "stuck" : status;
 }
 
-export function moneyRecords(overview: AdminFinanceOverview, now: number): Record<MoneyView, MoneyRecord[]> {
-  return {
-    payouts: overview.transfers.map((item) => ({
-      id: item.id, orderId: item.orderId, orderNumber: item.orderNumber,
-      kind: item.recipientType === "driver" ? "driver" : "store",
-      title: item.recipientType === "driver" ? "Driver payout" : "Store payout",
-      detail: "",
-      amount: formatCents(item.amount, item.currency),
-      status: moneyStatus(item.status, item.updatedAt, now),
-      date: item.updatedAt, error: item.lastError, attempts: item.attemptCount,
-    })),
-    orders: overview.settlements.map((item) => ({
-      id: item.id, orderId: item.orderId, orderNumber: item.orderNumber,
-      kind: "order",
-      title: displayOrderNumber(item.orderNumber),
-      detail: `Store ${formatCents(item.storeAmount, item.currency)}${item.driverAmount > 0 ? ` + driver ${formatCents(item.driverAmount, item.currency)}` : ", no driver pay"}`,
-      amount: formatCents(item.storeAmount + item.driverAmount, item.currency),
-      /* Its own date never changes, so it can't tell whether the order is stuck; its payouts do. */
-      status: SAVED_STATUSES[item.status] ?? "waiting",
-      date: item.createdAt, error: null, attempts: 0,
-    })),
-    refunds: overview.refunds.map((item) => ({
-      id: item.id, orderId: item.orderId, orderNumber: item.orderNumber,
-      kind: "refund",
-      title: item.scope === "partial" ? "Partial refund" : "Full refund",
-      detail: sentenceLabel(item.reason),
-      amount: formatCents(item.amount, item.currency),
-      status: moneyStatus(item.status, item.updatedAt, now),
-      date: item.updatedAt, error: item.lastError, attempts: 0,
-    })),
+export function moneyRecord(view: MoneyView, item: AdminMoneyRecord, now: number): MoneyRecord {
+  const base = {id: item.id, orderId: item.orderId, orderNumber: item.orderNumber, date: item.date, error: item.lastError, attempts: item.attemptCount};
+  if (view === "orders") return {
+    ...base,
+    kind: "order",
+    title: displayOrderNumber(item.orderNumber),
+    detail: `${item.storeName ?? "Store"} ${formatCents(item.storeAmount, item.currency)}${item.driverAmount > 0 ? ` + driver ${formatCents(item.driverAmount, item.currency)}` : ", no driver pay"}`,
+    amount: formatCents(item.storeAmount + item.driverAmount, item.currency),
+    /* Its own date never changes, so it can't tell whether the order is stuck; its payouts do. */
+    status: SAVED_STATUSES[item.status] ?? "waiting",
   };
-}
-
-export function matchesMoneySearch(record: MoneyRecord, search: string): boolean {
-  const query = search.trim().toLowerCase();
-  return !query || [record.orderNumber ?? "", record.title, record.detail, record.amount].some((value) => value.toLowerCase().includes(query));
+  const status = moneyStatus(item.status, item.date, now);
+  const amount = formatCents(item.amount, item.currency);
+  if (view === "refunds") return {
+    ...base, kind: "refund", amount, status,
+    title: item.scope === "partial" ? "Partial refund" : "Full refund",
+    detail: [item.customerName, sentenceLabel(item.reason)].filter(Boolean).join(" · "),
+  };
+  const driver = item.recipientType === "driver";
+  return {
+    ...base, kind: driver ? "driver" : "store", amount, status,
+    title: driver ? "Driver payout" : "Store payout",
+    detail: (driver ? item.driverName : item.storeName) ?? "",
+  };
 }

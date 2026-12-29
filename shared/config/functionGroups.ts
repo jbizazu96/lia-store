@@ -102,6 +102,7 @@ export const FUNCTION_GROUPS: Readonly<Record<string, readonly string[]>> = {
   ],
   adminReports: [
     "getAdminFinanceOverview",
+    "getAdminMoneyRecords",
     "getAdminLiaFinanceReport",
     "getAdminPlatformReport",
     "getAdminDailyFinanceReports",

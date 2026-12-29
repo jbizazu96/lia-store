@@ -31,8 +31,8 @@ export const saveStoreSale = (id: string | null, sale: SaleInput) =>
 
 export const endStoreSale = (id: string) => call<{success: true}>("endStoreSale", {id});
 
-/** Every store's sales, for administrators. */
-export const getAdminStoreSales = async (): Promise<{sales: AdminStoreSale[]; loadedAt: number}> =>
-  ({...await call<{sales: AdminStoreSale[]}>("getAdminStoreSales"), loadedAt: Date.now()});
+/** A page of every store's sales, for administrators. `saleId` comes first. */
+export const getAdminStoreSales = (input: {search?: string; status?: string; saleId?: string; cursor?: string}) =>
+  call<{sales: AdminStoreSale[]; nextCursor: string | null}>("getAdminStoreSales", input);
 
 export const setAdminStoreSale = (id: string, on: boolean) => call<{success: true}>("setAdminStoreSale", {id, on});

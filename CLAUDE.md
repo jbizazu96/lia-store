@@ -108,6 +108,16 @@ The database is Firestore **Enterprise**. It makes no indexes by itself and does
 - This matters most for the timers (`functions/src/scheduler`, `claid/pollClaidImageJobs.ts`, `email/resendEmailDelivery.ts`). Publish indexes with `--only firestore:indexes`.
 - Orders from checkouts that were never paid stay `pending`. Ask for `checkoutStatus == "confirmed"` in the query, not after it.
 
+## Admin lists
+
+Admin pages read only what the administrator asks for, 15 rows at a time.
+- Orders, Payouts & refunds and Customers load no list when they open; it takes a search or a filter. To-do lists (applications, claims, deletions) open with what is waiting.
+- On the server use `listRows` in `functions/src/admin/adminLists.ts`. Put the filter in the query, with an index. `accept` is for what the database can't filter; it stops after 300 records and the page shows "Keep looking".
+- On the page use `usePagedList`, `AdminList` and `AdminSearchForm` (`components/admin/list`). Searches run with the button or Enter, never while typing.
+- `searchedOrders` finds orders by number, customer, store or driver. Payouts and refunds are found through their orders.
+- Payment records (`paymentLedger`, `paymentTransfers`, `paymentRefunds`, `paymentSettlements`) save dates as ISO text. Comparing them with a `Timestamp` finds nothing.
+- "To review" and "Approved" applications still read every store or driver, because the status also depends on each document's review.
+
 ## Store sales
 
 A store puts its own products on sale at `/store/promotions` and pays for the discount. It needs no approval (the owner's choice); every administrator gets a notification and can turn a sale off at `/admin/promotions/stores`.

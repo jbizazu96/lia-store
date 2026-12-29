@@ -44,8 +44,8 @@ export function AdminOverviewView({overview: {reviewQueue}, firstName, can}: Adm
   const queue: Array<OverviewRow & {note: string; urgent?: boolean}> = [
     {label: "Store applications", note: "New stores to approve or reject", value: reviewQueue.pendingStoreApplications, href: "/admin/store-applications?status=pending_review", icon: Store, permission: "stores"},
     {label: "Driver applications", note: "New drivers to approve or reject", value: reviewQueue.pendingDriverApplications, href: "/admin/driver-applications?status=pending_review", icon: Truck, permission: "drivers"},
-    {label: "Failed transfers", note: "Payments that did not go through", value: reviewQueue.failedTransfers, href: "/admin/finance", icon: CreditCard, permission: "finance", urgent: true},
-    {label: "Pending refunds", note: "Waiting to be sent to the customer", value: reviewQueue.pendingRefunds, href: "/admin/finance", icon: RotateCcw, permission: "finance"},
+    {label: "Failed transfers", note: "Payments that did not go through", value: reviewQueue.failedTransfers, href: "/admin/finance?status=failed", icon: CreditCard, permission: "finance", urgent: true},
+    {label: "Pending refunds", note: "Waiting to be sent to the customer", value: reviewQueue.pendingRefunds, href: "/admin/finance?view=refunds", icon: RotateCcw, permission: "finance"},
     {label: "Deletion requests", note: "Accounts asking to be deleted", value: reviewQueue.pendingDeletionRequests, href: "/admin/deletion-requests?status=pending_review", icon: FileWarning, permission: "deletion_requests"},
   ];
   const totals: OverviewRow[] = [

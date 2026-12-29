@@ -24,6 +24,7 @@ import {
   createRefund,
   PaymentRefundServiceError,
 } from "../payment/marketplace/paymentRefundService";
+import {cursorDocument, listRows} from "../admin/adminLists";
 import {parseMarketplacePricingPolicy} from "../payment/pricing/marketplacePricingPolicy";
 
 if (admin.apps.length === 0) admin.initializeApp();
@@ -112,23 +113,12 @@ function summary(
 }
 
 export const getAdminRefundClaims = onCall({region: "us-central1"}, async (request) => {
-  await requireAdminPermission(request, "refunds"); const input = record(request.data); const requestedStatus = text(input.status) || "pending_review"; let cursor = text(input.cursor);
-  const valid = new Set(["pending_review", "approved", "rejected", "all"]); if (!valid.has(requestedStatus)) throw new HttpsError("invalid-argument", "Choose a valid claim status.");
-  const documents: FirebaseFirestore.QueryDocumentSnapshot[] = [];
-  let exhausted = false;
-  while (documents.length < 40 && !exhausted) {
-    let query = db.collection("refundClaims").orderBy(admin.firestore.FieldPath.documentId()).limit(100);
-    if (cursor) query = query.startAfter(cursor);
-    const page = await query.get();
-    let consumed = 0;
-    for (const document of page.docs) {
-      consumed += 1;
-      cursor = document.id;
-      if (requestedStatus === "all" || status(document.data().status) === requestedStatus) documents.push(document);
-      if (documents.length >= 40) break;
-    }
-    exhausted = consumed === page.size && page.size < 100;
-  }
+  await requireAdminPermission(request, "refunds"); const input = record(request.data); const requestedStatus = text(input.status) || "pending_review";   const valid = new Set(["pending_review", "approved", "rejected", "all"]); if (!valid.has(requestedStatus)) throw new HttpsError("invalid-argument", "Choose a valid claim status.");
+  const claims = db.collection("refundClaims");
+  const {documents, nextCursor} = await listRows(
+    (requestedStatus === "all" ? claims : claims.where("status", "==", requestedStatus)).orderBy("createdAt", "desc"),
+    await cursorDocument(claims, input.cursor),
+  );
   const orders = documents.length
     ? await db.getAll(
       ...documents.map((document) =>
@@ -139,9 +129,6 @@ export const getAdminRefundClaims = onCall({region: "us-central1"}, async (reque
   const all = documents
     .map((document, index) =>
       summary(document, record(orders[index]?.data()))
-    )
-    .sort((left, right) =>
-      (right.createdAt ?? "").localeCompare(left.createdAt ?? "")
     );
   const [pending, approved, rejected] = await Promise.all([
     db.collection("refundClaims").where("status", "==", "pending_review").count().get(),
@@ -149,7 +136,7 @@ export const getAdminRefundClaims = onCall({region: "us-central1"}, async (reque
     db.collection("refundClaims").where("status", "==", "rejected").count().get(),
   ]);
   const counts = {pending_review: pending.data().count, approved: approved.data().count, rejected: rejected.data().count};
-  return {claims: all, counts, limited: !exhausted, nextCursor: exhausted ? null : cursor};
+  return {claims: all, counts, nextCursor};
 });
 
 export const getAdminRefundClaim = onCall({region: "us-central1"}, async (request) => {

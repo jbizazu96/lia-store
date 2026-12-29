@@ -25,6 +25,7 @@ export function AdminNotificationsView() {
   const {confirm} = useConfirmation();
   const {showSuccess} = useSuccessToast();
   const [filter, setFilter] = useState("all");
+  const unreadOnly = filter === "unread";
   const [requestedPage, setRequestedPage] = useState(1);
   const [unread, setUnread] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -32,27 +33,20 @@ export function AdminNotificationsView() {
   const topRef = useRef<HTMLDivElement>(null);
 
   const {items, setItems, loading, failed, hasMore, loadMore, reload} = useListBatches(useCallback(async (cursor?: string) => {
-    const result = await adminNotificationClientService.getNotifications(cursor);
+    const result = await adminNotificationClientService.getNotifications({unreadOnly, ...(cursor ? {cursor} : {})});
     setUnread(result.unreadCount);
     return {items: result.notifications, nextCursor: result.nextCursor};
-  }, []));
+  }, [unreadOnly]));
 
-  const unreadOnly = filter === "unread";
   const shown = unreadOnly ? items.filter(({read}) => !read) : items;
   const current = listPage(shown, requestedPage, PAGE_SIZE);
-  /* Unread ones can sit among older notifications, so look further back until this page is full. */
-  const lookingBack = unreadOnly && hasMore && !failed && shown.length < Math.min(unread, requestedPage * PAGE_SIZE);
   const total = unreadOnly ? Math.max(unread, shown.length) : hasMore ? null : shown.length;
-  const hasNext = current.hasNext || (hasMore && (!unreadOnly || shown.length < unread));
+  const hasNext = current.hasNext || hasMore;
 
-  const latest = useRef({loadMore, reload, page: requestedPage});
+  const latest = useRef({reload, page: requestedPage});
   useEffect(() => {
-    latest.current = {loadMore, reload, page: requestedPage};
+    latest.current = {reload, page: requestedPage};
   });
-
-  useEffect(() => {
-    if (lookingBack && !loading) queueMicrotask(() => void latest.current.loadMore());
-  }, [loading, lookingBack]);
 
   /* Show new notifications on return, unless that would lose the reader's place. */
   useEffect(() => {
@@ -64,7 +58,7 @@ export function AdminNotificationsView() {
   }, []);
 
   const goToPage = async (page: number) => {
-    if (!unreadOnly && page * PAGE_SIZE > shown.length && hasMore && !await loadMore()) return;
+    if (page * PAGE_SIZE > shown.length && hasMore && !await loadMore()) return;
     setRequestedPage(page);
     window.requestAnimationFrame(() => topRef.current?.scrollIntoView({block: "start"}));
   };
@@ -113,7 +107,7 @@ export function AdminNotificationsView() {
     );
   };
 
-  if (loading && items.length === 0 && !busy) return <PageContentSkeleton />;
+  if (loading && items.length === 0 && !busy && !unreadOnly) return <PageContentSkeleton />;
 
   return (
     <div ref={topRef} className="mx-auto max-w-4xl scroll-mt-20 space-y-5 md:scroll-mt-8">
@@ -168,7 +162,7 @@ export function AdminNotificationsView() {
             </section>
           ))}
         </div>
-      ) : loading || lookingBack ? <PageContentSkeleton cards={0} rows={5} /> : !failed && (
+      ) : loading ? <PageContentSkeleton cards={0} rows={5} /> : !failed && (
         <section className="flex flex-col items-center rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-orange-50 text-orange-600"><Bell aria-hidden="true" className="h-7 w-7" /></span>
           <h2 className="mt-4 font-semibold text-slate-900">{unreadOnly ? "Nothing unread" : "No notifications yet"}</h2>

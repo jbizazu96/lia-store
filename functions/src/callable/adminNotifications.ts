@@ -20,6 +20,7 @@ import {
 import {
   requireActiveAdmin,
 } from "../admin/adminAuthorizationService";
+import {cursorDocument, listRows} from "../admin/adminLists";
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
@@ -59,18 +60,19 @@ export const getAdminNotifications = onCall(
   async (request) => {
     const administrator = await requireActiveAdmin(request);
     const input = request.data && typeof request.data === "object" ? request.data as Record<string, unknown> : {};
-    const cursorId = text(input.cursor);
     const collection = db.collection("admins").doc(administrator.uid).collection("notifications");
-    const cursor = cursorId ? await collection.doc(cursorId).get() : null;
-    let query = collection.orderBy("createdAt", "desc").limit(40);
-    if (cursor?.exists) query = query.startAfter(cursor);
-    const [snapshot, unread] = await Promise.all([
-      query.get(),
-      collection.where("read", "==", false).count().get(),
+    const unreadCount = async () => (await collection.where("read", "==", false).count().get()).data().count;
+    /* The red number in the menu needs no notifications. */
+    if (input.countOnly === true) return {notifications: [], unreadCount: await unreadCount(), nextCursor: null};
+    const [{documents, nextCursor}, unread] = await Promise.all([
+      cursorDocument(collection, input.cursor).then((cursor) => listRows(
+        (input.unreadOnly === true ? collection.where("read", "==", false) : collection).orderBy("createdAt", "desc"), cursor,
+      )),
+      unreadCount(),
     ]);
 
     const notifications = await Promise.all(
-      snapshot.docs.map(async (document) => {
+      documents.map(async (document) => {
         const data = document.data();
         const subject = data.subject && typeof data.subject === "object"
           ? data.subject as Record<string, unknown>
@@ -118,8 +120,8 @@ export const getAdminNotifications = onCall(
 
     return {
       notifications,
-      unreadCount: unread.data().count,
-      nextCursor: snapshot.size === 40 ? snapshot.docs.at(-1)?.id ?? null : null,
+      unreadCount: unread,
+      nextCursor,
     };
   }
 );

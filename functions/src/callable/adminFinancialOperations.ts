@@ -11,8 +11,9 @@
 
 import * as admin from "firebase-admin";
 import {AggregateField, getFirestore} from "firebase-admin/firestore";
-import {onCall} from "firebase-functions/v2/https";
+import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {requireAdminPermission} from "../admin/adminAuthorizationService";
+import {ADMIN_PAGE_SIZE, cursorDocument, listRows, orderSearch, searchedOrders} from "../admin/adminLists";
 
 if (admin.apps.length === 0) admin.initializeApp();
 const db = getFirestore("default");
@@ -27,52 +28,108 @@ function date(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
+type Snapshot = FirebaseFirestore.QueryDocumentSnapshot;
+const UNSENT = ["pending", "eligible", "processing"];
+const DAY_MS = 24 * 60 * 60 * 1000;
+/* LIA sends money every few minutes, so something unsent and unchanged for a day is stuck. Payment dates are saved as text. */
+const stuckBefore = () => new Date(Date.now() - DAY_MS).toISOString();
+const transfers = () => db.collection("paymentTransfers");
+const refunds = () => db.collection("paymentRefunds");
+
+/** What needs attention, and the totals only when asked: they add up every payout ever sent. */
 export const getAdminFinanceOverview = onCall({region: "us-central1"}, async (request) => {
   await requireAdminPermission(request, "finance");
-  const [transfers, refunds, settlements, completedTransfers, pendingTransfers, failedTransfers, pendingRefunds] = await Promise.all([
-    db.collection("paymentTransfers").orderBy("updatedAt", "desc").limit(100).get(),
-    db.collection("paymentRefunds").orderBy("updatedAt", "desc").limit(100).get(),
-    db.collection("paymentSettlements").orderBy("createdAt", "desc").limit(100).get(),
-    db.collection("paymentTransfers").where("status", "==", "completed").aggregate({amount: AggregateField.sum("amount")}).get(),
-    db.collection("paymentTransfers").where("status", "in", ["pending", "eligible", "processing"]).aggregate({amount: AggregateField.sum("amount")}).get(),
-    db.collection("paymentTransfers").where("status", "==", "failed").count().get(),
-    db.collection("paymentRefunds").where("status", "in", ["pending", "eligible", "processing"]).count().get(),
-  ]);
-  const transferRows = transfers.docs.map((document) => {
-    const data = document.data(); const recipient = record(data.recipient);
-    return {id: document.id, orderId: text(data.orderId), recipientType: text(recipient.type), recipientId: text(recipient.id), amount: number(data.amount), currency: text(data.currency) || "usd", status: text(data.status) || "pending", attemptCount: number(data.attemptCount), lastError: text(data.lastError) || null, updatedAt: date(data.updatedAt), completedAt: date(data.completedAt)};
-  });
-  const refundRows = refunds.docs.map((document) => {
-    const data = document.data(); const allocation = record(data.allocation);
-    return {id: document.id, orderId: text(data.orderId), scope: text(data.scope) || "full", reason: text(data.reason) || "other", amount: number(allocation.totalAmount), currency: "usd", status: text(data.status) || "pending", lastError: text(data.lastError) || null, updatedAt: date(data.updatedAt), completedAt: date(data.completedAt)};
-  });
-  const settlementRows = settlements.docs.map((document) => {
-    const data = document.data();
-    return {id: document.id, orderId: text(data.orderId), storeAmount: number(data.storeAmount), driverAmount: number(data.driverAmount), currency: text(data.currency) || "usd", status: text(data.status) || "pending", createdAt: date(data.createdAt), completedAt: date(data.completedAt)};
-  });
-  /*
-   * Payment records use the Firestore order ID internally. Resolve each one
-   * to the same human-readable order number used by Store Orders instead of
-   * exposing the implementation ID to an administrator.
-   */
-  const orderIds = Array.from(new Set([...transferRows, ...refundRows, ...settlementRows].map((item) => item.orderId).filter(Boolean)));
-  const orderSnapshots = orderIds.length
-    ? await db.getAll(...orderIds.map((id) => db.collection("orders").doc(id)))
-    : [];
-  const orderNumbers = new Map(orderSnapshots.map((snapshot) => [snapshot.id, text(snapshot.data()?.orderNumber) || null]));
-  const addOrderNumber = <T extends {orderId: string}>(item: T) => ({
-    ...item,
-    orderNumber: item.orderId ? orderNumbers.get(item.orderId) ?? null : null,
-  });
+  if (record(request.data).totals === true) {
+    const [sent, waiting] = await Promise.all([
+      transfers().where("status", "==", "completed").aggregate({amount: AggregateField.sum("amount")}).get(),
+      transfers().where("status", "in", UNSENT).aggregate({amount: AggregateField.sum("amount")}).get(),
+    ]);
+    return {totals: {sentAmount: number(sent.data().amount), waitingAmount: number(waiting.data().amount)}};
+  }
+  const cutoff = stuckBefore();
+  const [failedPayouts, stuckPayouts, failedRefunds, stuckRefunds] = (await Promise.all([
+    transfers().where("status", "==", "failed").count().get(),
+    transfers().where("status", "in", UNSENT).where("updatedAt", "<=", cutoff).count().get(),
+    refunds().where("status", "==", "failed").count().get(),
+    refunds().where("status", "in", UNSENT).where("updatedAt", "<=", cutoff).count().get(),
+  ])).map((result) => result.data().count);
+  return {problems: {failedPayouts, stuckPayouts, failedRefunds, stuckRefunds}};
+});
+
+const MONEY_VIEWS = {
+  payouts: {collection: "paymentTransfers", date: "updatedAt"},
+  orders: {collection: "paymentSettlements", date: "createdAt"},
+  refunds: {collection: "paymentRefunds", date: "updatedAt"},
+} as const;
+type MoneyView = keyof typeof MONEY_VIEWS;
+const MONEY_STATUSES: Record<string, string[]> = {
+  waiting: ["pending", "eligible"], sending: ["processing"], stuck: UNSENT, failed: ["failed"],
+  partial: ["partially_completed"], done: ["completed"], cancelled: ["cancelled"],
+};
+
+function moneyRow(view: MoneyView, document: Snapshot, orderData: Record<string, unknown>) {
+  const data = document.data(); const recipient = record(data.recipient);
   return {
-    metrics: {
-      completedTransferAmount: number(completedTransfers.data().amount),
-      pendingTransferAmount: number(pendingTransfers.data().amount),
-      failedTransfers: failedTransfers.data().count,
-      pendingRefunds: pendingRefunds.data().count,
-    },
-    transfers: transferRows.map(addOrderNumber), refunds: refundRows.map(addOrderNumber), settlements: settlementRows.map(addOrderNumber),
+    id: document.id, orderId: text(data.orderId), orderNumber: text(orderData.orderNumber) || null,
+    storeName: text(record(orderData.store).name) || null, driverName: text(record(orderData.delivery).driverName) || null, customerName: text(record(orderData.customer).name) || null,
+    currency: text(data.currency) || "usd", status: text(data.status) || "pending", lastError: text(data.lastError) || null,
+    date: date(data[MONEY_VIEWS[view].date]),
+    recipientType: text(recipient.type), attemptCount: number(data.attemptCount),
+    scope: text(data.scope) || "full", reason: text(data.reason) || "other",
+    amount: view === "refunds" ? number(record(data.allocation).totalAmount) : number(data.amount),
+    storeAmount: number(data.storeAmount), driverAmount: number(data.driverAmount),
   };
+}
+
+/* The orders of one search, a few at a time, with their records. The cursor is the last order looked at. */
+async function searchedMoney(view: MoneyView, status: string, search: NonNullable<ReturnType<typeof orderSearch>>, cursorId: unknown) {
+  const found = await searchedOrders(db, search);
+  const records: Array<{document: Snapshot; order: Snapshot}> = [];
+  let cursor = await cursorDocument(db.collection("orders"), cursorId);
+  const cutoff = stuckBefore();
+  const wanted = (document: Snapshot) => {
+    const data = document.data(); const saved = text(data.status) || "pending";
+    if (view === "payouts" && (search.by === "store" || search.by === "driver") && record(data.recipient).type !== search.by) return false;
+    if (status === "all") return true;
+    const stuck = view !== "orders" && UNSENT.includes(saved) && (date(data.updatedAt) ?? cutoff) <= cutoff;
+    return status === "stuck" ? stuck : !stuck && MONEY_STATUSES[status].includes(saved);
+  };
+  for (let round = 0; found && round < 10; round += 1) {
+    const page = await listRows(found.query, cursor, found.accept);
+    if (page.documents.length) {
+      const matches = await db.collection(MONEY_VIEWS[view].collection).where("orderId", "in", page.documents.map(({id}) => id)).get();
+      for (const order of page.documents) {
+        records.push(...matches.docs.filter((document) => document.get("orderId") === order.id && wanted(document)).map((document) => ({document, order})));
+        if (records.length >= ADMIN_PAGE_SIZE && (page.nextCursor || order !== page.documents.at(-1))) return {records, nextCursor: order.id};
+      }
+    }
+    if (!page.nextCursor) return {records, nextCursor: null};
+    cursor = await cursorDocument(db.collection("orders"), page.nextCursor);
+    if (records.length === 0 && page.documents.length === 0) return {records, nextCursor: page.nextCursor};
+  }
+  return {records, nextCursor: found ? cursor?.id ?? null : null};
+}
+
+/** Payouts, completed orders or refunds: one page of a status, or of a search. */
+export const getAdminMoneyRecords = onCall({region: "us-central1"}, async (request) => {
+  await requireAdminPermission(request, "finance");
+  const input = record(request.data); const status = text(input.status) || "all";
+  const view = (["payouts", "orders", "refunds"] as const).find((value) => value === input.view);
+  if (!view || (status !== "all" && !MONEY_STATUSES[status])) throw new HttpsError("invalid-argument", "Choose a valid list.");
+  const search = orderSearch(input);
+  if (search) {
+    const {records, nextCursor} = await searchedMoney(view, status, search, input.cursor);
+    return {records: records.map(({document, order}) => moneyRow(view, document, order.data())), nextCursor};
+  }
+  const {collection, date: dateField} = MONEY_VIEWS[view];
+  let query: FirebaseFirestore.Query = db.collection(collection);
+  if (status !== "all") query = query.where("status", "in", MONEY_STATUSES[status]);
+  if (view !== "orders" && status === "stuck") query = query.where("updatedAt", "<=", stuckBefore());
+  if (view !== "orders" && (status === "waiting" || status === "sending")) query = query.where("updatedAt", ">", stuckBefore());
+  const {documents, nextCursor} = await listRows(query.orderBy(dateField, "desc"), await cursorDocument(db.collection(collection), input.cursor));
+  const orderIds = [...new Set(documents.map((document) => text(document.get("orderId"))).filter(Boolean))];
+  const orders = new Map((orderIds.length ? await db.getAll(...orderIds.map((id) => db.collection("orders").doc(id))) : []).map((order) => [order.id, order.data() ?? {}]));
+  return {records: documents.map((document) => moneyRow(view, document, orders.get(text(document.get("orderId"))) ?? {})), nextCursor};
 });
 
 /*
@@ -80,11 +137,13 @@ export const getAdminFinanceOverview = onCall({region: "us-central1"}, async (re
  * events, rather than today's commission configuration, so historical
  * reporting remains correct after a commission rule changes.
  */
-async function allLedgerEvents(event: string): Promise<FirebaseFirestore.QueryDocumentSnapshot[]> {
+async function ledgerEvents(event: string, since: string | null): Promise<FirebaseFirestore.QueryDocumentSnapshot[]> {
   const documents: FirebaseFirestore.QueryDocumentSnapshot[] = [];
   let cursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
   while (true) {
-    let query = db.collection("paymentLedger").where("event", "==", event).orderBy("createdAt", "desc").limit(500);
+    let query: FirebaseFirestore.Query = db.collection("paymentLedger").where("event", "==", event);
+    if (since) query = query.where("createdAt", ">=", since);
+    query = query.orderBy("createdAt", "desc").limit(500);
     if (cursor) query = query.startAfter(cursor);
     const page = await query.get();
     documents.push(...page.docs);
@@ -96,11 +155,15 @@ async function allLedgerEvents(event: string): Promise<FirebaseFirestore.QueryDo
 
 export const getAdminLiaFinanceReport = onCall({region: "us-central1", timeoutSeconds: 300}, async (request) => {
   await requireAdminPermission(request, "finance");
+  /* No days means since the first order. Ledger dates are saved as text. */
+  const days = number(record(request.data).days);
+  const since = days > 0 ? new Date(Date.now() - days * DAY_MS).toISOString() : null;
+  const sentTransfers = transfers().where("status", "==", "completed");
   const [allocations, completedRefunds, stripeFees, completedTransfers] = await Promise.all([
-    allLedgerEvents("allocation_created"),
-    allLedgerEvents("refund_completed"),
-    allLedgerEvents("stripe_processing_fee_recorded"),
-    db.collection("paymentTransfers").where("status", "==", "completed").aggregate({total: AggregateField.sum("amount")}).get(),
+    ledgerEvents("allocation_created", since),
+    ledgerEvents("refund_completed", since),
+    ledgerEvents("stripe_processing_fee_recorded", since),
+    (since ? sentTransfers.where("completedAt", ">=", since) : sentTransfers).aggregate({total: AggregateField.sum("amount")}).get(),
   ]);
   let grossCustomerPayments = 0; let grossPlatformRevenue = 0; let salesTaxCollected = 0; let driverTipsCollected = 0;
   type StoreReport = {

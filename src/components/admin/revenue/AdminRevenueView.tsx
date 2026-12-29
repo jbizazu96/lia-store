@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import {useCallback, useState} from "react";
 import {usePathname, useSearchParams} from "next/navigation";
 import {DailyCheck} from "@/components/admin/revenue/DailyCheck";
 import {RevenueSummary} from "@/components/admin/revenue/RevenueSummary";
 import {StoreRevenueList} from "@/components/admin/revenue/StoreRevenueList";
 import {focusRing} from "@/components/store/StoreFormFields";
+import {FilterTabs} from "@/components/workspace/FilterTabs";
 import {useAdminAccess} from "@/context/AdminAccessContext";
 import {useApplicationReview} from "@/hooks/useApplicationReview";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
@@ -15,20 +17,29 @@ const TABS = [
   {value: "stores", label: "By store"},
   {value: "days", label: "Daily check"},
 ];
-const loadReport = () => adminWorkspaceClientService.getLiaFinanceReport();
+/* Every order in the period is read, so the page opens with the last 30 days. */
+const PERIODS = [
+  {value: "30", label: "30 days", text: "the last 30 days"},
+  {value: "90", label: "90 days", text: "the last 90 days"},
+  {value: "365", label: "1 year", text: "the last year"},
+  {value: "0", label: "Since the start", text: "the whole time"},
+];
 
 export function AdminRevenueView() {
   const pathname = usePathname();
   const requested = useSearchParams().get("tab");
   const active = TABS.find(({value}) => value === requested)?.value ?? "summary";
   const writable = useAdminAccess().canWrite("finance");
-  const {application: report, failed, reload} = useApplicationReview(loadReport);
+  const [period, setPeriod] = useState(PERIODS[0]);
+  const loadReport = useCallback(async () => ({period: period.value, report: await adminWorkspaceClientService.getLiaFinanceReport(Number(period.value))}), [period]);
+  const {application: loaded, failed, reload} = useApplicationReview(loadReport);
+  const report = loaded?.period === period.value ? loaded.report : null;
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       <header>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Platform revenue</h1>
-        <p className="mt-1 text-sm text-slate-500">What LIA earns from finished orders, since the first one</p>
+        <p className="mt-1 text-sm text-slate-500">What LIA earned from finished orders in {period.text}</p>
       </header>
       <nav aria-label="Revenue sections" className="-mx-4 overflow-x-auto border-b border-slate-200 px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
         <ul className="flex gap-1">
@@ -39,6 +50,9 @@ export function AdminRevenueView() {
           ))}
         </ul>
       </nav>
+      {active !== "days" && (
+        <FilterTabs label="Choose the period" tabs={PERIODS} value={period.value} onChange={(value) => setPeriod(PERIODS.find((item) => item.value === value) ?? PERIODS[0])} />
+      )}
       {active === "days" ? <DailyCheck writable={writable} /> : report ? (
         active === "stores" ? <StoreRevenueList stores={report.stores ?? []} /> : <RevenueSummary report={report} />
       ) : failed ? (

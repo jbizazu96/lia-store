@@ -14,8 +14,16 @@ export const ORDER_ISSUES = [
   {value: "no_driver", label: "No driver yet"},
   {value: "delayed_pickup", label: "Late pickup"},
   {value: "shipday_failed", label: "Delivery failed"},
-  {value: "cancelled", label: "Cancelled"},
+  {value: "cancelled", label: "Delivery cancelled"},
 ] as const;
+
+/** The ways to search for an order, or for the money of an order. */
+export const ORDER_SEARCH_FIELDS = [
+  {value: "order", label: "Order number", placeholder: "Order number or ID"},
+  {value: "customer", label: "Customer", placeholder: "Customer name or email"},
+  {value: "store", label: "Store", placeholder: "Store name"},
+  {value: "driver", label: "Driver", placeholder: "Driver first or last name"},
+];
 
 export function adminOrderStatus(status: string): OrderStatusKey {
   if (status in ORDER_STATUS_CONFIG) return status as OrderStatusKey;
@@ -26,9 +34,7 @@ export function adminOrderStatus(status: string): OrderStatusKey {
 export function openOrderIssues(order: Pick<AdminOrderListItem, "status" | "exceptions">): string[] {
   return order.exceptions
     .filter((issue) => issue !== "cancelled" || order.status !== "cancelled")
-    .map((issue) => issue === "cancelled"
-      ? "Delivery cancelled"
-      : ORDER_ISSUES.find(({value}) => value === issue)?.label ?? sentenceLabel(issue));
+    .map((issue) => ORDER_ISSUES.find(({value}) => value === issue)?.label ?? sentenceLabel(issue));
 }
 
 /** Turns a saved value such as "in_review" into "In review". */
@@ -51,10 +57,4 @@ export function scheduledWindowLabel(order: Pick<AdminOrderListItem, "fulfillmen
     .format(new Date(order.scheduledWindowStart));
   if (!order.scheduledWindowEnd) return start;
   return `${start} – ${new Intl.DateTimeFormat("en-US", {...time, timeZoneName: "short"}).format(new Date(order.scheduledWindowEnd))}`;
-}
-
-export function matchesOrderSearch(order: AdminOrderListItem, search: string): boolean {
-  const query = search.trim().toLowerCase();
-  return !query || [order.orderNumber, order.id, order.storeName, order.customerName, order.driverName ?? ""]
-    .some((value) => value.toLowerCase().includes(query));
 }

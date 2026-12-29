@@ -12,12 +12,22 @@ import * as admin from "firebase-admin";
 import {getFirestore} from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {requireAdminPermission} from "../admin/adminAuthorizationService";
+import {cursorDocument, listRows, orderSearch, searchedOrders} from "../admin/adminLists";
 import {deliveryProofLinks} from "../delivery/deliveryProof";
 
 if (admin.apps.length === 0) admin.initializeApp();
 
 const db = getFirestore("default");
 const DELAYED_PICKUP_MINUTES = 45;
+const FAILED_DELIVERIES = ["failed", "creation_failed"];
+/* Older orders saved the delivery steps by other names. */
+const SAVED_STATUSES: Record<string, string[]> = {
+  pending: ["pending"], accepted: ["accepted"], preparing: ["preparing"],
+  ready_for_pickup: ["ready_for_pickup", "driver_assigned"],
+  out_for_delivery: ["out_for_delivery", "picked_up"],
+  completed: ["completed", "delivered"], cancelled: ["cancelled"],
+};
+const OPEN_STATUSES = Object.entries(SAVED_STATUSES).filter(([status]) => status !== "completed" && status !== "cancelled").flatMap(([, saved]) => saved);
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -55,7 +65,7 @@ function exceptions(data: Record<string, unknown>) {
   if (status === "cancelled" || text(shipday.status) === "cancelled") result.push("cancelled");
   if (!customerPickup && text(shipday.orderId) && !hasCarrier && !["delivered", "cancelled", "failed"].includes(text(shipday.status))) result.push("no_driver");
   if (pickupWaiting && ageMinutes >= DELAYED_PICKUP_MINUTES) result.push("delayed_pickup");
-  if (text(shipday.status) === "failed" || text(shipday.error)) result.push("shipday_failed");
+  if (FAILED_DELIVERIES.includes(text(shipday.status))) result.push("shipday_failed");
   return result;
 }
 function listItem(document: FirebaseFirestore.QueryDocumentSnapshot) {
@@ -76,28 +86,30 @@ function listItem(document: FirebaseFirestore.QueryDocumentSnapshot) {
   };
 }
 
+/* Each filter asks only for the orders it needs. What is left is checked on the few that come back. */
+function filteredOrders(status: string, exception: string) {
+  const paid = db.collection("orders").where("checkoutStatus", "==", "confirmed");
+  const newest = (query: FirebaseFirestore.Query) => query.orderBy("createdAt", "desc");
+  if (exception === "shipday_failed") return newest(paid.where("shipday.status", "in", FAILED_DELIVERIES));
+  if (exception === "cancelled") return newest(paid.where("shipday.status", "==", "cancelled"));
+  const statuses = status !== "all" ? SAVED_STATUSES[status] : exception !== "all" ? OPEN_STATUSES : null;
+  return newest(statuses ? paid.where("status", "in", statuses) : paid);
+}
+
 export const getAdminOrders = onCall({region: "us-central1"}, async (request) => {
   await requireAdminPermission(request, "orders");
   const input = record(request.data); const status = text(input.status) || "all"; const exception = text(input.exception) || "all";
-  const cursorId = text(input.cursor);
-  let cursor = cursorId ? await db.collection("orders").doc(cursorId).get() : null;
-  const orders: ReturnType<typeof listItem>[] = [];
-  let exhausted = false;
-  while (orders.length < 50 && !exhausted) {
-    let query = db.collection("orders").where("checkoutStatus", "==", "confirmed").orderBy("createdAt", "desc").limit(100);
-    if (cursor?.exists) query = query.startAfter(cursor);
-    const snapshot = await query.get();
-    let consumed = 0;
-    for (const document of snapshot.docs) {
-      consumed += 1;
-      cursor = document;
-      const item = listItem(document);
-      if ((status === "all" || item.status === status) && (exception === "all" || item.exceptions.includes(exception))) orders.push(item);
-      if (orders.length >= 50) break;
-    }
-    exhausted = consumed === snapshot.size && snapshot.size < 100;
-  }
-  return {orders, nextCursor: exhausted ? null : cursor?.id ?? null};
+  if (status !== "all" && !SAVED_STATUSES[status]) throw new HttpsError("invalid-argument", "Choose a valid status.");
+  const search = orderSearch(input);
+  const found: Awaited<ReturnType<typeof searchedOrders>> = search ? await searchedOrders(db, search) : {query: filteredOrders(status, exception)};
+  if (!found) return {orders: [], nextCursor: null};
+  const matches = (order: FirebaseFirestore.QueryDocumentSnapshot) =>
+    (status === "all" || SAVED_STATUSES[status].includes(text(order.get("status")) || "pending")) &&
+    (exception === "all" || exceptions(order.data()).includes(exception)) &&
+    (!found.accept || found.accept(order));
+  const cursor = await cursorDocument(db.collection("orders"), input.cursor);
+  const {documents, nextCursor} = await listRows(found.query, cursor, search || exception !== "all" ? matches : undefined);
+  return {orders: documents.map(listItem), nextCursor};
 });
 
 export const getAdminOrder = onCall({region: "us-central1"}, async (request) => {
