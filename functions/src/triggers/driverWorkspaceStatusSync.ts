@@ -10,12 +10,10 @@
 */
 
 import {
-  onDocumentWritten,
-} from "firebase-functions/v2/firestore";
-import {
   FieldValue,
   getFirestore,
 } from "firebase-admin/firestore";
+import type {Written} from "../common/documentTasks";
 
 function text(value: unknown): string {
   return typeof value === "string" ? value : "";
@@ -40,66 +38,59 @@ function documentStatus(label: string, value: unknown) {
   };
 }
 
-export const driverWorkspaceStatusSync = onDocumentWritten(
-  {
-    document: "drivers/{driverId}",
-    region: "us-central1",
-    database: "default",
-  },
-  async (event) => {
-    const after = event.data?.after;
-    const source = after?.exists ? after.data() : undefined;
-    const ownerUid = text(source?.ownerUid);
-    const previousOwnerUid = text(event.data?.before.exists
-      ? event.data.before.data()?.ownerUid
-      : undefined);
+export async function driverWorkspaceStatusSync(event: Written<"driverId">): Promise<void> {
+  const after = event.data?.after;
+  const source = after?.exists ? after.data() : undefined;
+  const ownerUid = text(source?.ownerUid);
+  const previousOwnerUid = text(event.data?.before.exists
+    ? event.data.before.data()?.ownerUid
+    : undefined);
 
-    if (!ownerUid) {
-      if (previousOwnerUid) {
-        await getFirestore("default")
-          .collection("driverWorkspaceStatuses")
-          .doc(previousOwnerUid)
-          .delete();
-      }
-      return;
-    }
-
-    if (previousOwnerUid && previousOwnerUid !== ownerUid) {
+  if (!ownerUid) {
+    if (previousOwnerUid) {
       await getFirestore("default")
         .collection("driverWorkspaceStatuses")
         .doc(previousOwnerUid)
         .delete();
     }
+    return;
+  }
 
+  if (previousOwnerUid && previousOwnerUid !== ownerUid) {
     await getFirestore("default")
       .collection("driverWorkspaceStatuses")
-      .doc(ownerUid)
-      .set(
-        {
-          onboardingCompleted: source?.onboardingCompleted === true,
-          onboardingStep: text(source?.onboardingStep) || "personal-information",
-          status: text(source?.status) || "draft",
-          isApproved: source?.isApproved === true,
-          applicationReview: {
-            reason: text(source?.applicationReview?.reason) || null,
-          },
-          suspension: {
-            reason: text(source?.suspension?.reason) || null,
-          },
-          stripe: {
-            status: text(source?.stripeAccountStatus) || "not_started",
-            transfersEnabled: source?.stripeTransfersEnabled === true,
-            payoutsEnabled: source?.stripePayoutsEnabled === true,
-            requiresAction: source?.stripeRequiresAction === true,
-          },
-          documents: [
-            documentStatus("Driver license", source?.driversLicense),
-            documentStatus("Vehicle insurance", source?.vehicleInsurance),
-            documentStatus("Vehicle registration", source?.vehicleRegistration),
-          ],
-          updatedAt: FieldValue.serverTimestamp(),
+      .doc(previousOwnerUid)
+      .delete();
+  }
+
+  await getFirestore("default")
+    .collection("driverWorkspaceStatuses")
+    .doc(ownerUid)
+    .set(
+      {
+        onboardingCompleted: source?.onboardingCompleted === true,
+        onboardingStep: text(source?.onboardingStep) || "personal-information",
+        status: text(source?.status) || "draft",
+        isApproved: source?.isApproved === true,
+        applicationReview: {
+          reason: text(source?.applicationReview?.reason) || null,
         },
-        { merge: true },
-      );
-  },
-);
+        suspension: {
+          reason: text(source?.suspension?.reason) || null,
+        },
+        stripe: {
+          status: text(source?.stripeAccountStatus) || "not_started",
+          transfersEnabled: source?.stripeTransfersEnabled === true,
+          payoutsEnabled: source?.stripePayoutsEnabled === true,
+          requiresAction: source?.stripeRequiresAction === true,
+        },
+        documents: [
+          documentStatus("Driver license", source?.driversLicense),
+          documentStatus("Vehicle insurance", source?.vehicleInsurance),
+          documentStatus("Vehicle registration", source?.vehicleRegistration),
+        ],
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    );
+}

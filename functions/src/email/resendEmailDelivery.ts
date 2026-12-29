@@ -79,7 +79,7 @@ export const retryQueuedEmails = onSchedule({schedule: "every 15 minutes", regio
   await Promise.all(due.map((document) => deliver(document.ref)));
 });
 
-export const cleanupEmailJobs = onSchedule({schedule: "every day 03:30", region: "us-central1", timeZone: "America/Chicago"}, async () => {
+export async function cleanupEmailJobs(): Promise<void> {
   const controls = await getOperationalControlsForJobs();
   const cutoff = Timestamp.fromMillis(Date.now() - controls.emailJobRetentionDays * 24 * 60 * 60 * 1_000);
   const snapshot = await db.collection("emailJobs").where("createdAt", "<", cutoff).limit(400).get();
@@ -87,4 +87,4 @@ export const cleanupEmailJobs = onSchedule({schedule: "every day 03:30", region:
   const batch = db.batch();
   snapshot.docs.forEach((document) => batch.delete(document.ref));
   await batch.commit();
-});
+}

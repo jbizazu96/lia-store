@@ -21,22 +21,6 @@ service firebase.storage {
         );
     }
 
-    function hasReservedCustomerProfileImage(userId, fileName) {
-      return firestore.get(/databases/(default)/documents/users/$(userId)).data.profileImageStatus == "processing" &&
-        firestore.get(/databases/(default)/documents/users/$(userId)).data.profileImageOriginalPath ==
-          "users/" + userId + "/images/originals/profile/" + fileName;
-    }
-
-    function hasValidClaimEvidenceReservation(userId, orderId, evidenceUploadId, fileName) {
-      return firestore.exists(/databases/(default)/documents/refundClaimEvidenceUploads/$(evidenceUploadId)) &&
-        firestore.get(/databases/(default)/documents/refundClaimEvidenceUploads/$(evidenceUploadId)).data.status == "reserved" &&
-        firestore.get(/databases/(default)/documents/refundClaimEvidenceUploads/$(evidenceUploadId)).data.customerId == userId &&
-        firestore.get(/databases/(default)/documents/refundClaimEvidenceUploads/$(evidenceUploadId)).data.orderId == orderId &&
-        firestore.get(/databases/(default)/documents/refundClaimEvidenceUploads/$(evidenceUploadId)).data.storagePath ==
-          "users/" + userId + "/refund-claim-evidence/" + orderId + "/" + evidenceUploadId + "/" + fileName &&
-        firestore.get(/databases/(default)/documents/refundClaimEvidenceUploads/$(evidenceUploadId)).data.expiresAt > request.time;
-    }
-
     function ownsStoreUploadClaim(storeId) {
       return signedIn() &&
         request.auth.token.storeUploadStoreId == storeId;
@@ -248,8 +232,13 @@ service firebase.storage {
     /* Customer profile photos are private to their authenticated owner. */
     match /users/{userId}/images/originals/profile/{fileName} {
       allow read: if isOperationalCustomer(userId);
-      allow create: if isOperationalCustomer(userId) &&
-        hasReservedCustomerProfileImage(userId, fileName) &&
+      /*
+       * No Firestore lookup: LIA's database is not the "(default)" one, the
+       * only one Storage rules can read. beginCustomerProfileImageUpload
+       * checks the account, and processCustomerProfileImage uses a photo only
+       * when its path is the one reserved for that customer.
+       */
+      allow create: if signedIn() && request.auth.uid == userId &&
         isSupportedCustomerProfileImage() &&
         request.resource.metadata.userId == userId &&
         request.resource.metadata.processingType ==
@@ -271,13 +260,14 @@ service firebase.storage {
 
     /*
      * Claim evidence is private. A customer may upload only into their own
-     * reserved path; the claim callable verifies the object metadata and the
-     * admin callable returns a short-lived URL after admin authorization.
+     * folder, with no Firestore lookup, as for profile photos above. The
+     * claim callable accepts only the photo it reserved, before it expires,
+     * and verifies its metadata. The admin callable returns a short-lived URL
+     * after admin authorization.
      */
     match /users/{userId}/refund-claim-evidence/{orderId}/{evidenceUploadId}/{fileName} {
       allow read: if false;
-      allow create: if isOperationalCustomer(userId) &&
-        hasValidClaimEvidenceReservation(userId, orderId, evidenceUploadId, fileName) &&
+      allow create: if signedIn() && request.auth.uid == userId &&
         fileName.matches("original\\.(jpg|jpeg|png|webp|heic|heif)") &&
         isSupportedClaimEvidence() &&
         request.resource.metadata.customerId == userId &&

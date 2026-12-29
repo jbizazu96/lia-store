@@ -354,22 +354,6 @@ export async function loadCustomerCart(userId: string): Promise<CustomerCartItem
   return (await loadCustomerCartState(userId)).items;
 }
 
-export const getCustomerCart = onCall(
-  { region: "us-central1" },
-  async (request) => {
-    if (!request.auth) {
-      throw new HttpsError(
-        "unauthenticated",
-        "Sign in again before managing your cart."
-      );
-    }
-
-    await requireCustomer(request.auth.uid);
-
-    return loadCustomerCartState(request.auth.uid);
-  }
-);
-
 export const saveCustomerCart = onCall(
   { region: "us-central1" },
   async (request) => {

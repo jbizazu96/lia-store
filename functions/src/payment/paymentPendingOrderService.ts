@@ -38,8 +38,8 @@ import {
   getFirestore,
 } from "firebase-admin/firestore";
 
+import {deliveryAddressLine} from "../common/deliveryAddress";
 import type {
-  CheckoutPaymentAddressInput,
   PrepareCheckoutPaymentRequest,
   TrustedCheckoutCustomer,
 } from "./checkout/checkoutPaymentTypes";
@@ -177,30 +177,6 @@ function centsToDollars(
   amount: number
 ): number {
   return amount / 100;
-}
-
-
-/*
-  Build one formatted delivery-address string.
-*/
-function formatDeliveryAddress(
-  address: CheckoutPaymentAddressInput
-): string {
-  const suppliedFormattedAddress =
-    address.formattedAddress?.trim();
-
-  if (suppliedFormattedAddress) {
-    return suppliedFormattedAddress;
-  }
-
-  return [
-    address.street,
-    address.city,
-    address.state,
-    address.zip,
-  ]
-    .filter(Boolean)
-    .join(", ");
 }
 
 
@@ -345,7 +321,8 @@ async function createPaymentPendingOrder(
         phone:
           customerPhone,
 
-        address: isPickup ? "CUSTOMER PICKUP" : formatDeliveryAddress(deliveryAddress!),
+        /* Goes to the driver. From its parts: the saved text can miss the house number. */
+        address: isPickup ? "CUSTOMER PICKUP" : deliveryAddressLine(deliveryAddress!),
 
         latitude:
           customerLatitude,
@@ -588,7 +565,7 @@ async function createPaymentPendingOrder(
             deliveryAddress!.zip,
 
           formattedAddress:
-            formatDeliveryAddress(
+            deliveryAddressLine(
               deliveryAddress!
             ),
 

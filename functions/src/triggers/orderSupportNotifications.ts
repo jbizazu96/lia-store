@@ -15,16 +15,13 @@ import {
   getFirestore,
 } from "firebase-admin/firestore";
 import {
-  onDocumentCreated,
-  onDocumentUpdated,
-} from "firebase-functions/v2/firestore";
-import {
   notifyActiveAdministrators,
 } from "../admin/adminNotificationService";
 import {
   notificationService,
 } from "../services/notificationService";
 import {queueAdminActionEmail} from "../email/emailEventService";
+import type {Created, Updated} from "../common/documentTasks";
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
@@ -99,114 +96,90 @@ async function notifyCustomer(
   }
 }
 
-export const orderSupportRequestCreated =
-  onDocumentCreated(
-    {
-      document:
-        "orderSupportRequests/{requestId}",
-      region:
-        "us-central1",
-      database:
-        "default",
-    },
+export async function orderSupportRequestCreated(event: Created<"requestId">): Promise<void> {
+  const support = event.data?.data() as Data | undefined;
 
-    async (event) => {
-      const support = event.data?.data() as Data | undefined;
+  if (!support) {
+    return;
+  }
 
-      if (!support) {
-        return;
-      }
-
-      const requestId = event.params.requestId;
-      const orderId = text(support.orderId);
-      const orderNumber = text(support.orderNumber) ||
-        "Unavailable";
-      const topic = label(
-        text(support.reason)
-      );
-      const customerName = text(support.customerName) ||
-        "A customer";
-      const customerMessage = sentence(
-        support.message
-      );
-
-      await notifyActiveAdministrators({
-        title: "New order support request",
-        body: `Order #${orderNumber}: ${customerName} requested help for ${topic}.${customerMessage ? ` Customer note: ${customerMessage}` : ""}`,
-        type: "customer",
-        deepLink: `/admin/orders/${orderId}`,
-        subject: {
-          type: "order_support_request",
-          id: requestId,
-        },
-        dedupeKey: `order-support-${requestId}-created`,
-      });
-
-      await queueAdminActionEmail({
-        dedupeKey: `admin-support:${requestId}`,
-        category: "admin_support",
-        title: "New order support request",
-        summary: `Order #${orderNumber} has a new support request for ${topic}.`,
-        path: `/admin/orders/${encodeURIComponent(orderId)}`,
-      });
-
-    }
+  const requestId = event.params.requestId;
+  const orderId = text(support.orderId);
+  const orderNumber = text(support.orderNumber) ||
+    "Unavailable";
+  const topic = label(
+    text(support.reason)
+  );
+  const customerName = text(support.customerName) ||
+    "A customer";
+  const customerMessage = sentence(
+    support.message
   );
 
-export const orderSupportResponseNotification =
-  onDocumentUpdated(
-    {
-      document:
-        "orderSupportRequests/{requestId}",
-      region:
-        "us-central1",
-      database:
-        "default",
+  await notifyActiveAdministrators({
+    title: "New order support request",
+    body: `Order #${orderNumber}: ${customerName} requested help for ${topic}.${customerMessage ? ` Customer note: ${customerMessage}` : ""}`,
+    type: "customer",
+    deepLink: `/admin/orders/${orderId}`,
+    subject: {
+      type: "order_support_request",
+      id: requestId,
     },
+    dedupeKey: `order-support-${requestId}-created`,
+  });
 
-    async (event) => {
-      const before = event.data?.before.data() as Data | undefined;
-      const after = event.data?.after.data() as Data | undefined;
+  await queueAdminActionEmail({
+    dedupeKey: `admin-support:${requestId}`,
+    category: "admin_support",
+    title: "New order support request",
+    summary: `Order #${orderNumber} has a new support request for ${topic}.`,
+    path: `/admin/orders/${encodeURIComponent(orderId)}`,
+  });
 
-      if (!before || !after) {
-        return;
-      }
+}
 
-      const beforeResponse = before.adminResponse &&
-        typeof before.adminResponse === "object" &&
-        !Array.isArray(before.adminResponse)
-        ? before.adminResponse as Data
-        : {};
-      const afterResponse = after.adminResponse &&
-        typeof after.adminResponse === "object" &&
-        !Array.isArray(after.adminResponse)
-        ? after.adminResponse as Data
-        : {};
-      const adminMessageBefore = text(
-        beforeResponse.message
-      );
-      const adminMessageAfter = text(
-        afterResponse.message
-      );
+export async function orderSupportResponseNotification(event: Updated<"requestId">): Promise<void> {
+  const before = event.data?.before.data() as Data | undefined;
+  const after = event.data?.after.data() as Data | undefined;
 
-      const response = adminMessageAfter &&
-        adminMessageAfter !== adminMessageBefore
-        ? {
-          title: "LIA Support response",
-          message: adminMessageAfter,
-        }
-        : null;
+  if (!before || !after) {
+    return;
+  }
 
-      if (!response) {
-        return;
-      }
-
-      await notifyCustomer(
-        text(after.customerId),
-        event.params.requestId,
-        text(after.orderId),
-        response.title,
-        response.message
-      );
-    }
+  const beforeResponse = before.adminResponse &&
+    typeof before.adminResponse === "object" &&
+    !Array.isArray(before.adminResponse)
+    ? before.adminResponse as Data
+    : {};
+  const afterResponse = after.adminResponse &&
+    typeof after.adminResponse === "object" &&
+    !Array.isArray(after.adminResponse)
+    ? after.adminResponse as Data
+    : {};
+  const adminMessageBefore = text(
+    beforeResponse.message
   );
+  const adminMessageAfter = text(
+    afterResponse.message
+  );
+
+  const response = adminMessageAfter &&
+    adminMessageAfter !== adminMessageBefore
+    ? {
+      title: "LIA Support response",
+      message: adminMessageAfter,
+    }
+    : null;
+
+  if (!response) {
+    return;
+  }
+
+  await notifyCustomer(
+    text(after.customerId),
+    event.params.requestId,
+    text(after.orderId),
+    response.title,
+    response.message
+  );
+}

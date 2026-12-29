@@ -19,9 +19,12 @@ export type EmailCategory =
   | "driver_refund_reversal"
   | "driver_support"
   | "driver_account_deletion"
+  | "account_deletion"
   | "driver_account_status"
   | "driver_document"
   | "driver_stripe"
+  | "store_support"
+  | "public_support"
   | "admin_support"
   | "admin_refund"
   | "admin_order_zone";

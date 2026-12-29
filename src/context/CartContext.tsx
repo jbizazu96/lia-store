@@ -195,7 +195,7 @@ export function CartProvider({children}: {children: ReactNode}) {
        * • The customer's saved cart is still loading
        *
        * Without this guard, an empty local cart could delete the saved
-       * Firestore cart before loadCartFromFirestore() finishes.
+       * Firestore cart before loading finishes.
        */
       if (!currentUser || isLoading || !isCustomerCartSession) {
         return;

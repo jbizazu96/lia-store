@@ -8,7 +8,7 @@
 | these settings instead of checking "is this a restaurant?" in many places,
 | so a future kind is one new entry here.
 |
-| KEEP IN SYNC: src/config/storeKinds.ts holds the same values for the web
+| KEEP IN SYNC: shared/config/storeKinds.ts holds the same values for the web
 | app. tests/unit/storeKinds.test.ts fails if the two differ.
 |
 | Functions use this file to decide and verify a store's kind. The browser

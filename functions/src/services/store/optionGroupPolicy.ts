@@ -212,7 +212,7 @@ export function resolveMenuChoices(
 
 /*
  * The cart line key for a product with choices and a note. Must match
- * cartLineId in src/types/optionGroup.ts (a unit test checks both).
+ * cartLineId in shared/types/optionGroup.ts (a unit test checks both).
  */
 export function cartLineId(productId: string, choices: Pick<MenuChoiceSelection, "groupId" | "choiceId">[], note = ""): string {
   const trimmed = note.trim();

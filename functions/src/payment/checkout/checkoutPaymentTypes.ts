@@ -330,6 +330,11 @@ export interface PrepareCheckoutPaymentResponse {
   */
   customerSessionClientSecret: string;
 
+  /*
+    Stripe customer ID, sent to the mobile app only.
+  */
+  customerId?: string;
+
   pricing: {
     currency: "usd";
 

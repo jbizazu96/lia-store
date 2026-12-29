@@ -11,9 +11,9 @@
 */
 
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
-import { onDocumentWritten } from "firebase-functions/v2/firestore";
 
 import { customerStoreEvents } from "../events/customerStoreEvents";
+import type {Written} from "../common/documentTasks";
 
 interface PromotionData {
   id?: unknown;
@@ -101,151 +101,144 @@ function getPromotionLabel(
   return "A special offer";
 }
 
-export const productCustomerNotifications = onDocumentWritten(
-  {
-    document: "products/{productId}",
-    region: "us-central1",
-    database: "default",
-  },
-  async (event) => {
-    const afterSnapshot = event.data?.after;
-    const beforeSnapshot = event.data?.before;
+export async function productCustomerNotifications(event: Written<"productId">): Promise<void> {
+  const afterSnapshot = event.data?.after;
+  const beforeSnapshot = event.data?.before;
 
-    if (!afterSnapshot?.exists) {
-      return;
-    }
+  if (!afterSnapshot?.exists) {
+    return;
+  }
 
-    const productId = event.params.productId;
-    const db = getFirestore("default");
+  const productId = event.params.productId;
+  const db = getFirestore("default");
 
-    /*
-     * Reserve a pending new-product announcement immediately at creation.
-     * The same trigger will send it later when image processing marks the
-     * product ready for customers.
-     */
-    if (!beforeSnapshot?.exists) {
-      await afterSnapshot.ref.set({
-        customerNotification: {
-          newProductPending: true,
-        },
-      }, { merge: true });
-      return;
-    }
-
-    const before = beforeSnapshot.data();
-    const after = afterSnapshot.data();
-
-    if (!before || !after) {
-      return;
-    }
-
-    const storeId = typeof after.storeId === "string"
-      ? after.storeId.trim()
-      : "";
-    const productName = typeof after.name === "string" && after.name.trim()
-      ? after.name.trim()
-      : "New product";
-
-    if (!storeId) {
-      console.error(`Product ${productId} has no store ID.`);
-      return;
-    }
-
-    const storeSnapshot = await db.collection("stores").doc(storeId).get();
-    const storeName = typeof storeSnapshot.data()?.name === "string"
-      ? storeSnapshot.data()?.name
-      : "your local store";
-    const customerNotification = after.customerNotification as {
-      newProductPending?: unknown;
-      newProductImageId?: unknown;
-      promotionId?: unknown;
-    } | undefined;
-
-    const notifications: Array<{
-      kind: "newProduct" | "promotion";
-      promotion?: PromotionData;
-    }> = [];
-
-    const primaryImageId = typeof after.primaryImageId === "string"
-      ? after.primaryImageId
-      : "ready";
-
-    if (
-      after.imageStatus === "ready" &&
-      customerNotification?.newProductPending === true &&
-      customerNotification.newProductImageId !== primaryImageId
-    ) {
-      notifications.push({ kind: "newProduct" });
-    }
-
-    const beforePromotionActive = isActivePromotion(before.promotion);
-    const afterPromotion = isActivePromotion(after.promotion)
-      ? after.promotion
-      : null;
-    const promotionId = afterPromotion
-      ? getPromotionId(afterPromotion)
-      : "";
-
-    if (
-      afterPromotion &&
-      customerNotification?.promotionId !== promotionId &&
-      (
-        !beforePromotionActive ||
-        (
-          customerNotification?.newProductPending === true &&
-          after.imageStatus === "ready"
-        )
-      )
-    ) {
-      notifications.push({ kind: "promotion", promotion: afterPromotion });
-    }
-
-    if (notifications.length === 0) {
-      return;
-    }
-
-    /*
-     * Reserve every notice before delivery. This prevents duplicate messages
-     * when the Firestore trigger retries or receives a related image update.
-     */
+  /*
+   * Reserve a pending new-product announcement immediately at creation.
+   * The same trigger will send it later when image processing marks the
+   * product ready for customers.
+   */
+  if (!beforeSnapshot?.exists) {
     await afterSnapshot.ref.set({
       customerNotification: {
-        ...customerNotification,
-        ...(notifications.some((notification) => notification.kind === "newProduct")
-          ? {
-            newProductPending: false,
-            newProductImageId: primaryImageId,
-            newProductSentAt: FieldValue.serverTimestamp(),
-          }
-          : {}),
-        ...(notifications.some((notification) => notification.kind === "promotion")
-          ? {
-            promotionId,
-            promotionSentAt: FieldValue.serverTimestamp(),
-          }
-          : {}),
+        newProductPending: true,
       },
     }, { merge: true });
+    return;
+  }
 
-    await Promise.allSettled(
-      notifications.map(async (notification) => {
-        if (notification.kind === "newProduct") {
-          await customerStoreEvents.newProduct(
-            storeId,
-            productId,
-            productName,
-            storeName
-          );
-          return;
+  const before = beforeSnapshot.data();
+  const after = afterSnapshot.data();
+
+  if (!before || !after) {
+    return;
+  }
+
+  const storeId = typeof after.storeId === "string"
+    ? after.storeId.trim()
+    : "";
+  const productName = typeof after.name === "string" && after.name.trim()
+    ? after.name.trim()
+    : "New product";
+
+  if (!storeId) {
+    console.error(`Product ${productId} has no store ID.`);
+    return;
+  }
+
+  const storeSnapshot = await db.collection("stores").doc(storeId).get();
+  const storeName = typeof storeSnapshot.data()?.name === "string"
+    ? storeSnapshot.data()?.name
+    : "your local store";
+  const customerNotification = after.customerNotification as {
+    newProductPending?: unknown;
+    newProductImageId?: unknown;
+    promotionId?: unknown;
+  } | undefined;
+
+  const notifications: Array<{
+    kind: "newProduct" | "promotion";
+    promotion?: PromotionData;
+  }> = [];
+
+  const primaryImageId = typeof after.primaryImageId === "string"
+    ? after.primaryImageId
+    : "ready";
+
+  if (
+    after.imageStatus === "ready" &&
+    customerNotification?.newProductPending === true &&
+    customerNotification.newProductImageId !== primaryImageId
+  ) {
+    notifications.push({ kind: "newProduct" });
+  }
+
+  const beforePromotionActive = isActivePromotion(before.promotion);
+  const afterPromotion = isActivePromotion(after.promotion)
+    ? after.promotion
+    : null;
+  const promotionId = afterPromotion
+    ? getPromotionId(afterPromotion)
+    : "";
+
+  if (
+    afterPromotion &&
+    customerNotification?.promotionId !== promotionId &&
+    (
+      !beforePromotionActive ||
+      (
+        customerNotification?.newProductPending === true &&
+        after.imageStatus === "ready"
+      )
+    )
+  ) {
+    notifications.push({ kind: "promotion", promotion: afterPromotion });
+  }
+
+  if (notifications.length === 0) {
+    return;
+  }
+
+  /*
+   * Reserve every notice before delivery. This prevents duplicate messages
+   * when the Firestore trigger retries or receives a related image update.
+   */
+  await afterSnapshot.ref.set({
+    customerNotification: {
+      ...customerNotification,
+      ...(notifications.some((notification) => notification.kind === "newProduct")
+        ? {
+          newProductPending: false,
+          newProductImageId: primaryImageId,
+          newProductSentAt: FieldValue.serverTimestamp(),
         }
+        : {}),
+      ...(notifications.some((notification) => notification.kind === "promotion")
+        ? {
+          promotionId,
+          promotionSentAt: FieldValue.serverTimestamp(),
+        }
+        : {}),
+    },
+  }, { merge: true });
 
-        await customerStoreEvents.newPromotion(
+  await Promise.allSettled(
+    notifications.map(async (notification) => {
+      if (notification.kind === "newProduct") {
+        await customerStoreEvents.newProduct(
+          storeId,
           productId,
           productName,
-          storeName,
-          getPromotionLabel(notification.promotion!)
+          storeName
         );
-      })
-    );
-  }
-);
+        return;
+      }
+
+      await customerStoreEvents.newPromotion(
+        productId,
+        productName,
+        storeName,
+        getPromotionLabel(notification.promotion!)
+      );
+    })
+  );
+}

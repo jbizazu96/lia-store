@@ -35,6 +35,8 @@ import {
 import {
   notificationService,
 } from "../services/notificationService";
+import {enqueueEmail} from "../email/emailQueueService";
+import {accountDeletionEmail, type AccountDeletionUpdate} from "../email/emailTemplates";
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
@@ -234,6 +236,25 @@ async function notifyOwner(
       requestId: input.requestId,
       message: error instanceof Error ? error.message : "Unknown error",
     });
+  }
+}
+
+/* Their account is locked, so an email is the only message they are sure to see. Drivers get theirs from driverAccountDeletionNotifications. */
+async function emailOwner(id: string, ownerType: string, ownerId: string, update: AccountDeletionUpdate): Promise<void> {
+  if (ownerType !== "customer" && ownerType !== "store") return;
+  try {
+    const user = (await db.collection("users").doc(ownerId).get()).data() ?? {};
+    await enqueueEmail({
+      /* LIA can ask more than one question, so each decision is its own email. */
+      dedupeKey: `account-deletion:${id}:${update.kind}:${Date.now()}`,
+      category: "account_deletion",
+      to: text(user.email),
+      ...accountDeletionEmail({name: text(user.firstName), isStore: ownerType === "store", update}),
+      tags: {deletion_request_id: id},
+    });
+  } catch (error) {
+    /* The decision is already saved, so a missing email must not make it look failed. */
+    console.error("Account deletion email could not be queued.", {requestId: id, error});
   }
 }
 
@@ -450,6 +471,10 @@ export const decideAdminAccountDeletionRequest = onCall(
       });
     }
 
+    await emailOwner(id, ownerType, ownerId, scheduledDeletionAt ?
+      {kind: "approved", date: scheduledDeletionAt.toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"})} :
+      {kind: decision as "rejected" | "more_information_required", message: notes ?? ""});
+
     return {
       success: true,
       scheduledDeletionAt: scheduledDeletionAt?.toISOString() ?? null,
@@ -509,6 +534,7 @@ export const reinstateAdminAccountDeletionRequest = onCall(
     const id = requestId(record(request.data).requestId);
     const reference = db.collection("accountDeletionRequests").doc(id);
     let ownerId = "";
+    let ownerType = "";
 
     await db.runTransaction(async (transaction) => {
       const snapshot = await transaction.get(reference);
@@ -523,6 +549,7 @@ export const reinstateAdminAccountDeletionRequest = onCall(
         );
       }
       ownerId = text(data.ownerId);
+      ownerType = text(data.ownerType);
       transaction.update(reference, {
         status: "cancelled",
         scheduledDeletionAt: null,
@@ -545,6 +572,7 @@ export const reinstateAdminAccountDeletionRequest = onCall(
       targetId: id,
       reason: "Administrator reinstated account access.",
     });
+    await emailOwner(id, ownerType, ownerId, {kind: "reinstated"});
     return {success: true};
   }
 );

@@ -20,7 +20,6 @@ import {
   writeCached,
 } from "@/services/cache/clientDataCache";
 import type {
-  DriverNotification,
   DriverPayment,
   DriverPaymentTotals,
   DriverProfile,
@@ -115,26 +114,9 @@ export const driverWorkspaceClientService = {
     { ttlMs: 30_000 },
   ),
 
-  getNotifications: () =>
-    call<{notifications: DriverNotification[]}>(
-      "getDriverWorkspaceNotifications"
-    ),
-
   markNotificationRead: async (notificationId: string) => {
     const result = await call("markDriverWorkspaceNotificationRead", {notificationId});
     publishNotificationMutation({workspace: "driver", action: "read-one", notificationId});
-    return result;
-  },
-
-  markAllNotificationsRead: async () => {
-    const result = await call<{success: boolean; marked: number}>("markAllDriverWorkspaceNotificationsRead");
-    publishNotificationMutation({workspace: "driver", action: "read-all"});
-    return result;
-  },
-
-  clearNotifications: async () => {
-    const result = await call("clearDriverWorkspaceNotifications");
-    publishNotificationMutation({workspace: "driver", action: "clear-all"});
     return result;
   },
 

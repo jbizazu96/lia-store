@@ -302,6 +302,13 @@ export interface MarketplacePaymentRefund {
   requestedBy: string;
 
   /*
+   * How often an administrator asked to try again, and when they last did.
+   */
+  recoveryCount?: number;
+
+  recoveryRequestedAt?: string;
+
+  /*
    * ISO timestamps.
    */
   createdAt: string;

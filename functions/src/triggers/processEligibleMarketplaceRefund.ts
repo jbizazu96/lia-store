@@ -26,6 +26,7 @@ import {
 
 import {
   paymentRefundOrchestrationService,
+  refundErrorCause,
 } from "../payment/marketplace/paymentRefundOrchestrationService";
 
 const stripeSecretKey =
@@ -150,6 +151,11 @@ export const processEligibleMarketplaceRefund =
 
             error:
               getSafeErrorMessage(
+                error
+              ),
+
+            cause:
+              refundErrorCause(
                 error
               ),
           }

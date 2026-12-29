@@ -24,6 +24,7 @@ import {
 import {resolveStoreKind} from "../common/storeKinds";
 import {itemMenuGroups} from "../services/store/menuOptionService";
 import type {StoreOptionGroup} from "../services/store/optionGroupPolicy";
+import type {Written} from "../common/documentTasks";
 
 export type PublicCatalogData = Record<string, unknown>;
 type Data = PublicCatalogData;
@@ -183,23 +184,16 @@ export async function synchronizeProductPublicProfile(
   );
 }
 
-export const productPublicProfileSync = onDocumentWritten(
-  {
-    document: "products/{productId}",
-    region: "us-central1",
-    database: "default",
-  },
-  async (event) => {
-    const after = event.data?.after;
+export async function productPublicProfileSync(event: Written<"productId">): Promise<void> {
+  const after = event.data?.after;
 
-    if (!after?.exists) {
-      await deletePublicProductProfile(event.params.productId);
-      return;
-    }
+  if (!after?.exists) {
+    await deletePublicProductProfile(event.params.productId);
+    return;
+  }
 
-    await synchronizeProductPublicProfile(event.params.productId);
-  },
-);
+  await synchronizeProductPublicProfile(event.params.productId);
+}
 
 export const productPublicGalleryImageSync = onDocumentWritten(
   {
@@ -348,34 +342,27 @@ function storeSearchSummaryChanged(
 }
 
 /* Publish or remove catalog documents only when marketplace visibility changes. */
-export const storeProductPublicVisibilitySync = onDocumentWritten(
-  {
-    document: "stores/{storeId}",
-    region: "us-central1",
-    database: "default",
-  },
-  async (event) => {
-    const before = event.data?.before.data();
-    const after = event.data?.after.data();
-    const beforePublic = before?.isApproved === true && before?.isActive === true;
-    const afterPublic = after?.isApproved === true && after?.isActive === true;
+export async function storeProductPublicVisibilitySync(event: Written<"storeId">): Promise<void> {
+  const before = event.data?.before.data();
+  const after = event.data?.after.data();
+  const beforePublic = before?.isApproved === true && before?.isActive === true;
+  const afterPublic = after?.isApproved === true && after?.isActive === true;
 
-    if (afterPublic && (
-      !beforePublic ||
-      storeSearchSummaryChanged(
-        before as Data | undefined,
-        after as Data | undefined,
-      )
-    )) {
-      await synchronizeStoreProductPublicProfiles(
-        event.params.storeId,
-        after as Data,
-      );
-      return;
-    }
+  if (afterPublic && (
+    !beforePublic ||
+    storeSearchSummaryChanged(
+      before as Data | undefined,
+      after as Data | undefined,
+    )
+  )) {
+    await synchronizeStoreProductPublicProfiles(
+      event.params.storeId,
+      after as Data,
+    );
+    return;
+  }
 
-    if (beforePublic && !afterPublic) {
-      await synchronizeStoreProductPublicProfiles(event.params.storeId, undefined);
-    }
-  },
-);
+  if (beforePublic && !afterPublic) {
+    await synchronizeStoreProductPublicProfiles(event.params.storeId, undefined);
+  }
+}

@@ -40,6 +40,7 @@ import {
 
 import {
   paymentRefundOrchestrationService,
+  refundErrorCause,
 } from "../payment/marketplace/paymentRefundOrchestrationService";
 
 /*
@@ -630,6 +631,11 @@ export const processMarketplaceRefunds =
 
               error:
                 getSafeErrorMessage(
+                  error
+                ),
+
+              cause:
+                refundErrorCause(
                   error
                 ),
             }

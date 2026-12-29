@@ -1,11 +1,11 @@
-import {onDocumentWritten} from "firebase-functions/v2/firestore";
 import {queueCustomerDeliveredEmail, queueStoreNewOrderEmail} from "./emailEventService";
+import type {Written} from "../common/documentTasks";
 
 type Data = Record<string, unknown>;
 const record = (value: unknown): Data => value && typeof value === "object" && !Array.isArray(value) ? value as Data : {};
 const text = (value: unknown): string => typeof value === "string" ? value.trim() : "";
 
-export const orderTransactionalEmails = onDocumentWritten({document: "orders/{orderId}", region: "us-central1", database: "default"}, async (event) => {
+export async function orderTransactionalEmails(event: Written<"orderId">): Promise<void> {
   if (!event.data?.after.exists) return;
   const before = (event.data.before.data() ?? {}) as Data;
   const after = (event.data.after.data() ?? {}) as Data;
@@ -22,4 +22,4 @@ export const orderTransactionalEmails = onDocumentWritten({document: "orders/{or
     if (customerUid) jobs.push(queueCustomerDeliveredEmail(event.params.orderId, customerUid));
   }
   await Promise.all(jobs);
-});
+}

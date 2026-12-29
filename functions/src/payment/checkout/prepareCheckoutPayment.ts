@@ -102,6 +102,7 @@ import {
 } from "../stripe/stripeCustomerService";
 
 import {
+  checkoutPaymentClient,
   isStripeCustomerSessionError,
   stripeCustomerSessionService,
 } from "../stripe/stripeCustomerSessionService";
@@ -680,6 +681,11 @@ export const prepareCheckoutPayment =
             request.data
           );
 
+        const paymentClient =
+          checkoutPaymentClient(
+            request.data
+          );
+
 
         /*
         |--------------------------------------------------------------------------
@@ -1075,6 +1081,9 @@ export const prepareCheckoutPayment =
                   customerId:
                     stripeCustomer
                       .customerId,
+
+                  client:
+                    paymentClient,
                 }
               );
 
@@ -1122,6 +1131,11 @@ export const prepareCheckoutPayment =
             customerSessionClientSecret:
               customerSession
                 .clientSecret,
+
+            /* The mobile PaymentSheet needs the customer ID as well. */
+            ...(paymentClient === "mobile"
+              ? {customerId: stripeCustomer.customerId}
+              : {}),
 
             pricing: {
               currency:
@@ -1353,6 +1367,9 @@ export const prepareCheckoutPayment =
                 customerId:
                   stripeCustomer
                     .customerId,
+
+                client:
+                  paymentClient,
               }
             );
 
@@ -1403,6 +1420,11 @@ export const prepareCheckoutPayment =
           customerSessionClientSecret:
             customerSession
               .clientSecret,
+
+          /* The mobile PaymentSheet needs the customer ID as well. */
+          ...(paymentClient === "mobile"
+            ? {customerId: stripeCustomer.customerId}
+            : {}),
 
           pricing: {
             currency:

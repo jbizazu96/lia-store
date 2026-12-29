@@ -22,6 +22,7 @@ import {
   onCall,
 } from "firebase-functions/v2/https";
 import {enforceCallableAbuseProtection} from "../security/callableAbuseProtection";
+import {isNativePushPlatform} from "../notification/nativePushPlatform";
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
@@ -322,7 +323,7 @@ export const sendTestNotification = onCall(
     try {
       const messageId = await getMessaging().send({
         token: token.token,
-        ...(token.platform === "capacitor"
+        ...(isNativePushPlatform(token.platform)
           ? {
             notification: {
               title: "LIA notifications are working",

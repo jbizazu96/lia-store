@@ -2,7 +2,6 @@ import {createHash, randomInt, timingSafeEqual} from "node:crypto";
 import * as admin from "firebase-admin";
 import {FieldValue, getFirestore, Timestamp} from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
-import {onSchedule} from "firebase-functions/v2/scheduler";
 import {requireStoreWorkspaceAccess} from "../services/store/storeAccessService";
 import {enforceCallableAbuseProtection} from "../security/callableAbuseProtection";
 import {createCatalogSearchTokens} from "../services/catalog/catalogSearchTokens";
@@ -154,17 +153,3 @@ export const completeCustomerPickup = onCall({region: "us-central1"}, async (req
 });
 
 export const pickupFulfillmentService = {ensurePickupCode};
-
-export const cleanupExpiredPickupCodes = onSchedule(
-  {region: "us-central1", schedule: "every 24 hours", timeZone: "America/Chicago"},
-  async () => {
-    const expired = await db.collection("customerPickupCodes")
-      .where("expiresAt", "<=", Timestamp.now())
-      .limit(400)
-      .get();
-    if (expired.empty) return;
-    const batch = db.batch();
-    expired.docs.forEach((document) => batch.delete(document.ref));
-    await batch.commit();
-  },
-);

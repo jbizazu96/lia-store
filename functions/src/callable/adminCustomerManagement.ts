@@ -202,6 +202,7 @@ export const getAdminCustomer = onCall(
     const [orders, notifications, deletionRequests, orderZoneRequests] = await Promise.all([
       db.collection("orders")
         .where("customer.uid", "==", id)
+        .orderBy("createdAt", "desc")
         .limit(MAX_RECENT_ORDERS)
         .get(),
       db.collection("users").doc(id).collection("notifications")
@@ -260,8 +261,7 @@ export const getAdminCustomer = onCall(
           createdAt: date(item.createdAt),
         };
       }).sort((left, right) => (right.createdAt ?? "").localeCompare(left.createdAt ?? "")),
-      orders: orders.docs.map(orderSummary)
-        .sort((left, right) => (right.createdAt ?? "").localeCompare(left.createdAt ?? "")),
+      orders: orders.docs.map(orderSummary),
       notifications: notifications.docs.map(notificationSummary),
       deletionRequest,
     };

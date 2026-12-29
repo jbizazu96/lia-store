@@ -6,7 +6,7 @@ import {writeAdminAuditLog} from "../admin/adminAuditLogService";
 import {enforceCallableAbuseProtection} from "../security/callableAbuseProtection";
 import {notificationService} from "../services/notificationService";
 import {enqueueEmail} from "../email/emailQueueService";
-import {driverAccountActivityEmail} from "../email/emailTemplates";
+import {driverAccountActivityEmail, supportReplyEmail} from "../email/emailTemplates";
 
 if (admin.apps.length === 0) admin.initializeApp();
 const db = getFirestore("default");
@@ -98,6 +98,25 @@ export const getAdminAccountSupportRequests = onCall({region: "us-central1"}, as
   return {requests, nextCursor: exhausted ? null : cursor?.id ?? null};
 });
 
+/* Website visitors have no LIA account, and notifications shorten the reply, so everyone also gets it in full by email. */
+async function emailReply(requestId: string, messageId: string, data: Data, message: string): Promise<boolean> {
+  const ownerType = text(data.ownerType); const ownerId = text(data.ownerId);
+  const delivery = {dedupeKey: `support-response:${requestId}:${messageId}`, to: text(data.ownerEmail)};
+  try {
+    if (ownerType === "driver") {
+      const template = driverAccountActivityEmail({driverName: text(data.ownerName) || "Driver", title: "LIA Support replied", summary: message, badge: "LIA SUPPORT", actionLabel: "Open Driver Settings", url: "https://www.liamarketplace.com/driver/settings"});
+      return await enqueueEmail({...delivery, category: "driver_support", ...template, tags: {driver_id: ownerId, support_request_id: requestId}});
+    }
+    const isVisitor = ownerType === "public";
+    const template = supportReplyEmail({name: text(data.ownerName), reply: message, question: text(data.message), ...(isVisitor ? {} : {action: {label: "Open Store Support", url: "https://www.liamarketplace.com/store/settings?section=support"}})});
+    return await enqueueEmail({...delivery, category: isVisitor ? "public_support" : "store_support", ...template, tags: {support_request_id: requestId}});
+  } catch (error) {
+    /* The reply is already saved, so report the missing email instead of failing the whole reply. */
+    console.error("Support response email could not be queued.", {requestId, error});
+    return false;
+  }
+}
+
 export const respondAdminAccountSupportRequest = onCall({region: "us-central1"}, async (request) => {
   const administrator = await requireAdminPermission(request, "support", "write");
   const input = record(request.data); const requestId = text(input.requestId); const message = text(input.message); const status = text(input.status);
@@ -114,13 +133,10 @@ export const respondAdminAccountSupportRequest = onCall({region: "us-central1"},
   if (ownerId) {
     await db.collection("users").doc(ownerId).collection("notifications").doc(`account-support-${requestId}`).set({title: "LIA Support replied", body: message.slice(0, 300), type: "system", deepLink: text(data.ownerType) === "driver" ? "/driver/settings" : "/store/settings?section=support", read: false, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()}, {merge: true});
     try { await notificationService.sendToUser(ownerId, "LIA Support replied", message.slice(0, 300), text(data.ownerType) === "driver" ? "/driver/settings" : "/store/settings?section=support"); } catch (error) { console.error("Support response push failed.", {requestId, error}); }
-    if (text(data.ownerType) === "driver") {
-      const template = driverAccountActivityEmail({driverName: text(data.ownerName) || "Driver", title: "LIA Support replied", summary: message, badge: "LIA SUPPORT", actionLabel: "Open Driver Settings", url: "https://www.liamarketplace.com/driver/settings"});
-      await enqueueEmail({dedupeKey: `driver-support-response:${requestId}:${status}:${message}`, category: "driver_support", to: text(data.ownerEmail), ...template, tags: {driver_id: ownerId, support_request_id: requestId}});
-    }
   }
-  await writeAdminAuditLog(administrator, {action: "account_support_replied", targetType: "account_support_request", targetId: requestId, reason: message, details: {status, ownerId}});
-  return {success: true};
+  const emailed = await emailReply(requestId, messageReference.id, data, message);
+  await writeAdminAuditLog(administrator, {action: "account_support_replied", targetType: "account_support_request", targetId: requestId, reason: message, details: {status, ownerId, emailed}});
+  return {success: true, emailed};
 });
 
 export const getAdminAccountSupportConversation = onCall({region: "us-central1"}, async (request) => {

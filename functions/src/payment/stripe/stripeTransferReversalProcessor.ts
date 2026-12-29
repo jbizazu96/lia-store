@@ -44,6 +44,12 @@ import type {
   MarketplaceRefundReversal,
 } from "../marketplace/paymentRefundTypes";
 
+import {
+  MAXIMUM_REVERSAL_ATTEMPTS,
+  recoveryKey,
+  withoutUndefined,
+} from "../marketplace/paymentRefundRecovery";
+
 /*
 |--------------------------------------------------------------------------
 | Constants
@@ -57,7 +63,7 @@ const PROCESSING_LEASE_MINUTES =
   10;
 
 const MAXIMUM_AUTOMATIC_ATTEMPTS =
-  3;
+  MAXIMUM_REVERSAL_ATTEMPTS;
 
 /*
 |--------------------------------------------------------------------------
@@ -635,7 +641,7 @@ async function claimReversal(
               return current;
             }
 
-            return {
+            return withoutUndefined({
               ...current,
 
               status:
@@ -653,7 +659,7 @@ async function claimReversal(
                 now.toISOString(),
 
               processingLeaseUntil,
-            };
+            });
           }
         );
 
@@ -770,7 +776,7 @@ async function saveCompletedReversal(
               return reversal;
             }
 
-            return {
+            return withoutUndefined({
               ...reversal,
 
               status:
@@ -789,7 +795,7 @@ async function saveCompletedReversal(
 
               processingLeaseUntil:
                 undefined,
-            };
+            });
           }
         );
 
@@ -854,7 +860,7 @@ async function saveFailedReversal(
               return reversal;
             }
 
-            return {
+            return withoutUndefined({
               ...reversal,
 
               status:
@@ -881,7 +887,7 @@ async function saveFailedReversal(
 
               processingLeaseUntil:
                 undefined,
-            };
+            });
           }
         );
 
@@ -898,6 +904,23 @@ async function saveFailedReversal(
       );
     }
   );
+}
+
+async function findEarlierReversal(
+  stripe: Stripe,
+  stripeTransferId: string,
+  refundId: string,
+  recipientType: "store" | "driver"
+): Promise<Stripe.TransferReversal | null> {
+  const reversals = await stripe.transfers.listReversals(
+    stripeTransferId,
+    {limit: 100}
+  );
+
+  return reversals.data.find(({metadata}) =>
+    metadata?.liaRefundId === refundId &&
+    metadata.liaRecipientType === recipientType
+  ) ?? null;
 }
 
 /*
@@ -994,12 +1017,31 @@ export const stripeTransferReversalProcessor = {
         );
 
       const idempotencyKey =
-        createStripeReversalIdempotencyKey(
-          refundId,
-          recipientType
+        recoveryKey(
+          createStripeReversalIdempotencyKey(
+            refundId,
+            recipientType
+          ),
+          claimed.refund
         );
 
+      /*
+       * After the first try, Stripe may already have done this even though
+       * LIA never heard back. Look before taking the money again.
+       */
+      const earlierReversal =
+        claimed.attemptCount > 1 ||
+        claimed.refund.recoveryCount
+          ? await findEarlierReversal(
+              input.stripe,
+              stripeTransferId,
+              refundId,
+              recipientType
+            )
+          : null;
+
       const stripeReversal =
+        earlierReversal ??
         await input.stripe
           .transfers
           .createReversal(

@@ -17,7 +17,6 @@ import {
 } from "firebase-admin/firestore";
 import {defineSecret} from "firebase-functions/params";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
-import {onSchedule} from "firebase-functions/v2/scheduler";
 import {
   checkoutDistanceService,
   hasValidCheckoutCoordinates,
@@ -32,7 +31,6 @@ const googleMapsApiKey =
 const MAX_STORE_IDS = 50;
 const ROUTE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const ROUTE_CACHE_COLLECTION = "deliveryRouteCache";
-const ROUTE_CACHE_CLEANUP_LIMIT = 5000;
 
 interface DeliveryRouteRequest {
   storeIds?: unknown;
@@ -287,29 +285,3 @@ export const getStoreDeliveryRoutes =
       return {routes};
     }
   );
-
-/** Removes expired route estimates so unique customer addresses stay bounded. */
-export const cleanupDeliveryRouteCache = onSchedule(
-  {
-    schedule: "every day 03:40",
-    timeZone: "America/Chicago",
-    region: "us-central1",
-    retryCount: 1,
-  },
-  async () => {
-    let deleted = 0;
-    while (deleted < ROUTE_CACHE_CLEANUP_LIMIT) {
-      const snapshot = await db.collection(ROUTE_CACHE_COLLECTION)
-        .where("expiresAt", "<=", Timestamp.now())
-        .limit(Math.min(450, ROUTE_CACHE_CLEANUP_LIMIT - deleted))
-        .get();
-      if (snapshot.empty) break;
-      const batch = db.batch();
-      snapshot.docs.forEach((document) => batch.delete(document.ref));
-      await batch.commit();
-      deleted += snapshot.size;
-      if (snapshot.size < 450) break;
-    }
-    console.info("Delivery route cache cleanup completed.", {deleted});
-  }
-);

@@ -14,6 +14,7 @@
 
 import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
+import {isNativePushPlatform} from "../notification/nativePushPlatform";
 
 export type NotificationPreference =
   | "orderUpdates"
@@ -89,7 +90,7 @@ export class NotificationService {
     await getMessaging().send({
 
       token,
-      ...(platform === "capacitor"
+      ...(isNativePushPlatform(platform)
         ? {notification: {title, body}}
         : {}),
       data: {

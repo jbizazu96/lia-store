@@ -25,6 +25,24 @@
 import Stripe from "stripe";
 
 
+export type CheckoutPaymentClient = "web" | "mobile";
+
+
+/*
+  Only the exact value "mobile" selects the app. Anything else is the website.
+*/
+export function checkoutPaymentClient(
+  requestData: unknown
+): CheckoutPaymentClient {
+  return (
+    (requestData as {paymentClient?: unknown} | null | undefined)
+      ?.paymentClient === "mobile"
+      ? "mobile"
+      : "web"
+  );
+}
+
+
 /*
   Input required to create one Customer Session.
 */
@@ -34,6 +52,12 @@ export interface CreateStripeCustomerSessionInput {
     Firebase customer.
   */
   customerId: string;
+
+  /*
+    The mobile app uses Stripe's PaymentSheet, which needs its own Customer
+    Session settings. Defaults to the website's Payment Element.
+  */
+  client?: CheckoutPaymentClient;
 }
 
 
@@ -85,8 +109,73 @@ export class StripeCustomerSessionError extends Error {
 }
 
 
+const WEB_COMPONENTS: Stripe.CustomerSessionCreateParams.Components = {
+  payment_element: {
+    enabled:
+      true,
+
+    features: {
+      /*
+        Display previously saved payment methods during checkout.
+      */
+      payment_method_redisplay:
+        "enabled",
+
+      /*
+        Display a checkbox that lets the customer consent to
+        saving a new payment method.
+      */
+      payment_method_save:
+        "enabled",
+
+      /*
+        Saved methods may later be reused for customer-approved
+        purchases and future off-session payment capabilities.
+      */
+      payment_method_save_usage:
+        "off_session",
+
+      /*
+        Allow customers to detach a saved payment method directly
+        from the Payment Element.
+
+        LIA does not currently have recurring subscriptions that
+        depend on these payment methods.
+      */
+      payment_method_remove:
+        "enabled",
+
+      /*
+        Stripe supports showing up to ten saved methods.
+
+        Five is enough for the LIA MVP without overcrowding the
+        checkout interface.
+      */
+      payment_method_redisplay_limit:
+        5,
+    },
+  },
+};
+
+
 /*
-  Create a Customer Session configured for the web Payment Element.
+  The same choices for the mobile PaymentSheet. Stripe has no redisplay limit
+  or save-usage setting here.
+*/
+const MOBILE_COMPONENTS: Stripe.CustomerSessionCreateParams.Components = {
+  mobile_payment_element: {
+    enabled: true,
+    features: {
+      payment_method_redisplay: "enabled",
+      payment_method_save: "enabled",
+      payment_method_remove: "enabled",
+    },
+  },
+};
+
+
+/*
+  Create a Customer Session for the website or the mobile app.
 */
 async function createCustomerSession(
   stripe: Stripe,
@@ -107,53 +196,10 @@ async function createCustomerSession(
       customer:
         customerId,
 
-      components: {
-        payment_element: {
-          enabled:
-            true,
-
-          features: {
-            /*
-              Display previously saved payment methods during checkout.
-            */
-            payment_method_redisplay:
-              "enabled",
-
-            /*
-              Display a checkbox that lets the customer consent to
-              saving a new payment method.
-            */
-            payment_method_save:
-              "enabled",
-
-            /*
-              Saved methods may later be reused for customer-approved
-              purchases and future off-session payment capabilities.
-            */
-            payment_method_save_usage:
-              "off_session",
-
-            /*
-              Allow customers to detach a saved payment method directly
-              from the Payment Element.
-
-              LIA does not currently have recurring subscriptions that
-              depend on these payment methods.
-            */
-            payment_method_remove:
-              "enabled",
-
-            /*
-              Stripe supports showing up to ten saved methods.
-
-              Five is enough for the LIA MVP without overcrowding the
-              checkout interface.
-            */
-            payment_method_redisplay_limit:
-              5,
-          },
-        },
-      },
+      components:
+        input.client === "mobile"
+          ? MOBILE_COMPONENTS
+          : WEB_COMPONENTS,
     });
 
   if (!customerSession.client_secret) {

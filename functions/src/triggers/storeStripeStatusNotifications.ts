@@ -13,13 +13,11 @@ import {
   FieldValue,
   getFirestore,
 } from "firebase-admin/firestore";
-import {
-  onDocumentUpdated,
-} from "firebase-functions/v2/firestore";
 
 import {
   notificationService,
 } from "../services/notificationService";
+import type {Updated} from "../common/documentTasks";
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -55,58 +53,51 @@ function statusNotification(status: string): {
   }
 }
 
-export const storeStripeStatusNotifications = onDocumentUpdated(
-  {
-    document: "stores/{storeId}",
-    region: "us-central1",
-    database: "default",
-  },
-  async (event) => {
-    const before = event.data?.before.data();
-    const after = event.data?.after.data();
-    if (!before || !after) return;
+export async function storeStripeStatusNotifications(event: Updated<"storeId">): Promise<void> {
+  const before = event.data?.before.data();
+  const after = event.data?.after.data();
+  if (!before || !after) return;
 
-    const previousStatus = text(before.stripeAccountStatus);
-    const nextStatus = text(after.stripeAccountStatus);
-    const ownerId = text(after.ownerId);
+  const previousStatus = text(before.stripeAccountStatus);
+  const nextStatus = text(after.stripeAccountStatus);
+  const ownerId = text(after.ownerId);
 
-    if (!ownerId || previousStatus === nextStatus) return;
+  if (!ownerId || previousStatus === nextStatus) return;
 
-    const notice = statusNotification(nextStatus);
-    if (!notice) return;
+  const notice = statusNotification(nextStatus);
+  if (!notice) return;
 
-    const db = getFirestore("default");
-    const notificationReference = db
-      .collection("users")
-      .doc(ownerId)
-      .collection("notifications")
-      .doc(`store-stripe-status-${event.id}`);
+  const db = getFirestore("default");
+  const notificationReference = db
+    .collection("users")
+    .doc(ownerId)
+    .collection("notifications")
+    .doc(`store-stripe-status-${event.id}`);
 
-    await notificationReference.set({
-      uid: ownerId,
-      title: notice.title,
-      body: notice.body,
-      type: "payment",
-      icon: "credit-card",
-      color: notice.color,
-      deepLink: "/store/settings?section=payment",
-      read: false,
-      createdAt: FieldValue.serverTimestamp(),
-    }, {merge: true});
+  await notificationReference.set({
+    uid: ownerId,
+    title: notice.title,
+    body: notice.body,
+    type: "payment",
+    icon: "credit-card",
+    color: notice.color,
+    deepLink: "/store/settings?section=payment",
+    read: false,
+    createdAt: FieldValue.serverTimestamp(),
+  }, {merge: true});
 
-    try {
-      await notificationService.sendToUser(
-        ownerId,
-        notice.title,
-        notice.body,
-        "/store/settings?section=payment",
-        "paymentUpdates",
-      );
-    } catch (error) {
-      console.error("Store Stripe status push notification failed.", {
-        storeId: event.params.storeId,
-        message: error instanceof Error ? error.message : "Unknown error",
-      });
-    }
-  },
-);
+  try {
+    await notificationService.sendToUser(
+      ownerId,
+      notice.title,
+      notice.body,
+      "/store/settings?section=payment",
+      "paymentUpdates",
+    );
+  } catch (error) {
+    console.error("Store Stripe status push notification failed.", {
+      storeId: event.params.storeId,
+      message: error instanceof Error ? error.message : "Unknown error",
+    });
+  }
+}

@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {adminActionEmail, deliveredOrderEmail, emailVerificationEmail, inventoryDigestEmail, newOrderEmail, passwordResetEmail} from "../../functions/src/email/emailTemplates";
+import {accountDeletionEmail, adminActionEmail, deliveredOrderEmail, emailVerificationEmail, inventoryDigestEmail, newOrderEmail, passwordResetEmail, supportReplyEmail} from "../../functions/src/email/emailTemplates";
 
 describe("transactional email templates", () => {
   it("creates secure deep-link calls to action", () => {
@@ -53,5 +53,28 @@ describe("transactional email templates", () => {
     expect(reset.subject).toContain("Reset");
     expect(reset.html).toContain("https://liamarketplace.com/reset-password?oobCode=secure");
     expect(reset.text).toContain("password will remain unchanged");
+  });
+
+  it("sends the whole support reply, safely, with the question it answers", () => {
+    const reply = `First line\n<b>second</b> ${"x".repeat(1500)}END`;
+    const message = supportReplyEmail({name: "Ada <Example>", reply, question: "Where is <my> order?"});
+    expect(message.html).toContain("xEND");
+    expect(message.html).toContain("First line<br>&lt;b&gt;second&lt;/b&gt;");
+    expect(message.html).toContain("Where is &lt;my&gt; order?");
+    expect(message.html).not.toContain("<my>");
+    expect(message.html).not.toContain("<a href");
+    expect(message.text).toContain(reply);
+  });
+
+  it("tells customers and stores what LIA decided about deleting their account", () => {
+    const approved = accountDeletionEmail({name: "", isStore: false, update: {kind: "approved", date: "January 28, 2027"}});
+    expect(approved.text).toContain("Hi there,");
+    expect(approved.text).toContain("deleted on January 28, 2027");
+    const question = accountDeletionEmail({name: "Ada", isStore: false, update: {kind: "more_information_required", message: "Is <this>\nyours?"}});
+    expect(question.html).toContain("Is &lt;this&gt;<br>yours?");
+    expect(question.text).toContain("Just reply to this email with your answer");
+    const rejected = accountDeletionEmail({name: "Ada", isStore: true, update: {kind: "rejected", message: "Two orders are open."}});
+    expect(rejected.text).toMatch(/Two orders are open\.[^]*hidden until LIA approves it again/);
+    expect(accountDeletionEmail({name: "Ada", isStore: false, update: {kind: "reinstated"}}).text).not.toContain("hidden");
   });
 });

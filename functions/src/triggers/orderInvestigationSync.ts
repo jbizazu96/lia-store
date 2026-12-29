@@ -9,11 +9,9 @@
 */
 
 import {
-  onDocumentWritten,
-} from "firebase-functions/v2/firestore";
-import {
   syncOrderInvestigation,
 } from "../services/order/orderInvestigationService";
+import type {Written} from "../common/documentTasks";
 
 function orderId(
   data: Record<string, unknown> | undefined
@@ -23,41 +21,20 @@ function orderId(
     : "";
 }
 
-export const refundClaimOrderInvestigationSync = onDocumentWritten(
-  {
-    document: "refundClaims/{claimId}",
-    region: "us-central1",
-    database: "default",
-  },
-  async (event) => {
-    await syncOrderInvestigation(
-      orderId(event.data?.after.data() ?? event.data?.before.data())
-    );
-  }
-);
+export async function refundClaimOrderInvestigationSync(event: Written<"claimId">): Promise<void> {
+  await syncOrderInvestigation(
+    orderId(event.data?.after.data() ?? event.data?.before.data())
+  );
+}
 
-export const orderSupportOrderInvestigationSync = onDocumentWritten(
-  {
-    document: "orderSupportRequests/{requestId}",
-    region: "us-central1",
-    database: "default",
-  },
-  async (event) => {
-    await syncOrderInvestigation(
-      orderId(event.data?.after.data() ?? event.data?.before.data())
-    );
-  }
-);
+export async function orderSupportOrderInvestigationSync(event: Written<"requestId">): Promise<void> {
+  await syncOrderInvestigation(
+    orderId(event.data?.after.data() ?? event.data?.before.data())
+  );
+}
 
-export const paymentRefundOrderInvestigationSync = onDocumentWritten(
-  {
-    document: "paymentRefunds/{refundId}",
-    region: "us-central1",
-    database: "default",
-  },
-  async (event) => {
-    await syncOrderInvestigation(
-      orderId(event.data?.after.data() ?? event.data?.before.data())
-    );
-  }
-);
+export async function paymentRefundOrderInvestigationSync(event: Written<"refundId">): Promise<void> {
+  await syncOrderInvestigation(
+    orderId(event.data?.after.data() ?? event.data?.before.data())
+  );
+}

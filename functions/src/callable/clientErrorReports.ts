@@ -2,7 +2,6 @@ import * as admin from "firebase-admin";
 import {createHash} from "node:crypto";
 import {FieldValue, Timestamp, getFirestore} from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
-import {onSchedule} from "firebase-functions/v2/scheduler";
 import {enforceCallableAbuseProtection} from "../security/callableAbuseProtection";
 
 if (admin.apps.length === 0) admin.initializeApp();
@@ -77,30 +76,5 @@ export const reportClientError = onCall(
     });
 
     return {accepted: true};
-  },
-);
-
-export const cleanupClientErrorReports = onSchedule(
-  {
-    schedule: "every day 04:10",
-    timeZone: "America/Chicago",
-    region: "us-central1",
-    retryCount: 1,
-  },
-  async () => {
-    let deleted = 0;
-    while (deleted < 5_000) {
-      const expired = await db.collection("clientErrorReports")
-        .where("expiresAt", "<=", Timestamp.now())
-        .limit(Math.min(450, 5_000 - deleted))
-        .get();
-      if (expired.empty) break;
-      const batch = db.batch();
-      expired.docs.forEach((document) => batch.delete(document.ref));
-      await batch.commit();
-      deleted += expired.size;
-      if (expired.size < 450) break;
-    }
-    console.info("Client error report cleanup completed.", {deleted});
   },
 );

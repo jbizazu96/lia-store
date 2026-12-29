@@ -4,6 +4,9 @@ import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {onSchedule} from "firebase-functions/v2/scheduler";
 import {requireAdminPermission} from "../admin/adminAuthorizationService";
 import {writeAdminAuditLog} from "../admin/adminAuditLogService";
+import {reversalsForRetry} from "../payment/marketplace/paymentRefundRecovery";
+import type {MarketplacePaymentRefund} from "../payment/marketplace/paymentRefundTypes";
+import {normalizeCatalogSearchText} from "../services/catalog/catalogSearchTokens";
 
 if (admin.apps.length === 0) admin.initializeApp();
 const db = getFirestore("default");
@@ -88,6 +91,15 @@ export const retryAdminFailedJob = onCall({region: "us-central1"}, async (reques
     const changes: FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData> = {updatedAt: FieldValue.serverTimestamp(), lastError: null, recoveryRequestedBy: administrator.uid, recoveryReason: reason};
     if (type === "email") Object.assign(changes, {status: "retry", attempts: 0, nextAttemptAt: FieldValue.serverTimestamp(), failedAt: null});
     else Object.assign(changes, {attemptCount: 0, nextRetryAt: new Date().toISOString()});
+    if (type === "refund") {
+      const refund = snapshot.data() as MarketplacePaymentRefund;
+      if (refund.stripeRefundId) throw new HttpsError("failed-precondition", "Stripe already tried this refund and the bank refused it. Finish it in your Stripe dashboard.");
+      Object.assign(changes, {
+        reversals: reversalsForRetry(refund.reversals ?? []),
+        recoveryCount: FieldValue.increment(1),
+        recoveryRequestedAt: new Date().toISOString(),
+      });
+    }
     transaction.update(reference, changes);
   });
   await writeAdminAuditLog(administrator, {action: "failed_job_retry_requested", targetType: type, targetId: id, reason});
@@ -113,7 +125,7 @@ export const searchAdminWorkspace = onCall({region: "us-central1"}, async (reque
     users.docs.forEach((document) => results.push(searchableResult("customer", document.id, text(document.data().displayName) || text(document.data().email), text(document.data().email), `/admin/customers?customerId=${document.id}`)));
   }
   if (can("stores")) {
-    const stores = await db.collection("publicStoreProfiles").where("searchTokens", "array-contains", query).limit(10).get();
+    const stores = await db.collection("storePublicProfiles").where("searchTokens", "array-contains", normalizeCatalogSearchText(query)).limit(10).get();
     stores.docs.forEach((document) => results.push(searchableResult("store", document.id, text(document.data().name), text(document.data().city), `/admin/store-applications/${document.id}`)));
   }
   if (can("support")) {
@@ -156,14 +168,14 @@ export const reconcileDailyFinances = onSchedule({schedule: "every day 04:30", t
   const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10); await reconcileDate(yesterday);
 });
 
-export const cleanupResolvedSupportRequests = onSchedule({schedule: "every day 04:50", timeZone: "America/Chicago", region: "us-central1", retryCount: 1}, async () => {
+export async function cleanupResolvedSupportRequests(): Promise<void> {
   const controls = await operationalControls(); const cutoff = Timestamp.fromMillis(Date.now() - controls.resolvedSupportRetentionDays * 86400000);
   const snapshot = await db.collection("accountSupportRequests").where("status", "==", "resolved").where("updatedAt", "<", cutoff).limit(100).get();
   for (const request of snapshot.docs) {
     const messages = await request.ref.collection("messages").limit(400).get(); const batch = db.batch(); messages.docs.forEach((message) => batch.delete(message.ref)); if (messages.size < 400) batch.delete(request.ref); await batch.commit();
   }
   console.info("Resolved support retention cleanup completed.", {deleted: snapshot.size, retentionDays: controls.resolvedSupportRetentionDays});
-});
+}
 
 export const getAdminOperationalControls = onCall({region: "us-central1"}, async (request) => { await requireAdminPermission(request, "settings"); return {controls: await operationalControls()}; });
 

@@ -1,10 +1,8 @@
 
 import Stripe from "stripe";
 
-export {cleanupEmailJobs, deliverQueuedEmail, retryQueuedEmails} from "./email/resendEmailDelivery";
+export {deliverQueuedEmail, retryQueuedEmails} from "./email/resendEmailDelivery";
 export {resendEmailWebhook} from "./email/resendWebhook";
-export {sendStoreInventoryEmailDigest} from "./email/inventoryEmailDigest";
-export {orderTransactionalEmails} from "./email/transactionalEmailEvents";
 export {requestPasswordResetEmail, requestVerificationEmail, requestVerificationEmailByAddress} from "./callable/authEmail";
 
 import {
@@ -19,41 +17,19 @@ import {
   initializeUserProfile,
 } from "./callable/initializeUserProfile";
 import { driverApproved } from "./triggers/driverApproved";
-export {
-  storeWorkspaceStatusSync,
-} from "./triggers/storeWorkspaceStatusSync";
-export {
-  driverWorkspaceStatusSync,
-} from "./triggers/driverWorkspaceStatusSync";
-export {
-  storeEarningNotifications,
-} from "./triggers/storeEarningNotifications";
-export {
-  storeStripeStatusNotifications,
-} from "./triggers/storeStripeStatusNotifications";
-export {
-  driverAccountDeletionNotifications,
-  driverAccountNotifications,
-  driverPaymentNotifications,
-  driverRefundReversalNotifications,
-  remindExpiringDriverDocuments,
-} from "./triggers/driverNotifications";
 import * as admin from "firebase-admin";
 import {onCall, HttpsError} from "firebase-functions/v2/https";
-import {onSchedule} from "firebase-functions/v2/scheduler"; 
+import {onSchedule} from "firebase-functions/v2/scheduler";
 import {getFirestore} from "firebase-admin/firestore";
 import {requireActiveAdmin} from "./admin/adminAuthorizationService";
 import { shipdayWebhook } from "./webhooks/shipdayWebhook";
 import { stripeConnectWebhook } from "./webhooks/stripeConnectWebhook";
-import { orderStatusChanged } from "./triggers/orderStatusChanged";
-import { syncShipdayDeliveries } from "./scheduler/syncShipdayDeliveries";
 import {
   prepareCheckoutPayment,
 } from "./payment/checkout/prepareCheckoutPayment";
 export {estimateCheckoutTax} from "./payment/tax/estimateCheckoutTax";
-export {getCustomerPickupCode, completeCustomerPickup, cleanupExpiredPickupCodes} from "./orders/pickupFulfillmentService";
+export {getCustomerPickupCode, completeCustomerPickup} from "./orders/pickupFulfillmentService";
 import {
-  cleanupDeliveryRouteCache,
   getStoreDeliveryRoutes,
 } from "./delivery/getStoreDeliveryRoutes";
 export {
@@ -76,10 +52,7 @@ export {
   reopenRejectedDriverApplication,
   getDriverWorkspaceSummary,
   getDriverWorkspacePayments,
-  getDriverWorkspaceNotifications,
   markDriverWorkspaceNotificationRead,
-  markAllDriverWorkspaceNotificationsRead,
-  clearDriverWorkspaceNotifications,
   submitDriverDocumentReplacement,
   updateDriverWorkspaceProfile,
 } from "./callable/driverWorkspace";
@@ -175,7 +148,6 @@ export {
   runAdminDailyFinancialReconciliation,
   getAdminDailyFinanceReports,
   reconcileDailyFinances,
-  cleanupResolvedSupportRequests,
   getAdminOperationalControls,
   saveAdminOperationalControls,
 } from "./callable/adminOperations";
@@ -197,7 +169,6 @@ export {
 } from "./callable/adminDriverApplicationSettings";
 export {
   getAdminOrderDeliveryPolicy,
-  getOrderDeliveryPolicyForClient,
   saveAdminOrderDeliveryPolicy,
 } from "./callable/adminOrderDeliverySettings";
 export {
@@ -220,7 +191,6 @@ export {
 } from "./callable/adminCatalogSearchReindex";
 export {getMarketplacePricing} from "./callable/marketplacePricing";
 export {
-  cleanupClientErrorReports,
   reportClientError,
 } from "./callable/clientErrorReports";
 export {
@@ -229,30 +199,9 @@ export {
   getCustomerHomePromotions,
   saveAdminHomePromotion,
 } from "./callable/homePromotions";
-export {
-  adminAccountDeletionRequested,
-  adminCustomerPaymentFailed,
-  adminCustomerRefundClaimSubmitted,
-  adminDriverApplicationSubmitted,
-  adminLowStockProduct,
-  adminNewCustomerCreated,
-  adminPaymentTransferFailed,
-  adminProductAdded,
-  adminRefundRequested,
-  adminRefundStatusChanged,
-  adminStoreApplicationSubmitted,
-  remindAdminDocumentExpirations,
-  remindAdminDocumentReviews,
-} from "./triggers/adminNotifications";
 export {homePromotionCustomerNotifications} from "./triggers/homePromotionCustomerNotifications";
 export {
-  customerRefundClaimSubmissionNotification,
-  customerRefundClaimDecisionNotification,
-  customerRefundClaimPaymentNotification,
-} from "./triggers/refundClaimNotifications";
-export {
   clearCustomerCart,
-  getCustomerCart,
   repeatCustomerOrder,
   saveCustomerCart,
 } from "./callable/customerCart";
@@ -271,7 +220,6 @@ export {
   mutateStoreProduct,
 } from "./callable/storeProducts";
 export {getStoreOptionGroups, mutateStoreOptionGroup} from "./callable/storeOptionGroups";
-export {storeProductCategorySummarySync} from "./triggers/storeProductCategorySummary";
 export {
   failStoreProductGalleryImageUpload,
   getOwnedStoreProductImages,
@@ -344,16 +292,24 @@ export {
   getStoreOwnerContracts,
   prepareAdminStoreContractUpload,
 } from "./callable/storeContracts";
-export { processStoreImage } from "./images/processStoreImage";
-export {remindOutOfStockProducts} from "./scheduler/remindOutOfStockProducts";
-export {cleanupUserNotifications} from "./scheduler/cleanupUserNotifications";
 export {
-  storePublicProfileSync,
-} from "./triggers/storePublicProfileSync";
+  onAccountDeletionChange,
+  onDriverChange,
+  onOrderChange,
+  onOrderSupportChange,
+  onPaymentRefundChange,
+  onPaymentTransferChange,
+  onProductChange,
+  onRefundClaimChange,
+  onStoreChange,
+  onUserChange,
+} from "./triggers/documentChanges";
+export {dailyCleanup} from "./scheduler/dailyCleanup";
+export {hourlyReminders} from "./scheduler/hourlyReminders";
+export {syncShipday} from "./scheduler/syncShipday";
+export { processStoreImage } from "./images/processStoreImage";
 export {
   productPublicGalleryImageSync,
-  productPublicProfileSync,
-  storeProductPublicVisibilitySync,
 } from "./triggers/productPublicProfileSync";
 export { processDriverImage } from "./images/processDriverImage";
 export {
@@ -363,12 +319,7 @@ export {
   marketplaceSettlementOnOrderCompleted,
 } from "./triggers/marketplaceSettlementOnOrderCompleted";
 export {
-  platformCustomerDailyReport,
-  platformOrderDailyReport,
-} from "./triggers/platformDailyReports";
-export {
   storeSettlementPerformanceSummarySync,
-  storeRefundPerformanceSummarySync,
 } from "./triggers/storePerformanceSummaries";
 
 export {
@@ -532,56 +483,6 @@ export const syncEmailVerification = onCall(
   }
 );
 
-/*
-  FUNCTION 4: cleanupExpiredCarts (Scheduled Function - v2)
-
-  Automatically deletes expired carts from Firestore.
-  Runs every 6 hours to clean up carts older than 48 hours.
-
-  Carts are stored in the "carts" collection with an "expiresAt" field.
-  This function removes any cart where expiresAt < current time.
-*/
-export const cleanupExpiredCarts = onSchedule(
-  {
-    schedule: "every 6 hours",
-    region: "us-central1",
-    timeZone: "America/Chicago", // Optional: set your timezone
-    retryCount: 3,
-    maxRetrySeconds: 60,
-  },
-  async () => {
-    const now = new Date();
-    console.log(`🧹 Starting cart cleanup at ${now.toISOString()}`);
-
-    try {
-      // Query all carts where expiresAt is in the past
-      const cartsRef = db.collection("carts");
-      const expiredCarts = await cartsRef
-        .where("expiresAt", "<", now)
-        .get();
-
-      if (expiredCarts.empty) {
-        console.log("✅ No expired carts to clean up.");
-        return;
-      }
-
-      // Delete expired carts in batches
-      const batch = db.batch();
-      let deletedCount = 0;
-
-      expiredCarts.forEach((doc) => {
-        batch.delete(doc.ref);
-        deletedCount++;
-      });
-
-      await batch.commit();
-      console.log(`✅ Cleaned up ${deletedCount} expired carts.`);
-    } catch (error) {
-      console.error("❌ Error cleaning up expired carts:", error);
-    }
-  }
-);
-
 export {
   updateOrderStatus,
 } from "./orders/updateOrderStatus";
@@ -590,20 +491,11 @@ export { stripeConnectWebhook };
 export {
   stripePaymentWebhook,
 } from "./webhooks/stripePaymentWebhook";
-export { orderStatusChanged };
-export {
-  productCustomerNotifications,
-} from "./triggers/productCustomerNotifications";
-export {
-  storeCustomerNotifications,
-} from "./triggers/storeCustomerNotifications";
-export { syncShipdayDeliveries };
 export { remindStoreOrders } from "./scheduler/remindStoreOrders";
 export {
   prepareCheckoutPayment,
 };
 export {
-  cleanupDeliveryRouteCache,
   getStoreDeliveryRoutes,
 };
 export {
@@ -619,9 +511,6 @@ export {
   pollClaidImageJobs,
 } from "./claid/pollClaidImageJobs";
 export { driverApproved };
-export {
-  syncShipdayCarriers,
-} from "./scheduler/syncShipdayCarriers";
 export {
   cancelAccountDeletion,
   requestAccountDeletion,
@@ -667,21 +556,14 @@ export {
 } from "./callable/accountSupport";
 export {accountSupportRequestCreated} from "./triggers/accountSupportNotifications";
 export {
-  orderSupportRequestCreated,
-  orderSupportResponseNotification,
-} from "./triggers/orderSupportNotifications";
-export {
-  orderSupportOrderInvestigationSync,
-  paymentRefundOrderInvestigationSync,
-  refundClaimOrderInvestigationSync,
-} from "./triggers/orderInvestigationSync";
-export {
   initializeUserProfile,
 };
 export const processAccountDeletionRequests =
   onSchedule(
     {
-      schedule: "every 1 minutes",
+      /* Once a week: Monday at 5 AM. */
+      schedule: "0 5 * * 1",
+      timeZone: "America/Chicago",
       region: "us-central1",
       memory: "512MiB",
       timeoutSeconds: 540,

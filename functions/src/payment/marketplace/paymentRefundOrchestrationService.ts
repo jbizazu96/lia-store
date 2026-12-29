@@ -39,11 +39,17 @@ import {
 
 import {
   stripeTransferReversalProcessor,
+  StripeTransferReversalProcessorError,
 } from "../stripe/stripeTransferReversalProcessor";
 
 import {
   stripePaymentRefundProcessor,
 } from "../stripe/stripePaymentRefundProcessor";
+
+import {
+  holdOverdueRefund,
+  recordRefundProblem,
+} from "./paymentRefundRecovery";
 
 /*
 |--------------------------------------------------------------------------
@@ -121,6 +127,7 @@ export type PaymentRefundOrchestrationErrorCode =
   | "INVALID_ARGUMENT"
   | "REFUND_NOT_FOUND"
   | "INVALID_REFUND"
+  | "REFUND_ON_HOLD"
   | "REVERSAL_PROCESSING_FAILED"
   | "CUSTOMER_REFUND_FAILED"
   | "REFUND_ORCHESTRATION_FAILED";
@@ -182,6 +189,16 @@ function requireIdentifier(
   }
 
   return normalized;
+}
+
+/** The first cause, for logs. */
+export function refundErrorCause(
+  error: unknown
+): string | null {
+  return error instanceof
+    PaymentRefundOrchestrationError
+    ? error.causeMessage
+    : null;
 }
 
 function getSafeErrorMessage(
@@ -420,6 +437,35 @@ async function processReversal(
   } catch (
     error: unknown
   ) {
+    try {
+      await recordRefundProblem(
+        input.refundId,
+        recipientType,
+        {
+          code:
+            error instanceof
+              StripeTransferReversalProcessorError
+              ? error.code
+              : "",
+          message:
+            getSafeErrorMessage(
+              error
+            ),
+        }
+      );
+    } catch (
+      stateError: unknown
+    ) {
+      console.error(
+        "Unable to record why a refund is not moving.",
+        {
+          refundId:
+            input.refundId,
+          stateError,
+        }
+      );
+    }
+
     throw new PaymentRefundOrchestrationError(
       "REVERSAL_PROCESSING_FAILED",
       `The ${recipientType} transfer reversal could not be completed.`,
@@ -591,6 +637,19 @@ async function process(
       validateRefund(
         loadedRefund
       );
+
+    const holdReason =
+      await holdOverdueRefund(
+        refundId
+      );
+
+    if (holdReason) {
+      throw new PaymentRefundOrchestrationError(
+        "REFUND_ON_HOLD",
+        "The marketplace refund waits for an administrator.",
+        holdReason
+      );
+    }
 
     /*
     |--------------------------------------------------------------------------

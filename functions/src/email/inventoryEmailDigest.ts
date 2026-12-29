@@ -1,7 +1,6 @@
 import * as admin from "firebase-admin";
 import {getFirestore} from "firebase-admin/firestore";
 import {defineString} from "firebase-functions/params";
-import {onSchedule} from "firebase-functions/v2/scheduler";
 import {enqueueEmail} from "./emailQueueService";
 import {inventoryDigestEmail} from "./emailTemplates";
 
@@ -22,7 +21,7 @@ function deliveryHours(count: number): number[] {
   return Array.from({length: count}, (_, index) => Math.round(9 + (index * 9) / (count - 1)));
 }
 
-export const sendStoreInventoryEmailDigest = onSchedule({schedule: "0 * * * *", region: "us-central1", timeZone: "America/Chicago"}, async () => {
+export async function sendStoreInventoryEmailDigest(): Promise<void> {
   const policy = (await db.collection("settings").doc("productCatalog").get()).data() ?? {};
   const requestedFrequency = Number(policy.inventoryEmailsPerDay);
   const frequency = Number.isInteger(requestedFrequency) ? Math.min(4, Math.max(0, requestedFrequency)) : 1;
@@ -48,4 +47,4 @@ export const sendStoreInventoryEmailDigest = onSchedule({schedule: "0 * * * *", 
     const template = inventoryDigestEmail({storeName: text(data.name) || "Your store", productNames: names, url: `${appUrl.value().replace(/\/+$/, "")}/store/products?status=low_stock`});
     await enqueueEmail({dedupeKey: `store-inventory-digest:${storeId}:${now.day}:${now.hour}`, category: "store_inventory_digest", to: email, ...template, tags: {store_id: storeId}});
   }));
-});
+}

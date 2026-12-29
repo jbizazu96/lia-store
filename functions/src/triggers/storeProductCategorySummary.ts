@@ -1,6 +1,6 @@
 import * as admin from "firebase-admin";
 import {FieldValue, getFirestore} from "firebase-admin/firestore";
-import {onDocumentWritten} from "firebase-functions/v2/firestore";
+import type {Written} from "../common/documentTasks";
 
 if (admin.apps.length === 0) admin.initializeApp();
 const db = getFirestore("default");
@@ -26,16 +26,13 @@ async function refreshCategory(storeId: string, categoryId: string): Promise<voi
   });
 }
 
-export const storeProductCategorySummarySync = onDocumentWritten(
-  {document: "products/{productId}", database: "default", region: "us-central1"},
-  async (event) => {
-    const before = event.data?.before.data() ?? {};
-    const after = event.data?.after.data() ?? {};
-    const pairs = new Map<string, {storeId: string; categoryId: string}>();
-    [before, after].forEach((data) => {
-      const storeId = text(data.storeId); const categoryId = text(data.category);
-      if (storeId && categoryId) pairs.set(`${storeId}:${categoryId}`, {storeId, categoryId});
-    });
-    await Promise.all([...pairs.values()].map(({storeId, categoryId}) => refreshCategory(storeId, categoryId)));
-  },
-);
+export async function storeProductCategorySummarySync(event: Written<"productId">): Promise<void> {
+  const before = event.data?.before.data() ?? {};
+  const after = event.data?.after.data() ?? {};
+  const pairs = new Map<string, {storeId: string; categoryId: string}>();
+  [before, after].forEach((data) => {
+    const storeId = text(data.storeId); const categoryId = text(data.category);
+    if (storeId && categoryId) pairs.set(`${storeId}:${categoryId}`, {storeId, categoryId});
+  });
+  await Promise.all([...pairs.values()].map(({storeId, categoryId}) => refreshCategory(storeId, categoryId)));
+}

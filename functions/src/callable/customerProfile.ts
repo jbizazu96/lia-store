@@ -21,6 +21,7 @@ import {
 import {
   defineSecret,
 } from "firebase-functions/params";
+import {deliveryAddressLine, foundBuilding} from "../common/deliveryAddress";
 import {normalizeUsStateCode} from "../common/usStateCodes";
 import {resolveDeliveryZoneForAddress, zoneFields} from "../delivery/deliveryZoneAssignmentService";
 import {enforceCallableAbuseProtection} from "../security/callableAbuseProtection";
@@ -97,8 +98,7 @@ export function customerProfileResponse(data: Record<string, unknown>) {
     typeof address.state === "string" &&
     typeof address.zip === "string" &&
     typeof address.latitude === "number" &&
-    typeof address.longitude === "number" &&
-    typeof address.formattedAddress === "string";
+    typeof address.longitude === "number";
 
   return {
     displayName: text(data.displayName),
@@ -122,7 +122,13 @@ export function customerProfileResponse(data: Record<string, unknown>) {
           zip: address.zip,
           latitude: address.latitude,
           longitude: address.longitude,
-          formattedAddress: address.formattedAddress,
+          /* Not the saved text: older ones can miss the house number. */
+          formattedAddress: deliveryAddressLine({
+            street: text(address.street),
+            city: text(address.city),
+            state: text(address.state),
+            zip: text(address.zip),
+          }),
         }
       : null,
     deliveryZones: {
@@ -189,7 +195,7 @@ async function verifyAddress(input: Record<string, unknown>) {
     );
   }
 
-  const address = `${street}, ${city}, ${state} ${zip}`;
+  const address = deliveryAddressLine({street, city, state, zip});
   const response = await fetch(
     "https://maps.googleapis.com/maps/api/geocode/json?address=" +
       encodeURIComponent(address) +
@@ -199,7 +205,7 @@ async function verifyAddress(input: Record<string, unknown>) {
   const payload = await response.json() as {
     status?: string;
     results?: Array<{
-      formatted_address?: string;
+      address_components?: Array<{types?: string[]}>;
       place_id?: string;
       geometry?: { location?: { lat?: number; lng?: number } };
     }>;
@@ -216,14 +222,17 @@ async function verifyAddress(input: Record<string, unknown>) {
   }
 
   return {
-    street: upper(street),
-    city: upper(city),
-    state,
-    zip: upper(zip),
-    latitude,
-    longitude,
-    formattedAddress: upper(result?.formatted_address ?? address),
-    placeId: result?.place_id ?? null,
+    address: {
+      street: upper(street),
+      city: upper(city),
+      state,
+      zip: upper(zip),
+      latitude,
+      longitude,
+      formattedAddress: upper(address),
+      placeId: result?.place_id ?? null,
+    },
+    hasBuilding: foundBuilding(result),
   };
 }
 
@@ -267,7 +276,10 @@ export const saveCustomerDefaultAddress = onCall(
     if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to save your delivery address.");
     await enforceCallableAbuseProtection({operation: "customer-address-geocode", uid: request.auth.uid, appCheckVerified: Boolean(request.app), maximumRequests: 10, windowSeconds: 3_600});
     const { reference } = await requireCustomer(request.auth.uid);
-    const address = await verifyAddress(isRecord(request.data) ? request.data : {});
+    const input = isRecord(request.data) ? request.data : {};
+    const {address, hasBuilding} = await verifyAddress(input);
+    /* The app asks the customer first; without askFirst it is saved as typed. */
+    if (!hasBuilding && input.askFirst === true) return {buildingNotFound: true};
     const zone = await resolveDeliveryZoneForAddress(address.city, address.state, address.zip, address.placeId);
     const zonedAddress = {...address, ...zoneFields(zone)};
 

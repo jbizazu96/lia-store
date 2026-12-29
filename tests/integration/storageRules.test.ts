@@ -45,8 +45,6 @@ beforeEach(async () => {
     await context.firestore().doc("users/customer-1").set({
       accountType: "customer",
       isActive: true,
-      profileImageStatus: "processing",
-      profileImageOriginalPath: `users/customer-1/images/originals/profile/${IMAGE_ID}.png`,
     });
   });
 });
@@ -215,21 +213,16 @@ describe("customer profile image rules", () => {
     );
   });
 
-  it("rejects customer image access after deletion lock or suspension", async () => {
-    await testEnv.withSecurityRulesDisabled(async (context) => {
-      await context.firestore().doc("users/customer-1").update({accountDeletionState: "deletion_pending"});
-    });
+  it("doesn't need a Firestore lookup, which can't reach LIA's named database", async () => {
+    await testEnv.clearFirestore();
     const storage = testEnv.authenticatedContext("customer-1").storage();
-    await assertFails(
+    await assertSucceeds(
       storage.ref(`users/customer-1/images/originals/profile/${IMAGE_ID}.png`)
         .put(SMALL_IMAGE, customerMetadata()),
     );
-
-    await testEnv.withSecurityRulesDisabled(async (context) => {
-      await context.firestore().doc("users/customer-1").update({accountDeletionState: null, isActive: false});
-    });
     await assertFails(
-      storage.ref(`users/customer-1/images/originals/profile/${IMAGE_ID}.png`)
+      testEnv.unauthenticatedContext().storage()
+        .ref(`users/customer-1/images/originals/profile/${IMAGE_ID}.png`)
         .put(SMALL_IMAGE, customerMetadata()),
     );
   });
@@ -249,37 +242,27 @@ describe("customer refund evidence rules", () => {
     },
   };
 
-  async function reserve(expiresAt: Date) {
-    await testEnv.withSecurityRulesDisabled(async (context) => {
-      await context.firestore().doc(`refundClaimEvidenceUploads/${uploadId}`).set({
-        status: "reserved",
-        customerId: "customer-1",
-        orderId,
-        storagePath: path,
-        expiresAt,
-      });
-    });
-  }
-
-  it("accepts only the exact active server reservation", async () => {
-    await reserve(new Date(Date.now() + 60_000));
-    const storage = testEnv.authenticatedContext("customer-1").storage();
-    await assertSucceeds(storage.ref(path).put(SMALL_IMAGE, metadata));
-    await assertFails(
-      storage.ref(`users/customer-1/refund-claim-evidence/${orderId}/other-upload/${fileName}`)
-        .put(SMALL_IMAGE, {...metadata, customMetadata: {...metadata.customMetadata, evidenceUploadId: "other-upload"}}),
-    );
+  it("accepts a photo in the customer's own folder without a Firestore lookup", async () => {
+    await testEnv.clearFirestore();
+    await assertSucceeds(testEnv.authenticatedContext("customer-1").storage().ref(path).put(SMALL_IMAGE, metadata));
   });
 
-  it("rejects missing, expired, and deletion-locked reservations", async () => {
+  it("rejects other people, wrong metadata and files that aren't photos", async () => {
+    await assertFails(testEnv.unauthenticatedContext().storage().ref(path).put(SMALL_IMAGE, metadata));
+    await assertFails(testEnv.authenticatedContext("customer-2").storage().ref(path).put(SMALL_IMAGE, metadata));
     const storage = testEnv.authenticatedContext("customer-1").storage();
-    await assertFails(storage.ref(path).put(SMALL_IMAGE, metadata));
-    await reserve(new Date(Date.now() - 60_000));
-    await assertFails(storage.ref(path).put(SMALL_IMAGE, metadata));
-    await reserve(new Date(Date.now() + 60_000));
-    await testEnv.withSecurityRulesDisabled(async (context) => {
-      await context.firestore().doc("users/customer-1").update({accountDeletionState: "deletion_processing"});
-    });
-    await assertFails(storage.ref(path).put(SMALL_IMAGE, metadata));
+    await assertFails(storage.ref(path).put(SMALL_IMAGE, {
+      ...metadata, customMetadata: {...metadata.customMetadata, orderId: "order-2"},
+    }));
+    await assertFails(storage.ref(path).put(SMALL_IMAGE, {...metadata, contentType: "application/pdf"}));
+    await assertFails(storage.ref(path.replace("original.jpg", "other.jpg")).put(SMALL_IMAGE, metadata));
+  });
+
+  it("keeps photos unreadable and unchangeable", async () => {
+    const photo = testEnv.authenticatedContext("customer-1").storage().ref(path);
+    await assertSucceeds(photo.put(SMALL_IMAGE, metadata));
+    await assertFails(photo.getDownloadURL());
+    await assertFails(photo.updateMetadata({customMetadata: {orderId: "x"}}));
+    await assertFails(photo.delete());
   });
 });

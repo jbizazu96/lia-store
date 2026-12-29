@@ -37,6 +37,10 @@ import type {
   MarketplaceRefundReversal,
 } from "../marketplace/paymentRefundTypes";
 
+import {
+  recoveryKey,
+} from "../marketplace/paymentRefundRecovery";
+
 const COLLECTION =
   "paymentRefunds";
 
@@ -805,6 +809,22 @@ async function saveRefundFailure(
   });
 }
 
+async function findEarlierRefund(
+  stripe: Stripe,
+  refund: MarketplacePaymentRefund
+): Promise<Stripe.Refund | null> {
+  const refunds = await stripe.refunds.list({
+    charge: refund.stripeChargeId,
+    limit: 100,
+  });
+
+  return refunds.data.find(({metadata, status}) =>
+    metadata?.liaRefundId === refund.id &&
+    status !== "failed" &&
+    status !== "canceled"
+  ) ?? null;
+}
+
 export const stripePaymentRefundProcessor = {
   async process(
     input:
@@ -904,7 +924,21 @@ export const stripePaymentRefundProcessor = {
             .reason
         );
 
+      /*
+       * After the first try, Stripe may already have refunded the customer
+       * even though LIA never heard back. Look before refunding again.
+       */
+      const earlierRefund =
+        claimed.attemptCount > 1 ||
+        claimed.refund.recoveryCount
+          ? await findEarlierRefund(
+              input.stripe,
+              claimed.refund
+            )
+          : null;
+
       const stripeRefund =
+        earlierRefund ??
         await input.stripe
           .refunds.create(
             {
@@ -960,9 +994,12 @@ export const stripePaymentRefundProcessor = {
             },
             {
               idempotencyKey:
-                claimed
-                  .refund
-                  .stripeIdempotencyKey,
+                recoveryKey(
+                  claimed
+                    .refund
+                    .stripeIdempotencyKey,
+                  claimed.refund
+                ),
             }
           );
 

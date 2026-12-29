@@ -304,42 +304,12 @@ export const getDriverWorkspacePayments = onCall({ region: "us-central1" }, asyn
   return { payments, totals, nextCursor: payments.length === pageSize ? payments.at(-1)?.id ?? null : null };
 });
 
-export const getDriverWorkspaceNotifications = onCall({ region: "us-central1" }, async (request) => {
-  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to view notifications.");
-  await requireApprovedDriver(request.auth.uid);
-  const snapshot = await db.collection("users").doc(request.auth.uid).collection("notifications").orderBy("createdAt", "desc").limit(50).get();
-  return { notifications: snapshot.docs.map((document) => { const data = document.data(); return { id: document.id, title: valueString(data.title) || "Driver update", body: valueString(data.body) || "You have a new driver account update.", type: valueString(data.type) || "system", read: data.read === true, createdAt: iso(data.createdAt), deepLink: valueString(data.deepLink) || undefined }; }) };
-});
-
 export const markDriverWorkspaceNotificationRead = onCall({ region: "us-central1" }, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to update notifications.");
   const notificationId = valueString(isRecord(request.data) ? request.data.notificationId : "");
   if (!notificationId || notificationId.includes("/")) throw new HttpsError("invalid-argument", "A valid notification is required.");
   await requireDriver(request.auth.uid);
   await db.collection("users").doc(request.auth.uid).collection("notifications").doc(notificationId).update({ read: true, updatedAt: FieldValue.serverTimestamp() });
-  return { success: true };
-});
-
-export const markAllDriverWorkspaceNotificationsRead = onCall({ region: "us-central1" }, async (request) => {
-  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to update notifications.");
-  await requireDriver(request.auth.uid);
-  const snapshot = await db.collection("users").doc(request.auth.uid).collection("notifications").get();
-  const unread = snapshot.docs.filter((document) => document.data().read !== true);
-  for (let start = 0; start < unread.length; start += 450) {
-    const batch = db.batch();
-    unread.slice(start, start + 450).forEach((document) => batch.update(document.ref, {read: true, updatedAt: FieldValue.serverTimestamp()}));
-    await batch.commit();
-  }
-  return {success: true, marked: unread.length};
-});
-
-export const clearDriverWorkspaceNotifications = onCall({ region: "us-central1" }, async (request) => {
-  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to update notifications.");
-  await requireDriver(request.auth.uid);
-  const snapshot = await db.collection("users").doc(request.auth.uid).collection("notifications").get();
-  const batch = db.batch();
-  snapshot.docs.forEach((document) => batch.delete(document.ref));
-  await batch.commit();
   return { success: true };
 });
 

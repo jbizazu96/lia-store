@@ -69,25 +69,6 @@ export async function saveCartToFirestore(
   await call("saveCustomerCart", {items, fulfillmentType});
 }
 
-export async function loadCartFromFirestore(
-  userId: string
-): Promise<CartItem[] | null> {
-  requireCurrentCustomer(userId);
-
-  const response = await call<{
-    items: CartItem[];
-  }>("getCustomerCart");
-
-  return response.items;
-}
-
-export async function loadCartStateFromFirestore(
-  userId: string,
-): Promise<{items: CartItem[]; fulfillmentType: FulfillmentType}> {
-  requireCurrentCustomer(userId);
-  return call("getCustomerCart");
-}
-
 export async function clearCartFromFirestore(
   userId: string
 ): Promise<void> {

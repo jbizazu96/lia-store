@@ -11,15 +11,13 @@
 */
 
 import {
-  onDocumentWritten,
-} from "firebase-functions/v2/firestore";
-import {
   FieldValue,
   getFirestore,
 } from "firebase-admin/firestore";
 import {
   notificationService,
 } from "../services/notificationService";
+import type {Written} from "../common/documentTasks";
 
 interface StoreTransferData {
   orderId?: unknown;
@@ -124,57 +122,50 @@ async function createStoreNotification(input: {
   }
 }
 
-export const storeEarningNotifications = onDocumentWritten(
-  {
-    document: "paymentTransfers/{transferId}",
-    region: "us-central1",
-    database: "default",
-  },
-  async (event) => {
-    const before = event.data?.before;
-    const after = event.data?.after;
+export async function storeEarningNotifications(event: Written<"transferId">): Promise<void> {
+  const before = event.data?.before;
+  const after = event.data?.after;
 
-    if (!after?.exists) {
-      return;
-    }
+  if (!after?.exists) {
+    return;
+  }
 
-    const transfer = after.data() as StoreTransferData;
-    const recipient = transfer.recipient;
-    const storeId = text(recipient?.id);
-    const orderId = text(transfer.orderId);
-    const amount = amountInCents(transfer.amount);
+  const transfer = after.data() as StoreTransferData;
+  const recipient = transfer.recipient;
+  const storeId = text(recipient?.id);
+  const orderId = text(transfer.orderId);
+  const amount = amountInCents(transfer.amount);
 
-    if (
-      recipient?.type !== "store" ||
-      !storeId ||
-      !orderId ||
-      amount === null
-    ) {
-      return;
-    }
+  if (
+    recipient?.type !== "store" ||
+    !storeId ||
+    !orderId ||
+    amount === null
+  ) {
+    return;
+  }
 
-    const beforeStatus = text(before?.data()?.status);
-    const afterStatus = text(transfer.status);
+  const beforeStatus = text(before?.data()?.status);
+  const afterStatus = text(transfer.status);
 
-    if (!before?.exists && afterStatus === "pending") {
-      await createStoreNotification({
-        transferId: event.params.transferId,
-        storeId,
-        orderId,
-        amount,
-        state: "pending",
-      });
-      return;
-    }
+  if (!before?.exists && afterStatus === "pending") {
+    await createStoreNotification({
+      transferId: event.params.transferId,
+      storeId,
+      orderId,
+      amount,
+      state: "pending",
+    });
+    return;
+  }
 
-    if (beforeStatus !== "completed" && afterStatus === "completed") {
-      await createStoreNotification({
-        transferId: event.params.transferId,
-        storeId,
-        orderId,
-        amount,
-        state: "completed",
-      });
-    }
-  },
-);
+  if (beforeStatus !== "completed" && afterStatus === "completed") {
+    await createStoreNotification({
+      transferId: event.params.transferId,
+      storeId,
+      orderId,
+      amount,
+      state: "completed",
+    });
+  }
+}

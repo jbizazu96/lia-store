@@ -212,3 +212,68 @@ export function driverAccountActivityEmail(input: {
     }),
   };
 }
+
+/** LIA's full reply to a store or a website visitor who asked for help. */
+export function supportReplyEmail(input: {name: string; reply: string; question: string; action?: {label: string; url: string}}) {
+  const name = input.name.trim() || "there";
+  const reply = input.reply.trim();
+  const question = input.question.trim();
+  const lines = (value: string) => escapeHtml(value).replace(/\r?\n/g, "<br>");
+  const closing = "Need more help? Just reply to this email.";
+  const quoted = question ? `<div style="margin:24px 0 0;padding:14px 16px;border-left:3px solid #e5e7eb;color:${muted};font-size:13px;line-height:1.6"><strong>You wrote:</strong><br>${lines(question)}</div>` : "";
+  return {
+    subject: "LIA Support replied to your question",
+    text: `Hi ${name},\n\n${reply}\n\n${closing}${question ? `\n\nYou wrote:\n${question}` : ""}${input.action ? `\n\n${input.action.label}: ${input.action.url}` : ""}`,
+    html: layout({
+      title: "LIA Support replied",
+      preheader: reply.slice(0, 140),
+      body: `<p style="margin:0;line-height:1.65;color:#374151">Hi ${escapeHtml(name)},</p><p style="margin:14px 0 0;line-height:1.65;color:#374151">${lines(reply)}</p><p style="margin:18px 0 0;line-height:1.65;color:#374151">${closing}</p>${quoted}`,
+      ...(input.action ? {action: input.action} : {}),
+    }),
+  };
+}
+
+export type AccountDeletionUpdate =
+  | {kind: "approved"; date: string}
+  | {kind: "rejected" | "more_information_required"; message: string}
+  | {kind: "reinstated"};
+
+/** Tells a customer or store owner what LIA decided. Their account is locked, so there is no button to open it until it is theirs again. */
+export function accountDeletionEmail(input: {name: string; isStore: boolean; update: AccountDeletionUpdate}) {
+  const {update} = input;
+  const name = input.name.trim() || "there";
+  const signIn = input.isStore ?
+    "You can sign in again. Your store stays hidden until LIA approves it again." :
+    "You can sign in and use your account again.";
+  const content = {
+    approved: {
+      title: "Your LIA account will be deleted",
+      lines: [`LIA approved your request. Your account will be deleted on ${update.kind === "approved" ? update.date : ""}.`, "Want to keep your account? Reply to this email before that day. After that, it can't be undone."],
+    },
+    rejected: {
+      title: "Your LIA account was not deleted",
+      lines: ["LIA did not approve your request to delete your account. Here is why:", signIn, "Questions? Just reply to this email."],
+    },
+    more_information_required: {
+      title: "LIA has a question about your request",
+      lines: ["You asked LIA to delete your account. Before we decide, we need to know:", "Just reply to this email with your answer. Your account stays locked until then."],
+    },
+    reinstated: {
+      title: "Your LIA account was kept",
+      lines: ["Your account deletion was cancelled.", signIn, "Didn't expect this? Just reply to this email."],
+    },
+  }[update.kind];
+  const message = "message" in update ? update.message.trim() : "";
+  const paragraph = (value: string) => `<p style="margin:14px 0 0;line-height:1.65;color:#374151">${escapeHtml(value)}</p>`;
+  const quoted = message ? `<div style="margin:16px 0 0;padding:14px 16px;border-left:3px solid ${brand};background:#fff7ed;line-height:1.65;color:${ink}">${escapeHtml(message).replace(/\r?\n/g, "<br>")}</div>` : "";
+  const [first, ...rest] = content.lines;
+  return {
+    subject: content.title,
+    text: [`Hi ${name},`, first, ...(message ? [message] : []), ...rest].join("\n\n"),
+    html: layout({
+      title: content.title,
+      preheader: (message || first).slice(0, 140),
+      body: `<p style="margin:0;line-height:1.65;color:#374151">Hi ${escapeHtml(name)},</p>${paragraph(first)}${quoted}${rest.map(paragraph).join("")}`,
+    }),
+  };
+}

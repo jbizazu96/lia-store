@@ -11,27 +11,18 @@
 */
 
 import {
-  onDocumentWritten,
-} from "firebase-functions/v2/firestore";
-import {
   syncStorePublicProfile,
   type StorePublicProfileSource,
 } from "../services/store/storePublicProfileService";
+import type {Written} from "../common/documentTasks";
 
-export const storePublicProfileSync = onDocumentWritten(
-  {
-    document: "stores/{storeId}",
-    region: "us-central1",
-    database: "default",
-  },
-  async (event) => {
-    const storeId = event.params.storeId;
-    const after = event.data?.after;
-    await syncStorePublicProfile(
-      storeId,
-      after?.exists
-        ? after.data() as StorePublicProfileSource
-        : undefined
-    );
-  }
-);
+export async function storePublicProfileSync(event: Written<"storeId">): Promise<void> {
+  const storeId = event.params.storeId;
+  const after = event.data?.after;
+  await syncStorePublicProfile(
+    storeId,
+    after?.exists
+      ? after.data() as StorePublicProfileSource
+      : undefined
+  );
+}
