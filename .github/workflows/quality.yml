@@ -25,6 +25,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             functions/package-lock.json
+            mobile/package-lock.json
 
       - name: Set up Java for Firebase emulators
         uses: actions/setup-java@v4
@@ -38,6 +39,14 @@ jobs:
       - name: Install Functions dependencies
         run: npm ci
         working-directory: functions
+
+      - name: Install mobile app dependencies
+        run: npm ci
+        working-directory: mobile
+
+      - name: Check mobile app types
+        run: npx tsc --noEmit
+        working-directory: mobile
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
