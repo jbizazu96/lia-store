@@ -1,4 +1,5 @@
 import {getProductImageUrl} from "@shared/product/productImageSelector";
+import type {HomePromotion} from "@shared/types/homePromotion";
 import type {Product} from "@shared/types/product";
 import type {Store} from "@shared/types/store";
 import type {StoreCategory} from "@/services/catalog";
@@ -89,4 +90,14 @@ export function storePictures(store: Store, categories: StoreCategory[]): string
   return [...new Set([banner, ...products.map((product) => getProductImageUrl(product, "details"))])]
     .filter((url): url is string => Boolean(url))
     .slice(0, STORE_PICTURES);
+}
+
+const endOf = ({endsAt}: HomePromotion) => endsAt ? Date.parse(endsAt) : Infinity;
+
+export const notEnded = (promotions: HomePromotion[], now: number) => promotions.filter((promotion) => endOf(promotion) > now);
+
+/* When the next promotion ends. Undefined when none of them does. */
+export function nextEnd(promotions: HomePromotion[], now: number): number | undefined {
+  const end = Math.min(...notEnded(promotions, now).map(endOf));
+  return Number.isFinite(end) ? end : undefined;
 }

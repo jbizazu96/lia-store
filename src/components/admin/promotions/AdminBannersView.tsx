@@ -22,7 +22,7 @@ const moveButton = `flex h-10 w-10 items-center justify-center rounded-xl text-s
 
 function scheduleText({startsAt, endsAt}: HomePromotion, status: BannerStatus): string {
   const show = (value: string) => formatOrderDate(new Date(value));
-  if (status === "ended" && endsAt) return `Ended ${show(endsAt)}`;
+  if (status === "ended" && endsAt) return `Ended ${show(endsAt)} and turned off`;
   if (status === "scheduled" && startsAt) return `Starts ${show(startsAt)}${endsAt ? `, ends ${show(endsAt)}` : ""}`;
   if (status === "live") return endsAt ? `Ends ${show(endsAt)}` : "No end date";
   return "Customers don’t see it";

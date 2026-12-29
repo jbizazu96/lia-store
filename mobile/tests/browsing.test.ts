@@ -13,7 +13,7 @@ import type {MenuOptionGroup} from "@shared/types/optionGroup";
 import type {Product} from "@shared/types/product";
 import type {Store} from "@shared/types/store";
 import {normalizeSearchTerm} from "@shared/utils/searchTerm";
-import {homeCategories, storeHighlights, storePicks, storePictures} from "@/utils/home";
+import {homeCategories, nextEnd, notEnded, storeHighlights, storePicks, storePictures} from "@/utils/home";
 import {linkTarget} from "@/utils/links";
 import {menuSections} from "@/utils/restaurant";
 import {sortStores, splitStores, stockNote, storeHours, storeTypeLabel} from "@/utils/stores";
@@ -202,5 +202,18 @@ describe("Home", () => {
     expect(hours("00:00", "23:59")).toBe("Open until 11:59 PM");
     expect(hours("00:00", "23:59", true)).toBe("Closed today");
     expect(storeHours({isOpen: false})).toBe("Closed");
+  });
+});
+
+describe("promotions that end", () => {
+  const promotion = (id: string, endsAt: string | null) => ({id, endsAt}) as Parameters<typeof notEnded>[0][number];
+  const all = [promotion("a", null), promotion("b", "2027-01-01T00:00:00Z"), promotion("c", "2027-02-01T00:00:00Z")];
+  it("disappear at that moment, and the next end is known", () => {
+    const end = Date.parse("2027-01-01T00:00:00Z");
+    expect(nextEnd(all, end - 1)).toBe(end);
+    expect(notEnded(all, end - 1)).toHaveLength(3);
+    expect(notEnded(all, end).map(({id}) => id)).toEqual(["a", "c"]);
+    expect(nextEnd(all, end)).toBe(Date.parse("2027-02-01T00:00:00Z"));
+    expect(nextEnd([all[0]], end)).toBeUndefined();
   });
 });

@@ -1,25 +1,44 @@
-import {useEffect} from "react";
+import {useEffect, useMemo, useState} from "react";
 import {AppState} from "react-native";
 import {useLoad} from "@/hooks/useLoad";
 import {forgetHomeContent, getHomeContent, listenToHomeChanges} from "@/services/catalog";
+import {nextEnd, notEnded} from "@/utils/home";
+
+/* Phones can't wait longer than about 24 days in one go. */
+const LONGEST_WAIT_MS = 24 * 60 * 60_000;
 
 /*
  * The admin's promotions and top card choices. An open app asks again as
  * soon as the admin saves, and when the customer comes back to it, because
- * promotions can start and end by date.
+ * promotions can start by date. One that ends disappears at that moment.
  */
 export function useHomeContent() {
   const {data, failed, reload} = useLoad("home content", getHomeContent);
+  const [now, setNow] = useState(() => Date.now());
+
   useEffect(() => {
     const stop = listenToHomeChanges(() => {
       forgetHomeContent();
       void reload();
     });
-    const subscription = AppState.addEventListener("change", (state) => { if (state === "active") void reload(); });
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      setNow(Date.now());
+      void reload();
+    });
     return () => {
       stop();
       subscription.remove();
     };
   }, [reload]);
-  return {content: data, failed, reload};
+
+  const end = data && nextEnd(data.promotions, now);
+  useEffect(() => {
+    if (!end) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(LONGEST_WAIT_MS, Math.max(0, end - Date.now())));
+    return () => clearTimeout(timer);
+  }, [end, now]);
+
+  const content = useMemo(() => data && {...data, promotions: notEnded(data.promotions, now)}, [data, now]);
+  return {content, failed, reload};
 }

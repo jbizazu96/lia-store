@@ -1,7 +1,8 @@
 import {PICTURE_SIZE, PROMOTION_PICTURES, type PictureShape} from "@shared/config/promotionLooks";
+import {motionAt} from "@shared/config/promotionMotion";
 import type {HomePromotionPicture} from "@shared/types/homePromotion";
 import {StyleSheet, View} from "react-native";
-import Animated, {Extrapolation, interpolate, useAnimatedStyle, type SharedValue} from "react-native-reanimated";
+import Animated, {useAnimatedStyle, type SharedValue} from "react-native-reanimated";
 import Svg, {Path} from "react-native-svg";
 
 const DASH = 24;
@@ -10,24 +11,10 @@ const STARS = [{x: 0, y: 14, size: 15}, {x: 104, y: 2, size: 19}, {x: 108, y: 68
 
 /* The promotion's picture. `clock` goes from 0 to 1 again and again; at 0 everything is in its place. */
 export function PromotionArt({picture, clock}: {picture: HomePromotionPicture; clock: SharedValue<number>}) {
-  const {still, moving} = PROMOTION_PICTURES[picture];
+  const {still, moving, front, motion, origin} = PROMOTION_PICTURES[picture];
   const move = useAnimatedStyle(() => {
-    const now = clock.get();
-    if (picture === "delivery") {
-      /* The road's small bumps. */
-      return {transform: [{translateY: -Math.abs(Math.sin(now * 8 * Math.PI)) * 3}, {rotate: `${Math.sin(now * 8 * Math.PI) * 1.5}deg`}]};
-    }
-    if (picture === "discount") return {transform: [{rotate: `${Math.sin(now * 4 * Math.PI) * 13}deg`}]};
-    if (picture === "student") {
-      /* Thrown up, once around, and caught. */
-      const flight = interpolate(now, [0.1, 0.55], [0, 1], Extrapolation.CLAMP);
-      const squash = interpolate(now, [0.55, 0.6, 0.68], [0, 1, 0], Extrapolation.CLAMP);
-      return {transform: [{translateY: -Math.sin(flight * Math.PI) * 30 + squash * 5}, {rotate: `${flight * 360}deg`}, {scaleY: 1 - squash * 0.12}]};
-    }
-    /* The lid shakes, jumps up and closes. */
-    const shake = interpolate(now, [0, 0.1, 0.32, 0.36], [0, 1, 1, 0], Extrapolation.CLAMP);
-    const open = interpolate(now, [0.36, 0.46, 0.7, 0.8], [0, 1, 1, 0], Extrapolation.CLAMP);
-    return {transform: [{translateY: -open * 16}, {rotate: `${Math.sin(now * 40 * Math.PI) * 3 * shake - open * 12}deg`}]};
+    const {y, rotate, scaleX, scaleY, opacity} = motionAt(motion, clock.get());
+    return {opacity, transform: [{translateY: y}, {rotate: `${rotate}deg`}, {scaleX}, {scaleY}]};
   });
   const road = useAnimatedStyle(() => ({transform: [{translateX: -((clock.get() * 10) % 1) * DASH}]}));
 
@@ -44,18 +31,11 @@ export function PromotionArt({picture, clock}: {picture: HomePromotionPicture; c
         </View>
       ) : null}
       {STARS.map((star, index) => <Star key={star.x} {...star} index={index} clock={clock}/>)}
-      <Animated.View style={[StyleSheet.absoluteFill, {transformOrigin: ORIGINS[picture]}, move]}><Shapes shapes={moving}/></Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, {transformOrigin: `${origin.x}px ${origin.y}px`}, move]}><Shapes shapes={moving}/></Animated.View>
+      {front ? <Shapes shapes={front}/> : null}
     </View>
   );
 }
-
-/* What each picture turns around: the tag its nail, the lid its left corner. */
-const ORIGINS: Record<HomePromotionPicture, string> = {
-  delivery: "60px 100px",
-  discount: "60px 9px",
-  student: "60px 58px",
-  gift: "20px 58px",
-};
 
 function Shapes({shapes}: {shapes: PictureShape[]}) {
   return (

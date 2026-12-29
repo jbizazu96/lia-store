@@ -1,4 +1,5 @@
 import {PROMOTION_COLORS} from "@shared/config/promotionLooks";
+import {MOTION_ROUND_MS} from "@shared/config/promotionMotion";
 import type {HomePromotion} from "@shared/types/homePromotion";
 import {useRouter} from "expo-router";
 import {useIsFocused} from "expo-router/react-navigation";
@@ -22,8 +23,6 @@ import {colors, GUTTER} from "@/theme";
 import {linkTarget} from "@/utils/links";
 
 const GAP = 12;
-/* One round of a card's animation. */
-const ROUND_MS = 4200;
 
 /* The admin's promotions: one across the page, or several to swipe through. */
 export function PromotionCards({promotions}: {promotions: HomePromotion[]}) {
@@ -55,7 +54,7 @@ function PromotionCard({promotion, width}: {promotion: HomePromotion; width: num
   const clock = useSharedValue(0);
   useEffect(() => {
     if (!focused || still) return;
-    clock.set(withRepeat(withTiming(1, {duration: ROUND_MS, easing: Easing.linear}), -1));
+    clock.set(withRepeat(withTiming(1, {duration: MOTION_ROUND_MS, easing: Easing.linear}), -1));
     return () => {
       cancelAnimation(clock);
       clock.set(0);
@@ -69,8 +68,8 @@ function PromotionCard({promotion, width}: {promotion: HomePromotion; width: num
   const {id, title, subtitle, ctaLabel, theme, picture} = promotion;
   const {dark, bright} = PROMOTION_COLORS[theme];
   const link = linkTarget(promotion.targetPath);
-  /* The customer is already on Home. */
-  const target = link === "/" ? null : link;
+  /* The customer is already on Home, where all the stores are, so open their list. */
+  const target = link === "/" ? "/stores" : link;
   return (
     <Pressable
       accessibilityRole={target ? "button" : "text"}

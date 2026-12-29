@@ -1,7 +1,9 @@
+import {useEffect, useRef} from "react";
 import {CalendarClock, CheckCircle, CircleOff, History, type LucideIcon} from "lucide-react";
 import type {HomePromotionPicture, HomePromotionTheme} from "@/types/homePromotion";
 import type {BannerDraft, BannerStatus} from "@/utils/homeBanners";
-import {PICTURE_SIZE, PROMOTION_COLORS, PROMOTION_PICTURES} from "../../../../shared/config/promotionLooks";
+import {PICTURE_SIZE, PROMOTION_COLORS, PROMOTION_PICTURES, type PictureShape} from "../../../../shared/config/promotionLooks";
+import {MOTION_ROUND_MS, motionAt} from "../../../../shared/config/promotionMotion";
 
 export const BANNER_STATUS: Record<BannerStatus, {label: string; color: string; icon: LucideIcon}> = {
   live: {label: "Showing now", color: "bg-green-100 text-green-800", icon: CheckCircle},
@@ -11,15 +13,37 @@ export const BANNER_STATUS: Record<BannerStatus, {label: string; color: string; 
 };
 
 export const BANNER_COLORS: Record<HomePromotionTheme, string> = {orange: "Orange", green: "Green", blue: "Blue", purple: "Purple"};
-export const BANNER_PICTURES: Record<HomePromotionPicture, string> = {delivery: "Delivery scooter", discount: "Discount tag", student: "Student cap", gift: "Gift"};
 
 export const bannerBackground = (theme: HomePromotionTheme) => ({backgroundImage: `linear-gradient(110deg, ${PROMOTION_COLORS[theme].dark} 40%, ${PROMOTION_COLORS[theme].bright})`});
 
-export function BannerPicture({picture, className}: {picture: HomePromotionPicture; className: string}) {
-  const {still, moving} = PROMOTION_PICTURES[picture];
+const paths = (shapes: PictureShape[]) => shapes.map(({d, fill = "none", stroke, width}) => <path key={d} d={d} fill={fill} stroke={stroke} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />);
+
+/** `moves` plays the same animation as the app, unless the device asks for less motion. */
+export function BannerPicture({picture, className, moves = false}: {picture: HomePromotionPicture; className: string; moves?: boolean}) {
+  const {still, moving, front = [], motion, origin} = PROMOTION_PICTURES[picture];
+  const part = useRef<SVGGElement>(null);
+  useEffect(() => {
+    const group = part.current;
+    if (!group || !moves || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let frame = 0;
+    const draw = (time: number) => {
+      const {y, rotate, scaleX, scaleY, opacity} = motionAt(motion, (time % MOTION_ROUND_MS) / MOTION_ROUND_MS);
+      group.setAttribute("transform", `translate(${origin.x} ${origin.y + y}) rotate(${rotate}) scale(${scaleX} ${scaleY}) translate(${-origin.x} ${-origin.y})`);
+      group.setAttribute("opacity", String(opacity));
+      frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(frame);
+      group.removeAttribute("transform");
+      group.removeAttribute("opacity");
+    };
+  }, [moves, motion, origin]);
   return (
-    <svg aria-hidden="true" viewBox={`0 0 ${PICTURE_SIZE} ${PICTURE_SIZE}`} className={className}>
-      {[...still, ...moving].map(({d, fill = "none", stroke, width}) => <path key={d} d={d} fill={fill} stroke={stroke} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />)}
+    <svg aria-hidden="true" viewBox={`0 0 ${PICTURE_SIZE} ${PICTURE_SIZE}`} className={`overflow-visible ${className}`}>
+      {paths(still)}
+      <g ref={part}>{paths(moving)}</g>
+      {paths(front)}
     </svg>
   );
 }
@@ -38,7 +62,7 @@ export function BannerPreview({banner}: {banner: Pick<BannerDraft, "title" | "su
         <span className="mt-1 line-clamp-5 break-words text-sm font-medium leading-[19px]">{banner.subtitle || "Your message"}</span>
         {banner.targetPath !== null && <span style={{color: PROMOTION_COLORS[banner.theme].dark}} className="mt-3 inline-block max-w-full truncate rounded-[14px] bg-white px-[18px] py-2.5 text-[15px] font-extrabold">{banner.ctaLabel || "Shop now"}</span>}
       </span>
-      <BannerPicture picture={banner.picture} className="h-[120px] w-[120px] shrink-0" />
+      <BannerPicture moves picture={banner.picture} className="h-[120px] w-[120px] shrink-0" />
     </div>
   );
 }

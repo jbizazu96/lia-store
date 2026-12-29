@@ -14,18 +14,21 @@ import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {requireAdminPermission} from "../admin/adminAuthorizationService";
 import {writeAdminAuditLog} from "../admin/adminAuditLogService";
+import {announceHomeChange} from "../services/homeSignal";
 
 if (admin.apps.length === 0) admin.initializeApp();
 const db = getFirestore("default");
 const THEMES = ["orange", "green", "blue", "purple"] as const;
 type PromotionTheme = typeof THEMES[number];
-const PICTURES = ["delivery", "discount", "student", "gift"] as const;
+/* The same list as HOME_PROMOTION_PICTURES in shared/types/homePromotion.ts. */
+const PICTURES = [
+  "delivery", "discount", "student", "gift", "store", "groceries", "meal", "burger", "drink",
+  "cake", "heart", "balloons", "snow", "sun", "moon", "clock", "bell", "coin",
+] as const;
 type PromotionPicture = typeof PICTURES[number];
 /* For promotions saved before pictures could be chosen. */
 const THEME_PICTURES: Record<PromotionTheme, PromotionPicture> = {orange: "delivery", green: "discount", blue: "gift", purple: "discount"};
 const topCard = () => db.collection("settings").doc("homeTopCard");
-/* Open apps listen to this and ask for Home's promotions and stores again. */
-const announceHomeChange = () => db.collection("publicSignals").doc("home").set({changedAt: FieldValue.serverTimestamp()});
 
 function text(value: unknown, maximum: number): string {
   return typeof value === "string" ? value.trim().slice(0, maximum) : "";

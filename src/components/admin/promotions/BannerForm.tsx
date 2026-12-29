@@ -2,12 +2,13 @@
 
 import {useState, type FormEvent} from "react";
 import {LoaderCircle} from "lucide-react";
-import {BANNER_COLORS, BANNER_PICTURES, bannerBackground, BannerPicture, BannerPreview} from "@/components/admin/promotions/BannerParts";
+import {BANNER_COLORS, bannerBackground, BannerPicture, BannerPreview} from "@/components/admin/promotions/BannerParts";
 import {focusRing, FormCard, FormField, inputClass, SwitchField} from "@/components/store/StoreFormFields";
-import type {HomePromotionPicture, HomePromotionTheme} from "@/types/homePromotion";
-import {fromLocalInput, pageFromLink, toLocalInput, type BannerDraft} from "@/utils/homeBanners";
+import {HOME_PROMOTION_PICTURES, type HomePromotionPicture, type HomePromotionTheme} from "@/types/homePromotion";
+import {fromLocalInput, pageFromLink, pictureForTitle, toLocalInput, type BannerDraft} from "@/utils/homeBanners";
+import {PROMOTION_PICTURES} from "../../../../shared/config/promotionLooks";
 
-type Destination = "none" | "search" | "page" | "saved";
+type Destination = "none" | "stores" | "search" | "page" | "saved";
 
 interface BannerFormProps {
   initial: BannerDraft;
@@ -18,11 +19,13 @@ interface BannerFormProps {
 }
 
 const THEMES = Object.keys(BANNER_COLORS) as HomePromotionTheme[];
-const PICTURES = Object.keys(BANNER_PICTURES) as HomePromotionPicture[];
+/* The website shows every store on Home; the app opens their list. */
+const STORES_PATH = "/home";
 
 function destinationOf(path: string | null): Destination {
   if (!path) return "none";
   if (path === "/search") return "search";
+  if (path === STORES_PATH || path === "/") return "stores";
   return pageFromLink(path) ? "page" : "saved";
 }
 
@@ -30,8 +33,11 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
   const savedDestination = destinationOf(initial.targetPath);
   const [title, setTitle] = useState(initial.title);
   const [message, setMessage] = useState(initial.subtitle);
-  const [theme, setTheme] = useState(initial.theme);
-  const [picture, setPicture] = useState(initial.picture);
+  /* Null follows the title, until the admin chooses. */
+  const [chosenPicture, setPicture] = useState<HomePromotionPicture | null>(isNew ? null : initial.picture);
+  const [chosenTheme, setTheme] = useState<HomePromotionTheme | null>(isNew ? null : initial.theme);
+  const picture = chosenPicture ?? pictureForTitle(title);
+  const theme = chosenTheme ?? PROMOTION_PICTURES[picture].theme;
   const [destination, setDestination] = useState(savedDestination);
   const [link, setLink] = useState(savedDestination === "page" ? initial.targetPath ?? "" : "");
   const [button, setButton] = useState(initial.ctaLabel);
@@ -42,7 +48,7 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const targetPath = destination === "none" ? null : destination === "search" ? "/search" : destination === "saved" ? initial.targetPath : pageFromLink(link);
+  const targetPath = destination === "none" ? null : destination === "search" ? "/search" : destination === "stores" ? STORES_PATH : destination === "saved" ? initial.targetPath : pageFromLink(link);
   const zone = new Intl.DateTimeFormat("en-US", {timeZoneName: "long"}).formatToParts().find((part) => part.type === "timeZoneName")?.value;
 
   const save = async (event: FormEvent) => {
@@ -51,7 +57,8 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
       ...(title.trim() ? {} : {title: "Enter a title."}),
       ...(message.trim() ? {} : {message: "Enter a message."}),
       ...(destination === "page" && !targetPath ? {link: "Paste the link of a LIA store or product page."} : {}),
-      ...(starts && ends && ends <= starts ? {ends: "Choose an end after the start."} : {}),
+      ...(starts && ends && ends <= starts ? {ends: "Choose an end after the start."}
+        : isActive && ends && new Date(ends).getTime() <= Date.now() ? {ends: "This end has passed. Choose a later one, or leave it empty."} : {}),
     };
     setErrors(next);
     setError("");
@@ -86,7 +93,7 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
     <form noValidate onSubmit={(event) => void save(event)} className="space-y-5">
       <section aria-label="Preview">
         <BannerPreview banner={{title, subtitle: message, ctaLabel: button, theme, picture, targetPath: destination === "none" ? null : ""}} />
-        <p className="mt-2 text-sm text-slate-500">How it looks in the app, where the picture moves.</p>
+        <p className="mt-2 text-sm text-slate-500">How it looks in the app</p>
       </section>
 
       <fieldset disabled={!writable || saving} className="min-w-0 space-y-5">
@@ -102,12 +109,15 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
         <FormCard title="How it looks">
           <fieldset>
             <legend className="mb-1.5 text-sm font-medium text-slate-700">Picture</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {PICTURES.map((value) => (
-                <label key={value} className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-slate-200 p-3 text-center text-sm text-slate-800 transition-colors hover:bg-slate-50 has-[:checked]:border-orange-400 has-[:checked]:bg-orange-50 has-[:checked]:font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-orange-500">
+            <p className="mb-3 text-sm text-slate-500">
+              {chosenPicture === null && chosenTheme === null ? "LIA picks the picture and color from your title. Choose others if you like." : <button type="button" onClick={() => { setPicture(null); setTheme(null); }} className={`rounded font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>Pick from the title</button>}
+            </p>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {HOME_PROMOTION_PICTURES.map((value) => (
+                <label key={value} className="flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border border-slate-200 p-2 text-center text-xs text-slate-800 transition-colors hover:bg-slate-50 has-[:checked]:border-orange-400 has-[:checked]:bg-orange-50 has-[:checked]:font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-orange-500">
                   <input type="radio" name="banner-picture" checked={picture === value} onChange={() => setPicture(value)} className="sr-only" />
-                  <span aria-hidden="true" style={bannerBackground(theme)} className="flex h-20 w-full items-center justify-center rounded-lg"><BannerPicture picture={value} className="h-16 w-16" /></span>
-                  {BANNER_PICTURES[value]}
+                  <span aria-hidden="true" style={bannerBackground(theme)} className="flex h-20 w-full items-center justify-center overflow-hidden rounded-lg"><BannerPicture moves picture={value} className="h-14 w-14" /></span>
+                  {PROMOTION_PICTURES[value].label}
                 </label>
               ))}
             </div>
@@ -126,13 +136,14 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
         </FormCard>
 
         <FormCard title="Button">
-          <FormField id="banner-destination" label="Where it goes" hint={destination === "saved" ? (initial.targetPath === "/home" || initial.targetPath === "/" ? "Customers are already on Home, so this button does nothing." : "This page may not open in the app.") : undefined}>
+          <FormField id="banner-destination" label="Where it goes" hint={destination === "saved" ? "This page may not open in the app." : undefined}>
             {(control) => (
               <select {...control} value={destination} onChange={(event) => setDestination(event.target.value as Destination)} className={inputClass}>
                 <option value="none">No button</option>
+                <option value="stores">All stores</option>
                 <option value="page">A store or product</option>
                 <option value="search">Search</option>
-                {savedDestination === "saved" && <option value="saved">{initial.targetPath === "/home" || initial.targetPath === "/" ? "Home" : initial.targetPath}</option>}
+                {savedDestination === "saved" && <option value="saved">{initial.targetPath}</option>}
               </select>
             )}
           </FormField>
@@ -148,7 +159,7 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
           )}
         </FormCard>
 
-        <FormCard title="When it shows" description={`Leave a date empty for no limit.${zone ? ` Times are in ${zone}.` : ""}`}>
+        <FormCard title="When it shows" description={`It turns off by itself when it ends. Leave a date empty for no limit.${zone ? ` Times are in ${zone}.` : ""}`}>
           <div className="grid gap-5 lg:grid-cols-2">
             <FormField id="banner-starts" label="Starts" optional>
               {(control) => <input {...control} type="datetime-local" value={starts} onChange={(event) => { setStarts(event.target.value); setErrors({...errors, ends: undefined}); }} className={inputClass} />}
