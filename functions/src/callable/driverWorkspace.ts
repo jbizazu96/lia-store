@@ -16,7 +16,6 @@ import {
   AggregateField,
   FieldValue,
   getFirestore,
-  Timestamp,
 } from "firebase-admin/firestore";
 import {
   HttpsError,
@@ -28,6 +27,8 @@ import {
 import {
   getDriverApplicationPolicy,
 } from "../admin/driverApplicationPolicy";
+import {localDateKey, zonedStart} from "../reporting/storeAnalyticsPeriod";
+import {resolveHomeTimeZone} from "../reporting/storeTimeZoneService";
 import {enforceCallableAbuseProtection} from "../security/callableAbuseProtection";
 
 /*
@@ -164,18 +165,21 @@ async function getPayments(uid: string, pageSize = 25, cursor = "") {
   }).sort((left, right) => (right.paidAt ?? right.createdAt ?? "").localeCompare(left.paidAt ?? left.createdAt ?? ""));
 }
 
-async function paymentTotals(uid: string) {
+async function paymentTotals(uid: string, driver: Record<string, unknown> | undefined) {
   const base = db.collection("paymentTransfers")
     .where("recipient.id", "==", uid)
     .where("recipient.type", "==", "driver");
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const week = new Date(today); week.setDate(today.getDate() - 6);
-  const month = new Date(today.getFullYear(), today.getMonth(), 1);
+  /* Days start at midnight where the driver works. Payment records save their
+   * dates as ISO text, and a Timestamp never matches text. */
+  const timeZone = await resolveHomeTimeZone(driver);
+  const [year, month, day] = localDateKey(new Date(), timeZone, false).split("-").map(Number);
+  const paidSince = (firstDay: number) => base.where("status", "==", "completed")
+    .where("completedAt", ">=", zonedStart(year, month, firstDay, timeZone).toISOString());
   const sum = async (query: FirebaseFirestore.Query) => ((await query.aggregate({total: AggregateField.sum("amount")}).get()).data().total ?? 0) / 100;
   const [todayTotal, weekTotal, monthTotal, lifetime, pending, eligible, processing] = await Promise.all([
-    sum(base.where("status", "==", "completed").where("completedAt", ">=", Timestamp.fromDate(today))),
-    sum(base.where("status", "==", "completed").where("completedAt", ">=", Timestamp.fromDate(week))),
-    sum(base.where("status", "==", "completed").where("completedAt", ">=", Timestamp.fromDate(month))),
+    sum(paidSince(day)),
+    sum(paidSince(day - 6)),
+    sum(paidSince(1)),
     sum(base.where("status", "==", "completed")),
     sum(base.where("status", "==", "pending")),
     sum(base.where("status", "==", "eligible")),
@@ -195,8 +199,9 @@ function documentStatus(label: string, value: unknown) {
 }
 
 async function getSummary(uid: string) {
-  const [driver, payments, totals] = await Promise.all([requireApprovedDriver(uid), getPayments(uid, 1), paymentTotals(uid)]);
+  const driver = await requireApprovedDriver(uid);
   const data = driver.data() ?? {};
+  const [payments, totals] = await Promise.all([getPayments(uid, 1), paymentTotals(uid, data)]);
   const address = isRecord(data.address) ? data.address : {};
   const serviceArea = isRecord(data.serviceArea) ? data.serviceArea : {};
   const vehicle = isRecord(data.vehicle) ? data.vehicle : {};
@@ -295,12 +300,12 @@ export const getDriverWorkspaceSummary = onCall({ region: "us-central1" }, async
 
 export const getDriverWorkspacePayments = onCall({ region: "us-central1" }, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to view payments.");
-  await requireApprovedDriver(request.auth.uid);
+  const driver = await requireApprovedDriver(request.auth.uid);
   const input = isRecord(request.data) ? request.data : {};
   const requestedSize = Number(input.pageSize);
   const pageSize = Number.isInteger(requestedSize) ? Math.min(50, Math.max(1, requestedSize)) : 25;
   const cursor = valueString(input.cursor);
-  const [payments, totals] = await Promise.all([getPayments(request.auth.uid, pageSize, cursor), paymentTotals(request.auth.uid)]);
+  const [payments, totals] = await Promise.all([getPayments(request.auth.uid, pageSize, cursor), paymentTotals(request.auth.uid, driver.data())]);
   return { payments, totals, nextCursor: payments.length === pageSize ? payments.at(-1)?.id ?? null : null };
 });
 

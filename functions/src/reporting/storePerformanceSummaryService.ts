@@ -1,7 +1,7 @@
 import * as admin from "firebase-admin";
 import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import {localDateKey, localHour} from "./storeAnalyticsPeriod";
-import {resolveStoreTimeZone} from "./storeTimeZoneService";
+import {resolveHomeTimeZone} from "./storeTimeZoneService";
 
 if (admin.apps.length === 0) admin.initializeApp();
 const db = getFirestore("default");
@@ -87,7 +87,7 @@ async function buildContribution(orderId: string): Promise<StorePerformanceContr
     db.collection("paymentSettlements").doc(orderId).get(),
     db.collection("paymentRefunds").where("orderId", "==", orderId).get(),
   ]);
-  const timeZone = await resolveStoreTimeZone(store.data());
+  const timeZone = await resolveHomeTimeZone(store.data());
   const paidAt = date(payment.paidAt) ?? date(data.createdAt) ?? new Date();
   const pricing = record(data.pricing);
   const merchandise = cents(pricing.subtotalAmount);

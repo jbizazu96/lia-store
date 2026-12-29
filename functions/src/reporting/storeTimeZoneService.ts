@@ -11,11 +11,11 @@ function text(value: unknown): string {
 }
 
 /**
- * The time zone of the store's home delivery zone. Daily totals and the
- * reports that read them must both use this, or orders land on the wrong day.
+ * The time zone of a store's or driver's home delivery zone. Daily totals and
+ * the reports that read them must both use this, or orders land on the wrong day.
  */
-export async function resolveStoreTimeZone(store: Data | undefined): Promise<string> {
-  const zoneId = text(store?.homeZoneId);
+export async function resolveHomeTimeZone(account: Data | undefined): Promise<string> {
+  const zoneId = text(account?.homeZoneId);
   if (!zoneId) return PLATFORM_REPORTING_TIME_ZONE;
   const zone = await db.collection("deliveryZones").doc(zoneId).get();
   const candidate = text(zone.data()?.timeZone);

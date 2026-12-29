@@ -42,7 +42,7 @@ import {
   type StoreAnalyticsPeriod,
 } from "../reporting/storeAnalyticsPeriod";
 import {backfillStorePerformanceSummaries} from "../reporting/storePerformanceSummaryService";
-import {resolveStoreTimeZone, savedSummaryTimeZone} from "../reporting/storeTimeZoneService";
+import {resolveHomeTimeZone, savedSummaryTimeZone} from "../reporting/storeTimeZoneService";
 import {syncStorePublicProfile} from "../services/store/storePublicProfileService";
 import {
   isBusinessTypeAllowed,
@@ -814,7 +814,7 @@ export const getStoreWorkspaceDashboard = onCall({region: "us-central1", timeout
   const store = await requireApprovedStore(request.auth.uid);
   await ensureStoreOrderIndex(store);
   const storeData = store.data() ?? {};
-  const timeZone = await resolveStoreTimeZone(store.data());
+  const timeZone = await resolveHomeTimeZone(store.data());
   const week = storeAnalyticsRange("week", timeZone);
   const nowParts = datePartsInTimeZone(new Date(), timeZone);
   const todayStart = startOfDayInTimeZone(nowParts.year, nowParts.month, nowParts.day, timeZone);
@@ -890,7 +890,7 @@ export const getStoreWorkspaceFinancials = onCall({
   });
   const store = await requireApprovedStore(request.auth.uid);
   const data = store.data() ?? {};
-  const timeZone = await resolveStoreTimeZone(store.data());
+  const timeZone = await resolveHomeTimeZone(store.data());
   const week = storeAnalyticsRange("week", timeZone);
   const month = storeAnalyticsRange("month", timeZone);
   const transfers = db.collection("paymentTransfers")
@@ -1124,7 +1124,7 @@ export const getStoreWorkspaceAnalytics = onCall({region: "us-central1", timeout
   const requestedPeriod = text(input.period);
   const period: StoreAnalyticsPeriod = requestedPeriod === "month" || requestedPeriod === "year" ? requestedPeriod : "week";
   const store = await requireApprovedStore(request.auth.uid);
-  const timeZone = await resolveStoreTimeZone(store.data());
+  const timeZone = await resolveHomeTimeZone(store.data());
   const {start, end, previousStart, previousComparableEnd} = storeAnalyticsRange(period, timeZone);
   const completedTransfers = db.collection("paymentTransfers")
     .where("recipient.id", "==", store.id)
