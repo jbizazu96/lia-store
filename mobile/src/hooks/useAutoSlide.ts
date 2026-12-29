@@ -7,12 +7,13 @@ import {useStillScreen} from "@/hooks/useStillScreen";
 const MOVE_MS = 700;
 
 /*
- * Moves a row of slides by itself, one step at a time. After the last slide
- * the row needs a copy of the first, so it always moves forward; the jump
- * from the copy back to the first can't be seen. It waits while the customer
- * touches the row and goes on from where their swipe ended.
+ * Moves a row of slides by itself, one step at a time. It waits while the
+ * customer touches the row and goes on from where their swipe ended. After
+ * the last slide it goes back to the first. With `endless`, the row has a
+ * copy of the first at the end instead, so it always moves forward; the jump
+ * from the copy back to the first can't be seen.
  */
-export function useAutoSlide(count: number, step: number, everyMs: number) {
+export function useAutoSlide(count: number, step: number, everyMs: number, endless = false) {
   const focused = useIsFocused();
   const still = useStillScreen();
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -25,14 +26,14 @@ export function useAutoSlide(count: number, step: number, everyMs: number) {
   /* How many times all the slides came around. */
   const [round, setRound] = useState(0);
   const [touched, setTouched] = useState(false);
-  const atCopy = position === count;
+  const atCopy = endless && position === count;
   /* Going back from the copy can't be seen, so it always happens. */
   const moving = count > 1 && !touched && (atCopy || (focused && !still));
 
   useEffect(() => {
     if (!moving) return;
     const timer = setTimeout(() => {
-      const next = atCopy ? 0 : position + 1;
+      const next = atCopy || (!endless && position >= count - 1) ? 0 : position + 1;
       list.current?.scrollTo({x: next * step, animated: !atCopy});
       setPosition(next);
       if (atCopy) setRound((current) => current + 1);

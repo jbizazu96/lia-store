@@ -57,7 +57,7 @@ export function Banner({slides, seconds}: {slides: Slide[][] | undefined; second
 
 function Slides({slides, width, seconds}: {slides: Slide[][]; width: number; seconds: number}) {
   const router = useRouter();
-  const {list, position, round, atCopy, scrollProps} = useAutoSlide(slides.length, width, seconds * 1000);
+  const {list, position, round, atCopy, scrollProps} = useAutoSlide(slides.length, width, seconds * 1000, true);
   const several = slides.length > 1;
   const version = (versions: Slide[], turn: number) => versions[turn % versions.length];
   /* Slides only change while out of view: the first one while its copy shows, the copy after that. */

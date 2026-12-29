@@ -24,8 +24,7 @@ import {useAutoSlide} from "@/hooks/useAutoSlide";
 import {colors, GUTTER} from "@/theme";
 import {linkTarget} from "@/utils/links";
 
-/* As wide as the page's edge, so a card that left is fully out of view. */
-const GAP = GUTTER;
+const GAP = 12;
 /* A little of the next card shows. */
 const PEEK = 26;
 
@@ -47,36 +46,31 @@ function Row({promotions, seconds}: PromotionCardsProps) {
   const full = width - GUTTER * 2;
   const card = full - PEEK;
   const step = card + GAP;
-  const {list, scrollProps} = useAutoSlide(count, step, seconds * 1000);
+  const {list, position, scrollProps} = useAutoSlide(count, step, seconds * 1000);
   if (count === 1) {
     return <View style={styles.single}><PromotionCard promotion={promotions[0]} width={full} clock={clock}/></View>;
   }
-  /* The first card again at the end, with a little of the second beside it. */
-  const shown = [...promotions, promotions[0], promotions[1]];
   return (
-    <ScrollView
-      ref={list}
-      {...scrollProps}
-      snapToInterval={step}
-      disableIntervalMomentum
-      decelerationRate="fast"
-      /* Ends exactly where the copy of the first card shows. */
-      contentContainerStyle={[styles.several, {width: count * step + width}]}
-    >
-      {shown.map((promotion, index) => (
-        <View
-          key={index}
-          accessibilityElementsHidden={index >= count}
-          importantForAccessibility={index >= count ? "no-hide-descendants" : "auto"}
-        >
-          <PromotionCard promotion={promotion} width={card} clock={clock}/>
-        </View>
-      ))}
-    </ScrollView>
+    <View>
+      <ScrollView
+        ref={list}
+        {...scrollProps}
+        snapToInterval={step}
+        disableIntervalMomentum
+        decelerationRate="fast"
+        contentContainerStyle={styles.several}
+      >
+        {promotions.map((promotion) => <PromotionCard key={promotion.id} promotion={promotion} width={card} clock={clock}/>)}
+      </ScrollView>
+      {/* How many there are, and which one shows. */}
+      <View pointerEvents="none" style={styles.dots}>
+        {promotions.map(({id}, index) => <View key={id} style={[styles.dot, index === position && styles.dotShown]}/>)}
+      </View>
+    </View>
   );
 }
 
-/* One for the whole row, so a card and its copy always look the same. */
+/* One for the whole row. */
 function useClock(): SharedValue<number> {
   const focused = useIsFocused();
   const still = useReducedMotion();
@@ -144,7 +138,10 @@ function PromotionCard({promotion, width, clock}: {promotion: HomePromotion; wid
 
 const styles = StyleSheet.create({
   single: {paddingHorizontal: GUTTER},
-  several: {gap: GAP, paddingLeft: GUTTER},
+  several: {gap: GAP, paddingHorizontal: GUTTER},
+  dots: {flexDirection: "row", justifyContent: "center", gap: 5, marginTop: 10},
+  dot: {width: 7, height: 7, borderRadius: 4, backgroundColor: colors.border},
+  dotShown: {width: 20, backgroundColor: colors.primary},
   card: {
     flexGrow: 1,
     minHeight: 172,
