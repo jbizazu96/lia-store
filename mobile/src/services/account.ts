@@ -20,6 +20,10 @@ export class AccountError extends Error {
 const NETWORK_MESSAGE = "Check your internet connection and try again.";
 const TOO_MANY_MESSAGE = "Too many attempts. Wait a few minutes and try again.";
 
+const PUSH_MESSAGE = "We couldn't turn on notifications. Please try again later.";
+/* The iPhone simulator never gets a push address from Apple. */
+const PUSH_SIMULATOR_MESSAGE = "The iPhone simulator can't get notifications. Use a real iPhone.";
+
 const AUTH_MESSAGES: Record<string, string> = {
   "auth/invalid-credential": "That email and password don't match.",
   "auth/wrong-password": "That email and password don't match.",
@@ -39,13 +43,15 @@ const READABLE_SERVER_ERRORS = new Set([
   "functions/permission-denied",
   "functions/already-exists",
   "functions/not-found",
+  "functions/resource-exhausted",
 ]);
 
 export function toAccountError(error: unknown, fallback: string): AccountError {
   if (error instanceof AccountError) return error;
   const code = errorCode(error);
-  if (code === "functions/resource-exhausted") return new AccountError(TOO_MANY_MESSAGE);
   if (code === "functions/unavailable") return new AccountError(NETWORK_MESSAGE);
+  if (code === "messaging/unregistered" && __DEV__) return new AccountError(PUSH_SIMULATOR_MESSAGE);
+  if (code.startsWith("messaging/")) return new AccountError(PUSH_MESSAGE);
   if (READABLE_SERVER_ERRORS.has(code)) return new AccountError(errorMessage(error, fallback));
   return new AccountError(AUTH_MESSAGES[code] ?? fallback);
 }

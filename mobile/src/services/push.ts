@@ -47,7 +47,13 @@ export async function isPushOn(): Promise<boolean> {
 /* Asks for permission if needed. False when the phone doesn't allow it. */
 export async function enablePush(): Promise<boolean> {
   if (!await askPermission()) return false;
-  await registerPush();
+  try {
+    await registerPush();
+  } catch (error) {
+    /* Allowed by the phone but not connected to LIA, so the switch must stay off. */
+    await SecureStore.setItemAsync(TURNED_OFF_KEY, "yes");
+    throw error;
+  }
   await SecureStore.deleteItemAsync(TURNED_OFF_KEY);
   return true;
 }
