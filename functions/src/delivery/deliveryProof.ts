@@ -113,3 +113,20 @@ export async function copyDeliveryProof(orderId: string, shipdayProof: ShipdayPr
     complete: !failed && Boolean(signatureUrl || imageUrls.length),
   };
 }
+
+const LINK_DURATION_MS = 10 * 60 * 1000;
+
+/* Private links, for 10 minutes, to an order's saved proof; null when LIA has none. Check who is asking first. */
+export async function deliveryProofLinks(orderId: string, saved: unknown): Promise<{signatureUrl: string | null; imageUrls: string[]} | null> {
+  const {signature, images} = (saved ?? {}) as {signature?: unknown; images?: unknown};
+  const link = async (value: unknown): Promise<string | null> => {
+    const path = text((value as Partial<ProofFile> | null | undefined)?.storagePath);
+    if (!path.startsWith(`orders/${orderId}/delivery-proof/`)) return null;
+    const file = getStorage().bucket().file(path);
+    if (!(await file.exists())[0]) return null;
+    return (await file.getSignedUrl({action: "read", expires: Date.now() + LINK_DURATION_MS, version: "v4"}))[0];
+  };
+  const [signatureUrl, ...imageUrls] = await Promise.all([signature, ...(Array.isArray(images) ? images : [])].map(link));
+  const found = imageUrls.filter((url) => url !== null);
+  return signatureUrl || found.length ? {signatureUrl, imageUrls: found} : null;
+}

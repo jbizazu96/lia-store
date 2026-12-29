@@ -66,7 +66,7 @@ import {
   searchAdminWorkspace,
 } from "./adminOperations";
 import {getAdminOrderDeliveryPolicy, saveAdminOrderDeliveryPolicy} from "./adminOrderDeliverySettings";
-import {getAdminOrder, getAdminOrders} from "./adminOrderOperations";
+import {getAdminDeliveryProof, getAdminOrder, getAdminOrders} from "./adminOrderOperations";
 import {getAdminOrderSupportRequest, respondAdminOrderSupportRequest} from "./adminOrderSupport";
 import {backfillAdminPlatformDailyReports} from "./adminPlatformReportBackfill";
 import {getAdminPlatformReport} from "./adminPlatformReports";
@@ -366,6 +366,7 @@ export const adminOperations = groupCallables({
 });
 
 export const adminOrders = groupCallables({
+  getAdminDeliveryProof,
   getAdminOrder,
   getAdminOrders,
   getAdminOrderSupportRequest,

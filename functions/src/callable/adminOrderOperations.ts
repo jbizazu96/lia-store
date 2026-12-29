@@ -10,8 +10,9 @@
 
 import * as admin from "firebase-admin";
 import {getFirestore} from "firebase-admin/firestore";
-import {onCall} from "firebase-functions/v2/https";
+import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {requireAdminPermission} from "../admin/adminAuthorizationService";
+import {deliveryProofLinks} from "../delivery/deliveryProof";
 
 if (admin.apps.length === 0) admin.initializeApp();
 
@@ -115,4 +116,13 @@ export const getAdminOrder = onCall({region: "us-central1"}, async (request) => 
     delivery: {driverName: text(delivery.driverName) || null, driverId: text(delivery.driverId) || null, distanceMiles: number(delivery.distanceMiles) || null, estimatedMinutes: number(delivery.estimatedMinutes) || null, shipdayStatus: text(shipday.status) || null, shipdayOrderId: text(shipday.orderId) || null, lastSyncAt: date(shipday.lastSyncAt), cancellationReason: text(data.cancellationReason) || text(shipday.cancellationReason) || null},
     payment: {status: text(payment.status) || "paid", paidAt: date(payment.paidAt), currency: pricing(data).currency}, pricing: pricing(data), items, history,
   };
+});
+
+export const getAdminDeliveryProof = onCall({region: "us-central1"}, async (request) => {
+  await requireAdminPermission(request, "orders");
+  const orderId = text(record(request.data).orderId);
+  if (!/^[\w-]{1,128}$/.test(orderId)) throw new HttpsError("invalid-argument", "A valid order is required.");
+  const order = (await db.collection("orders").doc(orderId).get()).data();
+  if (order?.checkoutStatus !== "confirmed") throw new HttpsError("not-found", "The paid order was not found.");
+  return {proof: await deliveryProofLinks(orderId, record(order.delivery).proofOfDelivery)};
 });

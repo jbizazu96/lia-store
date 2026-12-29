@@ -3,6 +3,7 @@
 import {useCallback, useEffect, useState, type ReactNode} from "react";
 import Link from "next/link";
 import {AlertTriangle, ArrowLeft, Bike, CalendarClock, Clock, Mail, MapPin, Phone, Printer, Route, XCircle, type LucideIcon} from "lucide-react";
+import {AdminDeliveryProofCard} from "@/components/admin/orders/AdminDeliveryProofCard";
 import {AdminOrderSupportCard} from "@/components/admin/orders/AdminOrderSupportCard";
 import {focusRing} from "@/components/store/StoreFormFields";
 import {OrderDetailSkeleton} from "@/components/store/orders/OrderDetailSkeleton";
@@ -204,10 +205,11 @@ function OrderDetails({order}: {order: AdminOrderDetail}) {
         </section>
       )}
 
-      {/* Phones: support and items, the people involved, then activity. */}
+      {/* Phones: support, proof of delivery and items, the people involved, then activity. */}
       <div className="grid items-start gap-5 lg:grid-cols-3 lg:grid-rows-[auto_1fr]">
         <div className="min-w-0 space-y-5 lg:col-span-2">
           <AdminOrderSupportCard orderId={order.id} />
+          {!isPickup && status === "completed" && <AdminDeliveryProofCard orderId={order.id} />}
           <ItemsCard order={order} />
         </div>
         <div className="min-w-0 space-y-5 lg:col-start-3 lg:row-span-2 lg:row-start-1">

@@ -41,6 +41,8 @@ const withPwa = require("@ducanh2912/next-pwa").default({
     {
       urlPattern: ({request, url}: RuntimeCacheMatchContext) =>
         request.destination === "image" &&
+        // Signatures and delivery photos are private: never keep them on the device.
+        !url.pathname.includes("/delivery-proof/") &&
         (url.origin === self.location.origin ||
           url.hostname === "firebasestorage.googleapis.com" ||
           url.hostname === "storage.googleapis.com" ||

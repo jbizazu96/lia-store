@@ -116,6 +116,7 @@ export const FUNCTION_GROUPS: Readonly<Record<string, readonly string[]>> = {
     "getAdminAuditLogs",
   ],
   adminOrders: [
+    "getAdminDeliveryProof",
     "getAdminOrder",
     "getAdminOrders",
     "getAdminOrderSupportRequest",

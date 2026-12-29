@@ -14,19 +14,16 @@ import {
   getFirestore,
 } from "firebase-admin/firestore";
 import {
-  getStorage,
-} from "firebase-admin/storage";
-import {
   HttpsError,
   onCall,
 } from "firebase-functions/v2/https";
+import {deliveryProofLinks} from "../delivery/deliveryProof";
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
 }
 
 const db = getFirestore("default");
-const SIGNED_URL_DURATION_MS = 10 * 60 * 1000;
 
 function text(value: unknown): string {
   return typeof value === "string"
@@ -42,42 +39,6 @@ function record(
     !Array.isArray(value)
     ? value as Record<string, unknown>
     : {};
-}
-
-function proofPath(
-  orderId: string,
-  value: unknown,
-): string | null {
-  const path = text(
-    record(value).storagePath,
-  );
-  const expectedPrefix =
-    `orders/${orderId}/delivery-proof/`;
-
-  return path.startsWith(expectedPrefix)
-    ? path
-    : null;
-}
-
-async function signedProofUrl(
-  path: string,
-): Promise<string | null> {
-  const file = getStorage()
-    .bucket()
-    .file(path);
-  const [exists] = await file.exists();
-
-  if (!exists) {
-    return null;
-  }
-
-  const [url] = await file.getSignedUrl({
-    action: "read",
-    expires: Date.now() + SIGNED_URL_DURATION_MS,
-    version: "v4",
-  });
-
-  return url || null;
 }
 
 export const getCustomerDeliveryProof = onCall(
@@ -129,39 +90,8 @@ export const getCustomerDeliveryProof = onCall(
       );
     }
 
-    const proof = record(
-      record(orderData.delivery).proofOfDelivery,
-    );
-    const signaturePath = proofPath(
-      orderId,
-      proof.signature,
-    );
-    const imagePaths = Array.isArray(proof.images)
-      ? proof.images
-        .map((image) => proofPath(orderId, image))
-        .filter((path): path is string => Boolean(path))
-      : [];
-
-    if (!signaturePath && imagePaths.length === 0) {
-      return {
-        proof: null,
-      };
-    }
-
-    const [signatureUrl, imageUrls] = await Promise.all([
-      signaturePath
-        ? signedProofUrl(signaturePath)
-        : Promise.resolve(null),
-      Promise.all(imagePaths.map(signedProofUrl)),
-    ]);
-
     return {
-      proof: {
-        signatureUrl,
-        imageUrls: imageUrls.filter(
-          (url): url is string => Boolean(url),
-        ),
-      },
+      proof: await deliveryProofLinks(orderId, record(orderData.delivery).proofOfDelivery),
     };
   },
 );

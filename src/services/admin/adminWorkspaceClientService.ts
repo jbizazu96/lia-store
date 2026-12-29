@@ -21,6 +21,7 @@ import type {
   AdminApplicationListItem,
   AdminApplicationCounts,
   AdminApplicationStatus,
+  AdminDeliveryProof,
   AdminOrderDetail,
   AdminOrderListItem,
   AdminFinanceOverview,
@@ -342,6 +343,15 @@ export const adminWorkspaceClientService = {
 
   getOrder: (orderId: string) =>
     call<AdminOrderDetail>("getAdminOrder", {orderId}),
+
+  /* When LIA has no proof yet, the server asks Shipday for it once more. */
+  getDeliveryProof: async (orderId: string) => {
+    const load = async () => (await call<{proof: AdminDeliveryProof | null}>("getAdminDeliveryProof", {orderId})).proof;
+    const proof = await load();
+    if (proof) return proof;
+    await call("refreshDelivery", {orderId});
+    return load();
+  },
 
   getFinanceOverview: () =>
     call<AdminFinanceOverview>("getAdminFinanceOverview"),
