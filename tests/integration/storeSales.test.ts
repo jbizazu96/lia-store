@@ -10,6 +10,7 @@ type Db = import("firebase-admin/firestore").Firestore;
 let db: Db;
 let sales: Record<"saveStoreSale" | "endStoreSale" | "getStoreSales" | "getAdminStoreSales" | "setAdminStoreSale", Callable>;
 let preview: Callable;
+let products: Callable;
 let runDueStoreSales: () => Promise<void>;
 
 const owner = {auth: {uid: "sales-owner", token: {}}};
@@ -35,7 +36,9 @@ beforeAll(async () => {
   const app = functionsRequire("firebase-admin/app");
   if (!app.getApps().length) app.initializeApp({projectId: "demo-lia-store-tests"});
   sales = await import("../../functions/src/callable/storeSales") as unknown as typeof sales;
-  preview = (await import("../../functions/src/callable/customerStoreProducts")).getCustomerStoreProductPreview as unknown as Callable;
+  const catalog = await import("../../functions/src/callable/customerStoreProducts");
+  preview = catalog.getCustomerStoreProductPreview as unknown as Callable;
+  products = catalog.getCustomerStoreProducts as unknown as Callable;
   ({runDueStoreSales} = await import("../../functions/src/services/storeSales"));
   db = functionsRequire("firebase-admin/firestore").getFirestore("default");
   const customer = (latitude: number, extra = {}) => ({accountType: "customer", defaultAddress: {latitude, longitude: -90}, ...extra});
@@ -76,6 +79,13 @@ describe("a store's sale", () => {
 
     const shown = await preview.run({data: {storeId: "sales-store"}}) as unknown as {onSale: {id: string}[]};
     expect(shown.onSale.map((item) => item.id).sort()).toEqual(["rice", "salt"]);
+    /* The whole sale, page by page. */
+    const page = (cursor?: unknown) => products.run({data: {storeId: "sales-store", onSale: true, pageSize: 1, cursor}}) as unknown as
+      Promise<{products: {id: string}[]; hasMore: boolean; nextCursor: unknown}>;
+    const seen: string[] = [];
+    let next = await page();
+    for (; next.hasMore; next = await page(next.nextCursor)) seen.push(...next.products.map((item) => item.id));
+    expect([...seen, ...next.products.map((item) => item.id)]).toEqual(["rice", "salt"]);
 
     /* The store has a few minutes before customers are told. */
     await runDueStoreSales();

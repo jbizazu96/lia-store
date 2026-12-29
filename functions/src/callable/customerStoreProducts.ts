@@ -101,6 +101,32 @@ function publicProduct(
   };
 }
 
+/* A sale that hasn't started or is over is on its products too. */
+const promotedProducts = (storeId: string) => db.collection("productPublicProfiles")
+  .where("storeId", "==", storeId)
+  .where("isAvailable", "==", true)
+  .where(new admin.firestore.FieldPath("promotion", "type"), "in", ["discount", "bogo"]);
+
+const isOnSaleNow = (product: admin.firestore.QueryDocumentSnapshot) =>
+  number(product.get("stock")) > 0 && isSaleOn(product.get("promotion"));
+
+/** A page of everything the store has on sale today. */
+async function saleProducts(storeId: string, storeKind: unknown, after: string, size: number) {
+  let last = after;
+  for (;;) {
+    const query = promotedProducts(storeId).orderBy(admin.firestore.FieldPath.documentId(), "asc");
+    const found = await (last ? query.startAfter(last) : query).limit(size + 1).get();
+    const page = found.docs.slice(0, size);
+    const hasMore = found.docs.length > size;
+    const products = page.filter(isOnSaleNow).map((product) => publicProduct(product.id, product.data(), storeKind));
+    last = page.at(-1)?.id ?? "";
+    /* Never an empty page while there are more. */
+    if (products.length || !hasMore) {
+      return {products, hasMore, nextCursor: hasMore ? {name: text(page.at(-1)?.get("name")), id: last} : null};
+    }
+  }
+}
+
 export const getCustomerStoreProducts = onCall(
   {
     region: "us-central1",
@@ -135,6 +161,10 @@ export const getCustomerStoreProducts = onCall(
 
     if (!store.exists) {
       throw new HttpsError("not-found", "This store is not available.");
+    }
+
+    if (request.data?.onSale === true) {
+      return saleProducts(storeId, store.data()?.storeKind, cursorId, size);
     }
 
     let productQuery = db
@@ -203,11 +233,7 @@ export const getCustomerStoreProductPreview = onCall(
       throw new HttpsError("not-found", "This store is not available.");
     }
 
-    /* Coming sales are in it too, so only those that are on today are sent. */
-    const promoted = db.collection("productPublicProfiles")
-      .where("storeId", "==", storeId)
-      .where("isAvailable", "==", true)
-      .where(new admin.firestore.FieldPath("promotion", "type"), "in", ["discount", "bogo"])
+    const promoted = promotedProducts(storeId)
       .limit(MAXIMUM_PROMOTED_PRODUCTS)
       .get();
 
@@ -240,7 +266,7 @@ export const getCustomerStoreProductPreview = onCall(
     return {
       categories: previews.filter((category) => category.productCount > 0),
       onSale: (await promoted).docs
-        .filter((product) => number(product.get("stock")) > 0 && isSaleOn(product.get("promotion")))
+        .filter(isOnSaleNow)
         .slice(0, STORE_PREVIEW_SALE_PRODUCTS)
         .map((product) => publicProduct(product.id, product.data(), store.data()?.storeKind)),
       previewLimit: STORE_PREVIEW_PRODUCTS_PER_CATEGORY,

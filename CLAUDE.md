@@ -106,6 +106,7 @@ A store puts its own products on sale at `/store/promotions` and pays for the di
 - Two kinds: a discount, or "Buy 1, get 1 free" (`bogo`): every second one of a cart line is free, a restaurant's extras are paid on each. Stores can't offer free delivery, because checkout never gave it.
 - Add up a cart line with `shared/product/lineTotal.ts` and an ordered one with `orderLineTotal`, never with price times quantity. Checkout counts in `payment/pricing/productSale.ts`; a test compares both.
 - `syncShipday` looks each minute for sales whose `dueAt` has come. It sends one message a few minutes after the start, only to customers the store can deliver to, at most one a week per store, and takes an ended sale off its products.
+- Home shows one card per store (`SaleCard`), which opens `/store/[storeId]/sale`. The preview's `onSale` stops at 20 products; `getCustomerStoreProducts` with `onSale: true` gives all of them in pages.
 - Product promotions with an id like "promotion-…" are from before; a new sale takes their place.
 
 ## Delivery updates

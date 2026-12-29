@@ -17,6 +17,7 @@ import {
 } from "@shared/product/productMapper";
 import {mapStoreDocument} from "@shared/store/publicStore";
 import {isStoreCustomerVisible} from "@shared/store/storeAvailability";
+import {promotionService} from "@shared/product/promotionService";
 import type {Category} from "@shared/types/category";
 import type {HomeContent} from "@shared/types/homePromotion";
 import type {Product} from "@shared/types/product";
@@ -86,7 +87,7 @@ export interface ProductPage {
 
 export async function getProductPage(
   storeId: string,
-  options: {categoryId?: string; searchTerm?: string; cursor?: ProductCursor | null},
+  options: {categoryId?: string; searchTerm?: string; onSale?: boolean; cursor?: ProductCursor | null},
 ): Promise<ProductPage> {
   const result = await callFunction<{
     products: RawProduct[];
@@ -98,9 +99,11 @@ export async function getProductPage(
     pageSize: PAGE_SIZE,
     ...(options.categoryId ? {categoryValues: [options.categoryId]} : {}),
     ...(options.searchTerm ? {searchTerm: options.searchTerm} : {}),
+    ...(options.onSale ? {onSale: true} : {}),
   });
+  const products = toProducts(result.products);
   return {
-    products: toProducts(result.products),
+    products: options.onSale ? products.filter((product) => promotionService.getOffer(product)) : products,
     nextCursor: result.hasMore ? result.nextCursor : null,
   };
 }

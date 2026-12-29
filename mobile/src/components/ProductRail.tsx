@@ -9,12 +9,10 @@ interface ProductRailProps {
   products: Product[];
   action?: string;
   onPress?: () => void;
-  /* A line below a product's name in place of its size, such as its store. */
-  noteFor?: (product: Product) => string;
 }
 
 /* A titled row of products to swipe through. */
-export function ProductRail({title, products, action, onPress, noteFor}: ProductRailProps) {
+export function ProductRail({title, products, action, onPress}: ProductRailProps) {
   return (
     <View>
       <Heading title={title} action={action} onPress={onPress}/>
@@ -22,7 +20,7 @@ export function ProductRail({title, products, action, onPress, noteFor}: Product
         horizontal
         data={products}
         keyExtractor={(product) => product.id}
-        renderItem={({item}) => <ProductCard product={item} width={150} note={noteFor?.(item)}/>}
+        renderItem={({item}) => <ProductCard product={item} width={150}/>}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.products}
       />

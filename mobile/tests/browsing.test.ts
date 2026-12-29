@@ -13,7 +13,7 @@ import type {MenuOptionGroup} from "@shared/types/optionGroup";
 import type {Product} from "@shared/types/product";
 import type {Store} from "@shared/types/store";
 import {normalizeSearchTerm} from "@shared/utils/searchTerm";
-import {homeCategories, nextMoment, notEnded, outsideDates, promotionRows, salesNear, storeHighlights, storePicks, storePictures} from "@/utils/home";
+import {homeCategories, nextMoment, notEnded, outsideDates, promotionRows, salesNear, salesPlace, storeHighlights, storePicks, storePictures} from "@/utils/home";
 import {linkTarget} from "@/utils/links";
 import {menuSections} from "@/utils/restaurant";
 import {suggestionRows} from "@/utils/suggestions";
@@ -292,14 +292,33 @@ describe("sales near the customer", () => {
   }) as Product;
   const catalog = (id: string, products: Product[]) => ({store: {id, name: id} as Store, categories: [], onSale: products});
 
-  it("take turns between stores and leave out what is sold out or over", () => {
+  it("are one card for each store, without what is sold out or over", () => {
     const over = {type: "discount", discountPercentage: 20, endsAt: "2020-01-01T00:00:00.000Z"} as Product["promotion"];
     const found = salesNear([
       catalog("a", [onSale("a1", "a"), onSale("a2", "a"), onSale("a3", "a", {stock: 0})]),
       catalog("b", [onSale("b1", "b"), onSale("b2", "b", {promotion: over})]),
       catalog("c", []),
     ]);
-    expect(found.map(({product, store}) => `${store.id}:${product.id}`)).toEqual(["a:a1", "b:b1", "a:a2"]);
+    expect(found.map(({store, products}) => `${store.id}: ${products.map(({id}) => id).join(" ")}`)).toEqual(["a: a1 a2", "b: b1"]);
+  });
+
+  it("come after two or three stores, not beside promotions", () => {
+    const place = (stores: number, promotions: number) =>
+      salesPlace(stores, promotionRows(Array.from({length: promotions}, (_, id) => ({id})) as never, 1, stores));
+    expect([place(5, 1), place(5, 3), place(3, 1), place(2, 1)]).toEqual([2, 2, 2, 1]);
+    /* The second row of promotions is after the second store. */
+    expect(place(2, 2)).toBe(0);
+    expect(place(0, 1)).toBe(-1);
+  });
+
+  it("show three products and say what the store takes off", () => {
+    const more = {promotion: {type: "discount", discountPercentage: 35} as Product["promotion"]};
+    const free = {promotion: {type: "bogo"} as Product["promotion"]};
+    const card = (...products: Product[]) => salesNear([catalog("a", products)])[0];
+    expect(card(...["1", "2", "3", "4"].map((id) => onSale(id, "a")))).toMatchObject({offer: "20% Off", products: [{id: "1"}, {id: "2"}, {id: "3"}]});
+    expect(card(onSale("1", "a"), onSale("2", "a", more)).offer).toBe("Up to 35% Off");
+    expect(card(onSale("1", "a", free)).offer).toBe("Buy 1, get 1 free");
+    expect(card(onSale("1", "a", free), onSale("2", "a")).offer).toBe("On sale");
   });
 
   it("come first on a restaurant's menu", () => {

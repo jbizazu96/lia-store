@@ -46,16 +46,29 @@ export function homeCategories(catalogs: Pick<StoreCatalog, "store" | "categorie
 
 export const storeHighlights = ({categories}: StoreCatalog): Product[] => mixedProducts(categories).slice(0, RAIL_LENGTH);
 
-/* What the stores have on sale, taking turns so one store doesn't fill the row. */
-export function salesNear(catalogs: StoreCatalog[]): {product: Product; store: Store}[] {
-  const stores = new Map(catalogs.map(({store}) => [store.id, store]));
-  return mixedProducts(catalogs.map(({onSale}) => ({products: onSale})))
-    .filter((product) => promotionService.getOffer(product))
-    .slice(0, RAIL_LENGTH)
-    .flatMap((product) => {
-      const store = stores.get(product.storeId);
-      return store ? [{product, store}] : [];
-    });
+const SALE_CARD_LENGTH = 3;
+
+export interface StoreSaleCard {
+  store: Store;
+  /* What the store takes off, in a few words. */
+  offer: string;
+  products: Product[];
+}
+
+/* The stores with a sale today, each with a few of its products. */
+export function salesNear(catalogs: Pick<StoreCatalog, "store" | "onSale">[]): StoreSaleCard[] {
+  return catalogs.flatMap(({store, onSale}) => {
+    const products = onSale.filter((product) => isPurchasable(product) && promotionService.getOffer(product));
+    return products.length ? [{store, offer: commonOffer(products), products: products.slice(0, SALE_CARD_LENGTH)}] : [];
+  });
+}
+
+/* One offer as it is, and different ones as the largest percentage. */
+function commonOffer(products: Product[]): string {
+  const offers = new Set(products.map((product) => promotionService.getOffer(product)));
+  if (offers.size === 1) return [...offers][0];
+  const percentages = products.map(({promotion}) => promotion?.type === "discount" ? promotion.discountPercentage ?? 0 : 0);
+  return percentages.every((percentage) => percentage > 0) ? `Up to ${Math.max(...percentages)}% Off` : "On sale";
 }
 
 /* A mix of the categories' products: the first of each, then the second. */
@@ -122,6 +135,21 @@ export function promotionRows(promotions: HomePromotion[], perRow: number, store
     between.set(store - 1, rows[between.size + 1]);
   }
   return {first: rows[0] ?? [], between, last: rows.slice(between.size + 1)};
+}
+
+/* The stores' sales come after this many stores' products, away from the first promotions. */
+const STORES_BEFORE_SALES = 3;
+
+/*
+ * The store the sales come after, counted from 0, or -1 without stores.
+ * Never beside a row of promotions if another place is free.
+ */
+export function salesPlace(stores: number, {between, last}: Pick<ReturnType<typeof promotionRows>, "between" | "last">): number {
+  const lowest = Math.min(STORES_BEFORE_SALES, stores) - 1;
+  for (let store = lowest; store >= 0; store -= 1) {
+    if (!between.has(store) && !(last.length && store === stores - 1)) return store;
+  }
+  return lowest;
 }
 
 const endOf = ({endsAt}: HomePromotion) => endsAt ? Date.parse(endsAt) : Infinity;

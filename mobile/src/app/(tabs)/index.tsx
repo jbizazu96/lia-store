@@ -10,6 +10,7 @@ import {HomeHeader} from "@/components/HomeHeader";
 import {PageState} from "@/components/PageState";
 import {ProductRail} from "@/components/ProductRail";
 import {PromotionCards} from "@/components/PromotionCards";
+import {SaleCard} from "@/components/SaleCard";
 import {StoreCard} from "@/components/StoreCard";
 import {StorePhotoCard} from "@/components/StorePhotoCard";
 import {useMarketplace} from "@/context/MarketplaceContext";
@@ -19,7 +20,7 @@ import {useCatalogs} from "@/hooks/useCatalogs";
 import {useHomeContent} from "@/hooks/useHomeContent";
 import {forgetHomeContent} from "@/services/catalog";
 import {colors, GUTTER} from "@/theme";
-import {homeCategories, promotionRows, salesNear, storeHighlights} from "@/utils/home";
+import {homeCategories, promotionRows, salesNear, salesPlace, storeHighlights} from "@/utils/home";
 import {sortStores, splitStores} from "@/utils/stores";
 
 const STORES_SHOWN = 8;
@@ -100,6 +101,18 @@ const HomeContent = memo(function HomeContent({top, rowSpace, scroll, onWhite, o
   const {cardsPerRow, cardSeconds} = content?.promotionLayout ?? DEFAULT_PROMOTION_LAYOUT;
   const rows = useMemo(() => promotionRows(content?.promotions ?? [], cardsPerRow, rails.length), [content, cardsPerRow, rails.length]);
 
+  const salesAfter = salesPlace(rails.length, rows);
+  const salesRow = sales.length ? (
+    <View>
+      <Heading title="Sales near you"/>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stores}>
+        {sales.map((sale) => (
+          <SaleCard key={sale.store.id} sale={sale} delivery={deliveries.get(sale.store.id)} width={width * 0.76}/>
+        ))}
+      </ScrollView>
+    </View>
+  ) : null;
+
   async function refreshAll() {
     setRefreshing(true);
     forgetHomeContent();
@@ -168,13 +181,7 @@ const HomeContent = memo(function HomeContent({top, rowSpace, scroll, onWhite, o
         </View>
       ) : null}
       <PromotionCards promotions={rows.first} seconds={cardSeconds}/>
-      {sales.length ? (
-        <ProductRail
-          title="Sales near you"
-          products={sales.map(({product}) => product)}
-          noteFor={(product) => sales.find((sale) => sale.product.id === product.id)?.store.name ?? ""}
-        />
-      ) : null}
+      {salesAfter < 0 ? salesRow : null}
       {rails.map(({store, products}, index) => (
         <Fragment key={store.id}>
           <ProductRail
@@ -184,6 +191,7 @@ const HomeContent = memo(function HomeContent({top, rowSpace, scroll, onWhite, o
             onPress={() => router.push({pathname: "/store/[storeId]", params: {storeId: store.id}})}
           />
           <PromotionCards promotions={rows.between.get(index) ?? []} seconds={cardSeconds}/>
+          {index === salesAfter ? salesRow : null}
         </Fragment>
       ))}
       {/* Not before the stores' products are there, or they would jump down. */}

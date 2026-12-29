@@ -13,6 +13,8 @@ interface ProductGridProps {
   storeId: string;
   categoryId?: string;
   searchTerm?: string;
+  /* Only what is on sale today. */
+  onSale?: boolean;
   emptyMessage: string;
 }
 
@@ -20,7 +22,7 @@ interface ProductGridProps {
  * All products of a store that match, loading more while scrolling. Give it
  * a `key` that changes with the search, so each search starts fresh.
  */
-export function ProductGrid({storeId, categoryId, searchTerm, emptyMessage}: ProductGridProps) {
+export function ProductGrid({storeId, categoryId, searchTerm, onSale, emptyMessage}: ProductGridProps) {
   const space = useCartBarSpace();
   const [products, setProducts] = useState<Product[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -34,7 +36,7 @@ export function ProductGrid({storeId, categoryId, searchTerm, emptyMessage}: Pro
     loading.current = true;
     setFailed(false);
     try {
-      const page = await getProductPage(storeId, {categoryId, searchTerm, cursor: cursor.current});
+      const page = await getProductPage(storeId, {categoryId, searchTerm, onSale, cursor: cursor.current});
       if (!mounted.current) return;
       cursor.current = page.nextCursor;
       setHasMore(Boolean(page.nextCursor));
@@ -45,7 +47,7 @@ export function ProductGrid({storeId, categoryId, searchTerm, emptyMessage}: Pro
     } finally {
       loading.current = false;
     }
-  }, [storeId, categoryId, searchTerm]);
+  }, [storeId, categoryId, searchTerm, onSale]);
 
   useEffect(() => {
     mounted.current = true;
