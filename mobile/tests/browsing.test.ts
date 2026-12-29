@@ -13,7 +13,7 @@ import type {MenuOptionGroup} from "@shared/types/optionGroup";
 import type {Product} from "@shared/types/product";
 import type {Store} from "@shared/types/store";
 import {normalizeSearchTerm} from "@shared/utils/searchTerm";
-import {homeCategories, nextEnd, notEnded, promotionRows, storeHighlights, storePicks, storePictures} from "@/utils/home";
+import {homeCategories, nextMoment, notEnded, outsideDates, promotionRows, storeHighlights, storePicks, storePictures} from "@/utils/home";
 import {linkTarget} from "@/utils/links";
 import {menuSections} from "@/utils/restaurant";
 import {sortStores, splitStores, stockNote, storeHours, storeTypeLabel} from "@/utils/stores";
@@ -230,12 +230,24 @@ describe("where promotions go on Home", () => {
 describe("promotions that end", () => {
   const promotion = (id: string, endsAt: string | null) => ({id, endsAt}) as Parameters<typeof notEnded>[0][number];
   const all = [promotion("a", null), promotion("b", "2027-01-01T00:00:00Z"), promotion("c", "2027-02-01T00:00:00Z")];
+  const ends = all.map(({endsAt}) => endsAt);
   it("disappear at that moment, and the next end is known", () => {
     const end = Date.parse("2027-01-01T00:00:00Z");
-    expect(nextEnd(all, end - 1)).toBe(end);
+    expect(nextMoment(ends, end - 1)).toBe(end);
     expect(notEnded(all, end - 1)).toHaveLength(3);
     expect(notEnded(all, end).map(({id}) => id)).toEqual(["a", "c"]);
-    expect(nextEnd(all, end)).toBe(Date.parse("2027-02-01T00:00:00Z"));
-    expect(nextEnd([all[0]], end)).toBeUndefined();
+    expect(nextMoment(ends, end)).toBe(Date.parse("2027-02-01T00:00:00Z"));
+    expect(nextMoment([null], end)).toBeUndefined();
+  });
+});
+
+describe("stores with dates on the top card", () => {
+  it("show from their start until their end", () => {
+    const start = "2027-01-05T15:00:00Z";
+    const end = "2027-01-12T15:00:00Z";
+    const dates = {both: {startsAt: start, endsAt: end}, later: {startsAt: end, endsAt: null}, until: {startsAt: null, endsAt: start}};
+    expect(outsideDates(dates, Date.parse(start) - 1)).toEqual(["both", "later"]);
+    expect(outsideDates(dates, Date.parse(start))).toEqual(["later", "until"]);
+    expect(outsideDates(dates, Date.parse(end))).toEqual(["both", "until"]);
   });
 });

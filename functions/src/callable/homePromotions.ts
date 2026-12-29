@@ -36,6 +36,8 @@ const MOST_STORES = 50;
 /* The same as in shared/types/homePromotion.ts; a test compares them. */
 const DEFAULT_LAYOUT = {cardSeconds: 4, cardsPerRow: 3};
 const LAYOUT_LIMITS = {cardSeconds: [2, 10], cardsPerRow: [1, 6]};
+const DEFAULT_TOP_CARD = {slideSeconds: 3, storesShown: 6};
+const TOP_CARD_LIMITS = {slideSeconds: [2, 10], storesShown: [1, 6]};
 const layoutSettings = () => db.collection("settings").doc("homePromotions");
 const topCard = () => db.collection("settings").doc("homeTopCard");
 
@@ -109,16 +111,34 @@ function toClient(id: string, data: Record<string, unknown>) {
   };
 }
 
-function layoutNumber(value: unknown, name: keyof typeof DEFAULT_LAYOUT): number | null {
-  const [least, most] = LAYOUT_LIMITS[name];
+/* A whole number inside its limits, or null. */
+function wholeNumber(value: unknown, [least, most]: number[]): number | null {
   return Number.isInteger(value) && Number(value) >= least && Number(value) <= most ? Number(value) : null;
 }
 
 function layoutOf(data: Record<string, unknown> | undefined) {
   return {
-    cardSeconds: layoutNumber(data?.cardSeconds, "cardSeconds") ?? DEFAULT_LAYOUT.cardSeconds,
-    cardsPerRow: layoutNumber(data?.cardsPerRow, "cardsPerRow") ?? DEFAULT_LAYOUT.cardsPerRow,
+    cardSeconds: wholeNumber(data?.cardSeconds, LAYOUT_LIMITS.cardSeconds) ?? DEFAULT_LAYOUT.cardSeconds,
+    cardsPerRow: wholeNumber(data?.cardsPerRow, LAYOUT_LIMITS.cardsPerRow) ?? DEFAULT_LAYOUT.cardsPerRow,
   };
+}
+
+function topCardOf(data: Record<string, unknown> | undefined) {
+  return {
+    slideSeconds: wholeNumber(data?.slideSeconds, TOP_CARD_LIMITS.slideSeconds) ?? DEFAULT_TOP_CARD.slideSeconds,
+    storesShown: wholeNumber(data?.storesShown, TOP_CARD_LIMITS.storesShown) ?? DEFAULT_TOP_CARD.storesShown,
+  };
+}
+
+const isStoreId = (id: string) => /^[\w-]{1,128}$/.test(id);
+const entriesOf = (value: unknown): [string, unknown][] => value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value) : [];
+
+/* When each store shows on the top card, only for stores that have dates. */
+function topCardDates(data: Record<string, unknown> | undefined): Record<string, {startsAt: string | null; endsAt: string | null}> {
+  return Object.fromEntries(entriesOf(data?.dates).map(([id, saved]) => {
+    const {startsAt, endsAt} = (saved ?? {}) as Record<string, unknown>;
+    return [id, {startsAt: text(startsAt, 64) || null, endsAt: text(endsAt, 64) || null}];
+  }));
 }
 
 function hiddenStoreIds(data: Record<string, unknown> | undefined): string[] {
@@ -138,8 +158,8 @@ export const getAdminHomePromotions = onCall({region: "us-central1"}, async (req
 export const saveAdminHomePromotionLayout = onCall({region: "us-central1"}, async (request) => {
   const administrator = await requireAdminPermission(request, "promotions", "write");
   const input = (request.data ?? {}) as Record<string, unknown>;
-  const cardSeconds = layoutNumber(input.cardSeconds, "cardSeconds");
-  const cardsPerRow = layoutNumber(input.cardsPerRow, "cardsPerRow");
+  const cardSeconds = wholeNumber(input.cardSeconds, LAYOUT_LIMITS.cardSeconds);
+  const cardsPerRow = wholeNumber(input.cardsPerRow, LAYOUT_LIMITS.cardsPerRow);
   if (cardSeconds === null || cardsPerRow === null) throw new HttpsError("invalid-argument", "Choose the speed and how many cards go in a row.");
   await layoutSettings().set({cardSeconds, cardsPerRow, updatedAt: FieldValue.serverTimestamp(), updatedBy: administrator.uid}, {merge: true});
   await announceHomeChange();
@@ -177,31 +197,62 @@ export const getAdminHomeTopCard = onCall({region: "us-central1"}, async (reques
   await requireAdminPermission(request, "promotions");
   const [profiles, card] = await Promise.all([db.collection("storePublicProfiles").orderBy("name").get(), topCard().get()]);
   const hidden = new Set(hiddenStoreIds(card.data()));
-  return {stores: profiles.docs.map((profile) => {
+  const dates = topCardDates(card.data());
+  return {layout: topCardOf(card.data()), stores: profiles.docs.map((profile) => {
     const store = profile.data();
-    return {id: profile.id, name: text(store.name, 200), city: text(store.city, 200), logoUrl: text(store.logoUrl, 2_000), shown: !hidden.has(profile.id)};
+    return {id: profile.id, name: text(store.name, 200), city: text(store.city, 200), logoUrl: text(store.logoUrl, 2_000), shown: !hidden.has(profile.id), ...(dates[profile.id] ?? {startsAt: null, endsAt: null})};
   })};
 });
 
-/* Stores are shown until an admin hides them, so a new store needs no work. Only the changed stores are sent. */
+/*
+ * Stores are shown until an admin hides them, so a new store needs no work.
+ * Only the changed stores and dates are sent; null takes a store's dates away.
+ */
 export const saveAdminHomeTopCard = onCall({region: "us-central1"}, async (request) => {
   const administrator = await requireAdminPermission(request, "promotions", "write");
-  const {changes} = (request.data ?? {}) as {changes?: unknown};
-  const entries = changes && typeof changes === "object" && !Array.isArray(changes) ? Object.entries(changes) : [];
-  if (!entries.length || entries.length > 1_000 || entries.some(([id, shown]) => !/^[\w-]{1,128}$/.test(id) || typeof shown !== "boolean")) {
+  const input = (request.data ?? {}) as Record<string, unknown>;
+  const changes = entriesOf(input.changes);
+  if (changes.length > 1_000 || changes.some(([id, shown]) => !isStoreId(id) || typeof shown !== "boolean")) {
     throw new HttpsError("invalid-argument", "Choose which stores show.");
   }
+  const dateEntries = entriesOf(input.dates);
+  if (dateEntries.length > 1_000 || dateEntries.some(([id]) => !isStoreId(id))) throw new HttpsError("invalid-argument", "Choose when the stores show.");
+  const dates = dateEntries.map(([id, value]) => {
+    const chosen = (value ?? {}) as Record<string, unknown>;
+    const startsAt = date(chosen.startsAt, "Start date");
+    const endsAt = date(chosen.endsAt, "End date");
+    if (startsAt && endsAt && endsAt <= startsAt) throw new HttpsError("invalid-argument", "The end date must be after the start date.");
+    return {id, startsAt, endsAt};
+  });
+  const layout = input.layout as Record<string, unknown> | undefined;
+  const slideSeconds = wholeNumber(layout?.slideSeconds, TOP_CARD_LIMITS.slideSeconds);
+  const storesShown = wholeNumber(layout?.storesShown, TOP_CARD_LIMITS.storesShown);
+  if (layout && (slideSeconds === null || storesShown === null)) throw new HttpsError("invalid-argument", "Choose the speed and how many stores take turns.");
+  if (!changes.length && !dates.length && !layout) throw new HttpsError("invalid-argument", "There is nothing to save.");
+
   await db.runTransaction(async (transaction) => {
-    const hidden = new Set(hiddenStoreIds((await transaction.get(topCard())).data()));
-    for (const [id, shown] of entries) {
+    const saved = (await transaction.get(topCard())).data();
+    const hidden = new Set(hiddenStoreIds(saved));
+    for (const [id, shown] of changes) {
       if (shown) hidden.delete(id);
       else hidden.add(id);
     }
-    transaction.set(topCard(), {hiddenStoreIds: [...hidden], updatedAt: FieldValue.serverTimestamp(), updatedBy: administrator.uid}, {merge: true});
+    const allDates = topCardDates(saved);
+    for (const {id, startsAt, endsAt} of dates) {
+      if (startsAt || endsAt) allDates[id] = {startsAt, endsAt};
+      else delete allDates[id];
+    }
+    /* The whole document, because merging would keep the dates that were taken away. */
+    transaction.set(topCard(), {...saved, hiddenStoreIds: [...hidden], dates: allDates, ...(layout ? {slideSeconds, storesShown} : {}), updatedAt: FieldValue.serverTimestamp(), updatedBy: administrator.uid});
   });
   await announceHomeChange();
-  const list = (wanted: boolean) => entries.filter(([, shown]) => shown === wanted).map(([id]) => id).join(", ").slice(0, 1_000);
-  await writeAdminAuditLog(administrator, {action: "home_top_card.updated", targetType: "settings", targetId: "homeTopCard", details: {turnedOn: list(true), turnedOff: list(false)}});
+  const list = (ids: string[]) => ids.join(", ").slice(0, 1_000);
+  await writeAdminAuditLog(administrator, {action: "home_top_card.updated", targetType: "settings", targetId: "homeTopCard", details: {
+    turnedOn: list(changes.filter(([, shown]) => shown).map(([id]) => id)),
+    turnedOff: list(changes.filter(([, shown]) => !shown).map(([id]) => id)),
+    datesChanged: list(dates.map(({id}) => id)),
+    ...(layout ? {slideSeconds, storesShown} : {}),
+  }});
   return {success: true};
 });
 
@@ -215,5 +266,5 @@ export const getCustomerHomePromotions = onCall({region: "us-central1"}, async (
   /* Someone signed out may be new. */
   const newCustomer = !request.auth || !live.some((promotion) => promotion.firstOrderOnly) || await isFirstOrder(request.auth.uid);
   const promotions = live.filter((promotion) => newCustomer || !promotion.firstOrderOnly).slice(0, 30);
-  return {promotions, promotionLayout: layoutOf(layout.data()), hiddenStoreIds: hiddenStoreIds(card.data())};
+  return {promotions, promotionLayout: layoutOf(layout.data()), hiddenStoreIds: hiddenStoreIds(card.data()), topCard: topCardOf(card.data()), topCardDates: topCardDates(card.data())};
 });

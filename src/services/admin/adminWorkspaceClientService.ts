@@ -50,7 +50,7 @@ import type {
   AdminOperationalControls,
   AdminDailyFinanceReport,
 } from "@/types/adminWorkspace";
-import type {HomePromotion, HomePromotionLayout} from "@/types/homePromotion";
+import type {HomePromotion, HomePromotionLayout, HomeTopCardLayout, TopCardDates} from "@/types/homePromotion";
 import type {StoreContractWorkspace} from "@/types/storeContract";
 import type {
   DeliveryZone,
@@ -395,9 +395,9 @@ export const adminWorkspaceClientService = {
     nextAfterStoreId: string | null;
   }>("reindexAdminCatalogSearch", afterStoreId ? {afterStoreId} : undefined),
   getAuditLogs: (search = "", cursor?: string) => call<{logs: AdminAuditLog[]; limited: boolean; nextCursor: string | null}>("getAdminAuditLogs", {search, ...(cursor ? {cursor} : {})}),
-  getHomeTopCard: () => call<{stores: AdminTopCardStore[]}>("getAdminHomeTopCard"),
-  /* Store id to whether it shows, for the changed stores only. */
-  saveHomeTopCard: (changes: Record<string, boolean>) => call<{success: boolean}>("saveAdminHomeTopCard", {changes}),
+  getHomeTopCard: () => call<{stores: AdminTopCardStore[]; layout: HomeTopCardLayout}>("getAdminHomeTopCard"),
+  /* Only what changed. By store id: whether it shows, and its dates. */
+  saveHomeTopCard: (input: {changes: Record<string, boolean>; dates: Record<string, TopCardDates>; layout?: HomeTopCardLayout}) => call<{success: boolean}>("saveAdminHomeTopCard", input),
   getHomePromotions: () => call<{promotions: HomePromotion[]; layout?: HomePromotionLayout}>("getAdminHomePromotions"),
   saveHomePromotionLayout: (layout: HomePromotionLayout) => call<{success: boolean}>("saveAdminHomePromotionLayout", layout),
   getProductCategories: () => call<{categories: Array<{id: string; name: string; iconUrl: string; freshnessEligible: boolean; storeKinds?: StoreKind[]; defaultTaxCategoryId: string | null; allowedTaxCategoryIds: string[]}>}>("getAdminProductCategories"),

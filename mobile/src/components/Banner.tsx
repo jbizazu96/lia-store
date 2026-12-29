@@ -23,7 +23,6 @@ export interface Slide {
 export const BANNER_HEIGHT = 258;
 const HEIGHT = BANNER_HEIGHT;
 const PLATE = 208;
-const SLIDE_MS = 3000;
 
 /*
  * The orange top of Home. The LIA road runs from the store to the picture
@@ -31,7 +30,7 @@ const SLIDE_MS = 3000;
  * more versions, and shows the next one every time it comes around.
  * Undefined slides are still loading.
  */
-export function Banner({slides}: {slides: Slide[][] | undefined}) {
+export function Banner({slides, seconds}: {slides: Slide[][] | undefined; seconds: number}) {
   const {width} = useWindowDimensions();
   const store = {x: width * 0.13, y: 218};
   const driver = {x: width * 0.46, y: 188};
@@ -51,14 +50,14 @@ export function Banner({slides}: {slides: Slide[][] | undefined}) {
         <RoadStop icon="bike" {...driver}/>
       </View>
       {/* A new set of slides starts again from the first. */}
-      {slides?.length ? <Slides key={slides.map(([{id}]) => id).join()} slides={slides} width={width}/> : null}
+      {slides?.length ? <Slides key={slides.map(([{id}]) => id).join()} slides={slides} width={width} seconds={seconds}/> : null}
     </View>
   );
 }
 
-function Slides({slides, width}: {slides: Slide[][]; width: number}) {
+function Slides({slides, width, seconds}: {slides: Slide[][]; width: number; seconds: number}) {
   const router = useRouter();
-  const {list, position, round, atCopy, scrollProps} = useAutoSlide(slides.length, width, SLIDE_MS);
+  const {list, position, round, atCopy, scrollProps} = useAutoSlide(slides.length, width, seconds * 1000);
   const several = slides.length > 1;
   const version = (versions: Slide[], turn: number) => versions[turn % versions.length];
   /* Slides only change while out of view: the first one while its copy shows, the copy after that. */

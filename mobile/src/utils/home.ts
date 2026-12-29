@@ -1,5 +1,5 @@
 import {getProductImageUrl} from "@shared/product/productImageSelector";
-import type {HomePromotion} from "@shared/types/homePromotion";
+import type {HomePromotion, TopCardDates} from "@shared/types/homePromotion";
 import type {Product} from "@shared/types/product";
 import type {Store} from "@shared/types/store";
 import type {StoreCategory} from "@/services/catalog";
@@ -113,8 +113,15 @@ const endOf = ({endsAt}: HomePromotion) => endsAt ? Date.parse(endsAt) : Infinit
 
 export const notEnded = (promotions: HomePromotion[], now: number) => promotions.filter((promotion) => endOf(promotion) > now);
 
-/* When the next promotion ends. Undefined when none of them does. */
-export function nextEnd(promotions: HomePromotion[], now: number): number | undefined {
-  const end = Math.min(...notEnded(promotions, now).map(endOf));
-  return Number.isFinite(end) ? end : undefined;
+/* The first of these times that is still to come. Undefined when there is none. */
+export function nextMoment(times: (string | null)[], now: number): number | undefined {
+  const next = Math.min(...times.map((time) => time ? Date.parse(time) : Infinity).filter((time) => time > now));
+  return Number.isFinite(next) ? next : undefined;
+}
+
+/* Stores whose dates keep them off the top card at this moment. */
+export function outsideDates(dates: Record<string, TopCardDates>, now: number): string[] {
+  return Object.entries(dates)
+    .filter(([, {startsAt, endsAt}]) => (startsAt && Date.parse(startsAt) > now) || (endsAt && Date.parse(endsAt) <= now))
+    .map(([id]) => id);
 }

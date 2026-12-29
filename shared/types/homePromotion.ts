@@ -39,10 +39,29 @@ export interface HomePromotionLayout {
 export const DEFAULT_PROMOTION_LAYOUT: HomePromotionLayout = {cardSeconds: 4, cardsPerRow: 3};
 export const PROMOTION_LAYOUT_LIMITS = {cardSeconds: [2, 10], cardsPerRow: [1, 6]} as const;
 
+/* How stores take turns on the card at the top. The server has the same limits and defaults. */
+export interface HomeTopCardLayout {
+  /* How long a store stays before the next one comes. */
+  slideSeconds: number;
+  /* At most this many stores, the nearest first. The app only loads the products of 6. */
+  storesShown: number;
+}
+export const DEFAULT_TOP_CARD: HomeTopCardLayout = {slideSeconds: 3, storesShown: 6};
+export const TOP_CARD_LIMITS = {slideSeconds: [2, 10], storesShown: [1, 6]} as const;
+
+/* When a store shows on the top card. Null means no limit on that side. */
+export interface TopCardDates {
+  startsAt: string | null;
+  endsAt: string | null;
+}
+
 /* What the app's Home needs from the admin's choices. */
 export interface HomeContent {
   promotions: HomePromotion[];
   promotionLayout: HomePromotionLayout;
   /* Stores the admin took off the card at the top. */
   hiddenStoreIds: string[];
+  topCard: HomeTopCardLayout;
+  /* By store id, only for stores that have dates. */
+  topCardDates: Record<string, TopCardDates>;
 }

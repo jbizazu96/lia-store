@@ -9,7 +9,7 @@ import {focusRing, FormCard, FormField, inputClass, SwitchField} from "@/compone
 import {HOME_PROMOTION_PICTURES, MOST_PROMOTION_STORES, type HomePromotionPicture, type HomePromotionTheme} from "@/types/homePromotion";
 import {getTopCardStores} from "@/services/admin/adminBannerService";
 import type {AdminTopCardStore} from "@/types/adminWorkspace";
-import {fromLocalInput, isAboutFirstOrder, pageFromLink, pictureForTitle, toLocalInput, type BannerDraft} from "@/utils/homeBanners";
+import {datesProblem, fromLocalInput, isAboutFirstOrder, pageFromLink, pictureForTitle, timeZoneNote, toLocalInput, type BannerDraft} from "@/utils/homeBanners";
 import {promisesIn, STORE_BLANK, withAmount, type PromotionIdea} from "@/utils/promotionIdeas";
 import {numberProblem, numberToText, textToNumber, type NumberRule} from "@/utils/settingsNumbers";
 import {PROMOTION_PICTURES} from "../../../../shared/config/promotionLooks";
@@ -78,7 +78,6 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
   const [error, setError] = useState("");
 
   const targetPath = destination === "none" ? null : destination === "search" ? "/search" : destination === "stores" || destination === "some" ? STORES_PATH : destination === "saved" ? initial.targetPath : destination === "store" ? (storeId ? `/store/${storeId}` : null) : pageFromLink(link);
-  const zone = new Intl.DateTimeFormat("en-US", {timeZoneName: "long"}).formatToParts().find((part) => part.type === "timeZoneName")?.value;
 
   const needsStores = (destination === "store" || destination === "some") && !stores && !storesFailed;
   useEffect(() => {
@@ -153,6 +152,7 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     const wrongAmount = amountProblem();
+    const wrongDates = datesProblem(starts, ends, isActive);
     const next = {
       ...(!title.trim() ? {title: "Enter a title."} : `${title}${message}`.includes(STORE_BLANK) && destination !== "store" ? {title: `Write the store’s name in place of ${STORE_BLANK}.`} : {}),
       ...(message.trim() ? {} : {message: "Enter a message."}),
@@ -161,8 +161,7 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
       ...(destination !== "some" ? {} : storeIds.length < 2 ? {stores: "Choose two or more stores, or pick “One store” above."}
         : storeIds.length > MOST_PROMOTION_STORES ? {stores: `Choose up to ${MOST_PROMOTION_STORES} stores.`} : {}),
       ...(destination === "page" && !targetPath ? {link: "Paste the link of a LIA product page."} : {}),
-      ...(starts && ends && ends <= starts ? {ends: "Choose an end after the start."}
-        : isActive && ends && new Date(ends).getTime() <= Date.now() ? {ends: "This end has passed. Choose a later one, or leave it empty."} : {}),
+      ...(wrongDates ? {ends: wrongDates} : {}),
     };
     setErrors(next);
     setError("");
@@ -302,7 +301,7 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
           )}
         </FormCard>
 
-        <FormCard title="When it shows" description={`It turns off by itself when it ends. Leave a date empty for no limit.${zone ? ` Times are in ${zone}.` : ""}`}>
+        <FormCard title="When it shows" description={`It turns off by itself when it ends. Leave a date empty for no limit. ${timeZoneNote()}`}>
           <div className="grid gap-5 lg:grid-cols-2">
             <FormField id="banner-starts" label="Starts" optional>
               {(control) => <input {...control} type="datetime-local" value={starts} onChange={(event) => { setStarts(event.target.value); setErrors({...errors, ends: undefined}); }} className={inputClass} />}

@@ -14,21 +14,12 @@ import {useApplicationReview} from "@/hooks/useApplicationReview";
 import {getHomeBanners, saveHomeBanner} from "@/services/admin/adminBannerService";
 import type {HomePromotion} from "@/types/homePromotion";
 import {formatCents} from "@/utils/adminPrices";
-import {bannerStatus, movedBanners, type BannerStatus} from "@/utils/homeBanners";
+import {bannerStatus, datesText, movedBanners, type BannerStatus} from "@/utils/homeBanners";
 import {listPage} from "@/utils/listPage";
-import {formatOrderDate} from "@/utils/orderDisplay";
 
 const PAGE_SIZE = 15;
 const STATUSES = Object.keys(BANNER_STATUS) as BannerStatus[];
 const moveButton = `flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-30 ${focusRing}`;
-
-function scheduleText({startsAt, endsAt}: HomePromotion, status: BannerStatus): string {
-  const show = (value: string) => formatOrderDate(new Date(value));
-  if (status === "ended" && endsAt) return `Ended ${show(endsAt)} and turned off`;
-  if (status === "scheduled" && startsAt) return `Starts ${show(startsAt)}${endsAt ? `, ends ${show(endsAt)}` : ""}`;
-  if (status === "live") return endsAt ? `Ends ${show(endsAt)}` : "No end date";
-  return "Customers don’t see it";
-}
 
 export function AdminBannersView() {
   const router = useRouter();
@@ -73,7 +64,7 @@ export function AdminBannersView() {
         <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><Store className="h-5 w-5" /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-slate-900">Stores on the top card</span>
-          <span className="mt-0.5 block text-sm text-slate-600">Choose which stores the big orange card shows</span>
+          <span className="mt-0.5 block text-sm text-slate-600">Choose the stores, their dates and the speed of the big orange card</span>
         </span>
         <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-300 group-hover:text-slate-500" />
       </Link>
@@ -130,7 +121,7 @@ export function AdminBannersView() {
                         <BannerStatusBadge status={status} />
                       </span>
                       <span className="mt-0.5 block break-words text-sm text-slate-600">{banner.subtitle}</span>
-                      <span className="mt-1 block text-xs text-slate-500">{scheduleText(banner, status)}{banner.freeDeliveryFromCents !== null && ` · Free delivery from ${formatCents(banner.freeDeliveryFromCents)}`}</span>
+                      <span className="mt-1 block text-xs text-slate-500">{datesText(banner, status)}{banner.freeDeliveryFromCents !== null && ` · Free delivery from ${formatCents(banner.freeDeliveryFromCents)}`}</span>
                     </span>
                     <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-300 group-hover:text-slate-500" />
                   </Link>

@@ -186,7 +186,7 @@ export interface AdminOrderDetail extends AdminOrderListItem {
 /* The links stop working after 10 minutes, so never store them. */
 export interface AdminDeliveryProof {signatureUrl: string | null; imageUrls: string[]}
 
-export interface AdminTopCardStore {id: string; name: string; city: string; logoUrl: string; shown: boolean}
+export interface AdminTopCardStore {id: string; name: string; city: string; logoUrl: string; shown: boolean; startsAt: string | null; endsAt: string | null}
 
 export interface AdminFinanceOverview {
   metrics: {completedTransferAmount: number; pendingTransferAmount: number; failedTransfers: number; pendingRefunds: number};

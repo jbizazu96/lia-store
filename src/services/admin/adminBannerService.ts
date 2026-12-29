@@ -13,6 +13,10 @@ export async function getHomeBanners(): Promise<LoadedBanners> {
   return {banners: promotions, layout, loadedAt: Date.now()};
 }
 
+export async function getTopCard() {
+  return {...await adminWorkspaceClientService.getHomeTopCard(), loadedAt: Date.now()};
+}
+
 export async function getTopCardStores() {
   return (await adminWorkspaceClientService.getHomeTopCard()).stores;
 }

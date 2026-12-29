@@ -3,7 +3,7 @@ import {describe, expect, it} from "vitest";
 import {freeDeliveryAmount as serverAmount} from "../../functions/src/common/promotionOffer";
 import {freeDeliveryAmount} from "../../shared/config/promotionOffer";
 import {PROMOTION_IDEAS, promisesIn, STORE_BLANK, weekend, withAmount} from "@/utils/promotionIdeas";
-import {HOME_PROMOTION_PICTURES, DEFAULT_PROMOTION_LAYOUT, MOST_PROMOTION_STORES, PROMOTION_LAYOUT_LIMITS, type HomePromotion} from "@/types/homePromotion";
+import {HOME_PROMOTION_PICTURES, DEFAULT_PROMOTION_LAYOUT, DEFAULT_TOP_CARD, MOST_PROMOTION_STORES, PROMOTION_LAYOUT_LIMITS, TOP_CARD_LIMITS, type HomePromotion} from "@/types/homePromotion";
 import {PROMOTION_COLORS, PROMOTION_PICTURES} from "../../shared/config/promotionLooks";
 import {motionAt} from "../../shared/config/promotionMotion";
 import {bannerStatus, fromLocalInput, movedBanners, pageFromLink, isAboutFirstOrder, pictureForTitle, toLocalInput} from "@/utils/homeBanners";
@@ -53,6 +53,8 @@ describe("how promotions take turns", () => {
     const plain = (value: object) => JSON.stringify(value).replaceAll('"', "");
     expect(server).toContain(`DEFAULT_LAYOUT=${plain(DEFAULT_PROMOTION_LAYOUT)};`);
     expect(server).toContain(`LAYOUT_LIMITS=${plain(PROMOTION_LAYOUT_LIMITS)};`);
+    expect(server).toContain(`DEFAULT_TOP_CARD=${plain(DEFAULT_TOP_CARD)};`);
+    expect(server).toContain(`TOP_CARD_LIMITS=${plain(TOP_CARD_LIMITS)};`);
   });
 });
 

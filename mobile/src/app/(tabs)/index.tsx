@@ -1,4 +1,4 @@
-import {DEFAULT_PROMOTION_LAYOUT} from "@shared/types/homePromotion";
+import {DEFAULT_PROMOTION_LAYOUT, DEFAULT_TOP_CARD} from "@shared/types/homePromotion";
 import {useRouter} from "expo-router";
 import {Fragment, memo, useEffect, useMemo, useRef, useState} from "react";
 import {RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View} from "react-native";
@@ -64,7 +64,8 @@ const HomeContent = memo(function HomeContent({top, onWhite}: HomeContentProps) 
   const {stores, deliveries} = useMarketplace();
   const {catalogs, refresh} = useCatalogs();
   const {content, failed: noContent, reload: reloadContent} = useHomeContent();
-  const slides = useBanner(catalogs, content || noContent ? content?.hiddenStoreIds ?? NONE_HIDDEN : undefined);
+  const {slideSeconds, storesShown} = content?.topCard ?? DEFAULT_TOP_CARD;
+  const slides = useBanner(catalogs, content || noContent ? content?.hiddenStoreIds ?? NONE_HIDDEN : undefined, storesShown);
   /* Every store is off, so the page starts white. */
   const noCard = slides?.length === 0;
   const scrolled = useRef(false);
@@ -119,7 +120,7 @@ const HomeContent = memo(function HomeContent({top, onWhite}: HomeContentProps) 
         <View style={[styles.card, {paddingTop: top}]}>
           {/* Orange above the page too, for when it is pulled down. */}
           <View style={styles.above}/>
-          <Banner slides={slides}/>
+          <Banner slides={slides} seconds={slideSeconds}/>
         </View>
       )}
       {!categories ? (

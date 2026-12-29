@@ -35,14 +35,14 @@ function spread(slides: Slide[][]): Slide[][] {
 }
 
 /*
- * The card at the top of Home: every store the admin shows there, with its
- * products in turn. Undefined while loading.
+ * The card at the top of Home: the nearest stores the admin shows there, with
+ * their products in turn. Undefined while loading.
  */
-export function useBanner(catalogs: StoreCatalog[] | undefined, hiddenStoreIds: string[] | undefined): Slide[][] | undefined {
+export function useBanner(catalogs: StoreCatalog[] | undefined, hiddenStoreIds: string[] | undefined, most: number): Slide[][] | undefined {
   return useMemo(
     () => catalogs && hiddenStoreIds
-      ? spread(storeSlides(catalogs.filter(({store}) => !hiddenStoreIds.includes(store.id))))
+      ? spread(storeSlides(catalogs.filter(({store}) => !hiddenStoreIds.includes(store.id))).slice(0, most))
       : undefined,
-    [catalogs, hiddenStoreIds],
+    [catalogs, hiddenStoreIds, most],
   );
 }

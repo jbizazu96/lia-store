@@ -1,4 +1,5 @@
 import type {HomePromotion, HomePromotionPicture} from "@/types/homePromotion";
+import {formatOrderDate} from "@/utils/orderDisplay";
 
 export type BannerStatus = "live" | "scheduled" | "ended" | "off";
 export type BannerDraft = Omit<HomePromotion, "id">;
@@ -24,6 +25,26 @@ export function toLocalInput(iso: string | null): string {
 export function fromLocalInput(value: string): string | null {
   const date = new Date(value);
   return value && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
+}
+
+/** Why the dates chosen can't be right, or null. */
+export function datesProblem(starts: string, ends: string, isActive: boolean): string | null {
+  if (starts && ends && ends <= starts) return "Choose an end after the start.";
+  return isActive && ends && new Date(ends).getTime() <= Date.now() ? "This end has passed. Choose a later one, or leave it empty." : null;
+}
+
+export function datesText({startsAt, endsAt}: Pick<HomePromotion, "startsAt" | "endsAt">, status: BannerStatus): string {
+  const show = (value: string) => formatOrderDate(new Date(value));
+  if (status === "ended" && endsAt) return `Ended ${show(endsAt)} and turned off`;
+  if (status === "scheduled" && startsAt) return `Starts ${show(startsAt)}${endsAt ? `, ends ${show(endsAt)}` : ""}`;
+  if (status === "live") return endsAt ? `Ends ${show(endsAt)}` : "No end date";
+  return "Customers don’t see it";
+}
+
+/** "Times are in Central Standard Time." */
+export function timeZoneNote(): string {
+  const zone = new Intl.DateTimeFormat("en-US", {timeZoneName: "long"}).formatToParts().find((part) => part.type === "timeZoneName")?.value;
+  return zone ? `Times are in ${zone}.` : "";
 }
 
 /** The store or product page in a pasted link, or null. The app opens no other kind of page from a banner. */

@@ -5,7 +5,7 @@ import {useMarketplace} from "@/context/MarketplaceContext";
 import {useLoad} from "@/hooks/useLoad";
 import {forgetHomeContent, getHomeContent, listenToHomeChanges} from "@/services/catalog";
 import {forgetPrices} from "@/services/delivery";
-import {nextEnd, notEnded} from "@/utils/home";
+import {nextMoment, notEnded, outsideDates} from "@/utils/home";
 
 /* Phones can't wait longer than about 24 days in one go. */
 const LONGEST_WAIT_MS = 24 * 60 * 60_000;
@@ -13,7 +13,8 @@ const LONGEST_WAIT_MS = 24 * 60 * 60_000;
 /*
  * The admin's promotions and top card choices. An open app asks again as
  * soon as the admin saves, and when the customer comes back to it, because
- * promotions can start by date. One that ends disappears at that moment.
+ * promotions can start by date. One that ends disappears at that moment, and
+ * stores come and go on the top card at theirs.
  */
 export function useHomeContent() {
   const {status, user} = useAuth();
@@ -45,13 +46,20 @@ export function useHomeContent() {
   /* After an order, first-order promotions go away. */
   useEffect(() => { if (ordersPlaced) void reload(); }, [ordersPlaced, reload]);
 
-  const end = data && nextEnd(data.promotions, now);
+  const next = data && nextMoment([
+    ...data.promotions.map(({endsAt}) => endsAt),
+    ...Object.values(data.topCardDates ?? {}).flatMap(({startsAt, endsAt}) => [startsAt, endsAt]),
+  ], now);
   useEffect(() => {
-    if (!end) return;
-    const timer = setTimeout(() => setNow(Date.now()), Math.min(LONGEST_WAIT_MS, Math.max(0, end - Date.now())));
+    if (!next) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(LONGEST_WAIT_MS, Math.max(0, next - Date.now())));
     return () => clearTimeout(timer);
-  }, [end, now]);
+  }, [next, now]);
 
-  const content = useMemo(() => data && {...data, promotions: notEnded(data.promotions, now)}, [data, now]);
+  const content = useMemo(() => data && {
+    ...data,
+    promotions: notEnded(data.promotions, now),
+    hiddenStoreIds: [...data.hiddenStoreIds, ...outsideDates(data.topCardDates ?? {}, now)],
+  }, [data, now]);
   return {content, failed, reload};
 }

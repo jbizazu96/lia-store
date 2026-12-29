@@ -1,12 +1,11 @@
 "use client";
 
 import {useState} from "react";
-import {focusRing, FormCard, FormField, inputClass} from "@/components/store/StoreFormFields";
+import {NumberSelect} from "@/components/admin/promotions/NumberSelect";
+import {focusRing, FormCard} from "@/components/store/StoreFormFields";
 import {useSuccessToast} from "@/context/SuccessToastContext";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import {PROMOTION_LAYOUT_LIMITS, type HomePromotionLayout} from "@/types/homePromotion";
-
-const range = ([least, most]: readonly [number, number]) => Array.from({length: most - least + 1}, (_, index) => least + index);
 
 function result({cardsPerRow}: HomePromotionLayout, live: number): string {
   if (live === 0) return "No promotions show now.";
@@ -48,20 +47,8 @@ export function PromotionLayoutCard({saved, live, writable, onSaved}: PromotionL
   return (
     <FormCard title="How the cards move" description="The cards in a row take turns by themselves. Customers can swipe them too.">
       <fieldset disabled={!writable || saving} className="grid min-w-0 gap-5 sm:grid-cols-2">
-        <FormField id="layout-seconds" label="Change cards every">
-          {(control) => (
-            <select {...control} value={layout.cardSeconds} onChange={(event) => setLayout({...layout, cardSeconds: Number(event.target.value)})} className={inputClass}>
-              {range(PROMOTION_LAYOUT_LIMITS.cardSeconds).map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
-            </select>
-          )}
-        </FormField>
-        <FormField id="layout-row" label="Cards in one row">
-          {(control) => (
-            <select {...control} value={layout.cardsPerRow} onChange={(event) => setLayout({...layout, cardsPerRow: Number(event.target.value)})} className={inputClass}>
-              {range(PROMOTION_LAYOUT_LIMITS.cardsPerRow).map((cards) => <option key={cards} value={cards}>{cards === 1 ? "1 card, without moving" : `${cards} cards`}</option>)}
-            </select>
-          )}
-        </FormField>
+        <NumberSelect id="layout-seconds" label="Change cards every" limits={PROMOTION_LAYOUT_LIMITS.cardSeconds} value={layout.cardSeconds} words={(seconds) => `${seconds} seconds`} onChange={(cardSeconds) => setLayout({...layout, cardSeconds})} />
+        <NumberSelect id="layout-row" label="Cards in one row" limits={PROMOTION_LAYOUT_LIMITS.cardsPerRow} value={layout.cardsPerRow} words={(cards) => cards === 1 ? "1 card, without moving" : `${cards} cards`} onChange={(cardsPerRow) => setLayout({...layout, cardsPerRow})} />
       </fieldset>
       <p role="status" className="text-sm text-slate-600">{result(layout, live)}</p>
       {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
