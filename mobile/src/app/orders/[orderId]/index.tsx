@@ -57,7 +57,9 @@ function OrderDetails({order}: {order: Order}) {
   const cancelled = order.status === "cancelled";
   const claimed = order.liaInvestigation?.hasRefundClaim;
   const scheduled = scheduledTime(order);
-  const [allSteps, setAllSteps] = useState(false);
+  /* Open by itself once the store accepts, until the customer chooses. */
+  const [stepsChoice, setStepsChoice] = useState<boolean>();
+  const allSteps = stepsChoice ?? (order.status !== "pending" && !cancelled);
   const params = {orderId: order.id};
   const {pricing} = order;
   return (
@@ -67,7 +69,7 @@ function OrderDetails({order}: {order: Order}) {
         <View accessibilityLiveRegion="polite" style={styles.status}>
           <OrderStatus order={order}/>
           {allSteps ? <View style={styles.steps}><Steps steps={orderSteps(order)}/></View> : null}
-          <TextLink title={allSteps ? "Hide the steps" : "See every step and time"} onPress={() => setAllSteps(!allSteps)}/>
+          <TextLink title={allSteps ? "Hide the steps" : "See every step and time"} onPress={() => setStepsChoice(!allSteps)}/>
         </View>
       </View>
 
