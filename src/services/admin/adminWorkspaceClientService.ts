@@ -50,7 +50,7 @@ import type {
   AdminOperationalControls,
   AdminDailyFinanceReport,
 } from "@/types/adminWorkspace";
-import type {HomePromotion} from "@/types/homePromotion";
+import type {HomePromotion, HomePromotionLayout} from "@/types/homePromotion";
 import type {StoreContractWorkspace} from "@/types/storeContract";
 import type {
   DeliveryZone,
@@ -398,7 +398,8 @@ export const adminWorkspaceClientService = {
   getHomeTopCard: () => call<{stores: AdminTopCardStore[]}>("getAdminHomeTopCard"),
   /* Store id to whether it shows, for the changed stores only. */
   saveHomeTopCard: (changes: Record<string, boolean>) => call<{success: boolean}>("saveAdminHomeTopCard", {changes}),
-  getHomePromotions: () => call<{promotions: HomePromotion[]}>("getAdminHomePromotions"),
+  getHomePromotions: () => call<{promotions: HomePromotion[]; layout?: HomePromotionLayout}>("getAdminHomePromotions"),
+  saveHomePromotionLayout: (layout: HomePromotionLayout) => call<{success: boolean}>("saveAdminHomePromotionLayout", layout),
   getProductCategories: () => call<{categories: Array<{id: string; name: string; iconUrl: string; freshnessEligible: boolean; storeKinds?: StoreKind[]; defaultTaxCategoryId: string | null; allowedTaxCategoryIds: string[]}>}>("getAdminProductCategories"),
   getProductCatalogPolicy: () => call<{lowStockThreshold: number; inventoryEmailsPerDay: number}>("getAdminProductCatalogPolicy"),
   saveProductCatalogPolicy: (policy: {lowStockThreshold: number; inventoryEmailsPerDay: number}) => call<{success: boolean; productsUpdated: number}>("saveAdminProductCatalogPolicy", policy),

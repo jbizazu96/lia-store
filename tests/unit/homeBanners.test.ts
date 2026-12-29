@@ -3,7 +3,7 @@ import {describe, expect, it} from "vitest";
 import {freeDeliveryAmount as serverAmount} from "../../functions/src/common/promotionOffer";
 import {freeDeliveryAmount} from "../../shared/config/promotionOffer";
 import {PROMOTION_IDEAS, promisesIn, STORE_BLANK, weekend, withAmount} from "@/utils/promotionIdeas";
-import {HOME_PROMOTION_PICTURES, MOST_PROMOTION_STORES, type HomePromotion} from "@/types/homePromotion";
+import {HOME_PROMOTION_PICTURES, DEFAULT_PROMOTION_LAYOUT, MOST_PROMOTION_STORES, PROMOTION_LAYOUT_LIMITS, type HomePromotion} from "@/types/homePromotion";
 import {PROMOTION_COLORS, PROMOTION_PICTURES} from "../../shared/config/promotionLooks";
 import {motionAt} from "../../shared/config/promotionMotion";
 import {bannerStatus, fromLocalInput, movedBanners, pageFromLink, isAboutFirstOrder, pictureForTitle, toLocalInput} from "@/utils/homeBanners";
@@ -44,6 +44,15 @@ describe("promotion pictures", () => {
 describe("promotions about some stores", () => {
   it("have the same limit on the server", () => {
     expect(readFileSync("functions/src/callable/homePromotions.ts", "utf8")).toContain(`const MOST_STORES = ${MOST_PROMOTION_STORES};`);
+  });
+});
+
+describe("how promotions take turns", () => {
+  it("has the same limits and defaults on the server", () => {
+    const server = readFileSync("functions/src/callable/homePromotions.ts", "utf8").replace(/\s/g, "");
+    const plain = (value: object) => JSON.stringify(value).replaceAll('"', "");
+    expect(server).toContain(`DEFAULT_LAYOUT=${plain(DEFAULT_PROMOTION_LAYOUT)};`);
+    expect(server).toContain(`LAYOUT_LIMITS=${plain(PROMOTION_LAYOUT_LIMITS)};`);
   });
 });
 

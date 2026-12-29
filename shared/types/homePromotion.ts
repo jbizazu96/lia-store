@@ -29,9 +29,20 @@ export interface HomePromotion {
   freeDeliveryFromCents: number | null;
 }
 
+/* How the promotions take turns on Home. The server has the same limits and defaults. */
+export interface HomePromotionLayout {
+  /* How long a card stays before the next one comes. */
+  cardSeconds: number;
+  /* The cards after these go to another row, lower on the page. */
+  cardsPerRow: number;
+}
+export const DEFAULT_PROMOTION_LAYOUT: HomePromotionLayout = {cardSeconds: 4, cardsPerRow: 3};
+export const PROMOTION_LAYOUT_LIMITS = {cardSeconds: [2, 10], cardsPerRow: [1, 6]} as const;
+
 /* What the app's Home needs from the admin's choices. */
 export interface HomeContent {
   promotions: HomePromotion[];
+  promotionLayout: HomePromotionLayout;
   /* Stores the admin took off the card at the top. */
   hiddenStoreIds: string[];
 }

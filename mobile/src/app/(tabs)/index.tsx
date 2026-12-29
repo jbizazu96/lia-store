@@ -1,5 +1,6 @@
+import {DEFAULT_PROMOTION_LAYOUT} from "@shared/types/homePromotion";
 import {useRouter} from "expo-router";
-import {memo, useEffect, useMemo, useRef, useState} from "react";
+import {Fragment, memo, useEffect, useMemo, useRef, useState} from "react";
 import {RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import {Banner, BANNER_HEIGHT} from "@/components/Banner";
@@ -18,7 +19,7 @@ import {useCatalogs} from "@/hooks/useCatalogs";
 import {useHomeContent} from "@/hooks/useHomeContent";
 import {forgetHomeContent} from "@/services/catalog";
 import {colors, GUTTER} from "@/theme";
-import {homeCategories, storeHighlights} from "@/utils/home";
+import {homeCategories, promotionRows, storeHighlights} from "@/utils/home";
 import {sortStores, splitStores} from "@/utils/stores";
 
 const STORES_SHOWN = 8;
@@ -79,6 +80,9 @@ const HomeContent = memo(function HomeContent({top, onWhite}: HomeContentProps) 
     .map((catalog) => ({store: catalog.store, products: storeHighlights(catalog)}))
     .filter(({products}) => products.length > 0), [catalogs, near]);
 
+  const {cardsPerRow, cardSeconds} = content?.promotionLayout ?? DEFAULT_PROMOTION_LAYOUT;
+  const rows = useMemo(() => promotionRows(content?.promotions ?? [], cardsPerRow, rails.length), [content, cardsPerRow, rails.length]);
+
   async function refreshAll() {
     setRefreshing(true);
     forgetHomeContent();
@@ -133,16 +137,20 @@ const HomeContent = memo(function HomeContent({top, onWhite}: HomeContentProps) 
           </ScrollView>
         </View>
       ) : null}
-      <PromotionCards promotions={content?.promotions ?? []}/>
-      {rails.map(({store, products}) => (
-        <ProductRail
-          key={store.id}
-          title={`From ${store.name}`}
-          products={products}
-          action="See all"
-          onPress={() => router.push({pathname: "/store/[storeId]", params: {storeId: store.id}})}
-        />
+      <PromotionCards promotions={rows.first} seconds={cardSeconds}/>
+      {rails.map(({store, products}, index) => (
+        <Fragment key={store.id}>
+          <ProductRail
+            title={`From ${store.name}`}
+            products={products}
+            action="See all"
+            onPress={() => router.push({pathname: "/store/[storeId]", params: {storeId: store.id}})}
+          />
+          <PromotionCards promotions={rows.between.get(index) ?? []} seconds={cardSeconds}/>
+        </Fragment>
       ))}
+      {/* Not before the stores' products are there, or they would jump down. */}
+      {catalogs && rows.last.map((row) => <PromotionCards key={row[0].id} promotions={row} seconds={cardSeconds}/>)}
       {far.length ? (
         <View>
           <Heading title="Farther away" action="See all" onPress={() => router.push("/stores")}/>

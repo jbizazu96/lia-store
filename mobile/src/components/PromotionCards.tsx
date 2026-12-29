@@ -15,40 +15,69 @@ import Animated, {
   useSharedValue,
   withRepeat,
   withTiming,
+  type SharedValue,
 } from "react-native-reanimated";
 import Svg, {Circle, Defs, LinearGradient, Rect, Stop} from "react-native-svg";
 import {PromotionArt} from "@/components/PromotionArt";
 import {Text} from "@/components/Text";
+import {useAutoSlide} from "@/hooks/useAutoSlide";
 import {colors, GUTTER} from "@/theme";
 import {linkTarget} from "@/utils/links";
 
-const GAP = 12;
+/* As wide as the page's edge, so a card that left is fully out of view. */
+const GAP = GUTTER;
+/* A little of the next card shows. */
+const PEEK = 26;
 
-/* The admin's promotions: one across the page, or several to swipe through. */
-export function PromotionCards({promotions}: {promotions: HomePromotion[]}) {
+interface PromotionCardsProps {
+  promotions: HomePromotion[];
+  seconds: number;
+}
+
+/* One row of the admin's promotions: one across the page, or several that take turns. */
+export function PromotionCards({promotions, seconds}: PromotionCardsProps) {
+  /* Another set of cards starts again from the first. */
+  return promotions.length ? <Row key={promotions.map(({id}) => id).join()} promotions={promotions} seconds={seconds}/> : null;
+}
+
+function Row({promotions, seconds}: PromotionCardsProps) {
   const {width} = useWindowDimensions();
+  const clock = useClock();
+  const count = promotions.length;
   const full = width - GUTTER * 2;
-  if (!promotions.length) return null;
-  if (promotions.length === 1) {
-    return <View style={styles.single}><PromotionCard promotion={promotions[0]} width={full}/></View>;
+  const card = full - PEEK;
+  const step = card + GAP;
+  const {list, scrollProps} = useAutoSlide(count, step, seconds * 1000);
+  if (count === 1) {
+    return <View style={styles.single}><PromotionCard promotion={promotions[0]} width={full} clock={clock}/></View>;
   }
-  /* A little narrower, so the next one shows. */
-  const card = full - 26;
+  /* The first card again at the end, with a little of the second beside it. */
+  const shown = [...promotions, promotions[0], promotions[1]];
   return (
     <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      snapToInterval={card + GAP}
+      ref={list}
+      {...scrollProps}
+      snapToInterval={step}
+      disableIntervalMomentum
       decelerationRate="fast"
-      contentContainerStyle={styles.several}
+      /* Ends exactly where the copy of the first card shows. */
+      contentContainerStyle={[styles.several, {width: count * step + width}]}
     >
-      {promotions.map((promotion) => <PromotionCard key={promotion.id} promotion={promotion} width={card}/>)}
+      {shown.map((promotion, index) => (
+        <View
+          key={index}
+          accessibilityElementsHidden={index >= count}
+          importantForAccessibility={index >= count ? "no-hide-descendants" : "auto"}
+        >
+          <PromotionCard promotion={promotion} width={card} clock={clock}/>
+        </View>
+      ))}
     </ScrollView>
   );
 }
 
-function PromotionCard({promotion, width}: {promotion: HomePromotion; width: number}) {
-  const router = useRouter();
+/* One for the whole row, so a card and its copy always look the same. */
+function useClock(): SharedValue<number> {
   const focused = useIsFocused();
   const still = useReducedMotion();
   const clock = useSharedValue(0);
@@ -60,6 +89,11 @@ function PromotionCard({promotion, width}: {promotion: HomePromotion; width: num
       clock.set(0);
     };
   }, [clock, focused, still]);
+  return clock;
+}
+
+function PromotionCard({promotion, width, clock}: {promotion: HomePromotion; width: number; clock: SharedValue<number>}) {
+  const router = useRouter();
   /* A light that passes over the button. */
   const shine = useAnimatedStyle(() => ({
     transform: [{translateX: interpolate(clock.get(), [0.78, 0.98], [-60, 260], Extrapolation.CLAMP)}, {rotate: "18deg"}],
@@ -110,8 +144,9 @@ function PromotionCard({promotion, width}: {promotion: HomePromotion; width: num
 
 const styles = StyleSheet.create({
   single: {paddingHorizontal: GUTTER},
-  several: {gap: GAP, paddingHorizontal: GUTTER},
+  several: {gap: GAP, paddingLeft: GUTTER},
   card: {
+    flexGrow: 1,
     minHeight: 172,
     flexDirection: "row",
     alignItems: "center",

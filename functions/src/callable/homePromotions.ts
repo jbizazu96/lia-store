@@ -33,6 +33,10 @@ type PromotionPicture = typeof PICTURES[number];
 const THEME_PICTURES: Record<PromotionTheme, PromotionPicture> = {orange: "delivery", green: "discount", blue: "gift", purple: "discount"};
 /* The same as MOST_PROMOTION_STORES in shared/types/homePromotion.ts. */
 const MOST_STORES = 50;
+/* The same as in shared/types/homePromotion.ts; a test compares them. */
+const DEFAULT_LAYOUT = {cardSeconds: 4, cardsPerRow: 3};
+const LAYOUT_LIMITS = {cardSeconds: [2, 10], cardsPerRow: [1, 6]};
+const layoutSettings = () => db.collection("settings").doc("homePromotions");
 const topCard = () => db.collection("settings").doc("homeTopCard");
 
 function text(value: unknown, maximum: number): string {
@@ -105,14 +109,42 @@ function toClient(id: string, data: Record<string, unknown>) {
   };
 }
 
+function layoutNumber(value: unknown, name: keyof typeof DEFAULT_LAYOUT): number | null {
+  const [least, most] = LAYOUT_LIMITS[name];
+  return Number.isInteger(value) && Number(value) >= least && Number(value) <= most ? Number(value) : null;
+}
+
+function layoutOf(data: Record<string, unknown> | undefined) {
+  return {
+    cardSeconds: layoutNumber(data?.cardSeconds, "cardSeconds") ?? DEFAULT_LAYOUT.cardSeconds,
+    cardsPerRow: layoutNumber(data?.cardsPerRow, "cardsPerRow") ?? DEFAULT_LAYOUT.cardsPerRow,
+  };
+}
+
 function hiddenStoreIds(data: Record<string, unknown> | undefined): string[] {
   return Array.isArray(data?.hiddenStoreIds) ? data.hiddenStoreIds.filter((id): id is string => typeof id === "string") : [];
 }
 
 export const getAdminHomePromotions = onCall({region: "us-central1"}, async (request) => {
   await requireAdminPermission(request, "promotions");
-  const snapshots = await db.collection("homePromotions").orderBy("position").limit(100).get();
-  return {promotions: snapshots.docs.map((item) => toClient(item.id, item.data()))};
+  const [snapshots, layout] = await Promise.all([
+    db.collection("homePromotions").orderBy("position").limit(100).get(),
+    layoutSettings().get(),
+  ]);
+  return {promotions: snapshots.docs.map((item) => toClient(item.id, item.data())), layout: layoutOf(layout.data())};
+});
+
+/* How fast the cards take turns, and how many go in a row. */
+export const saveAdminHomePromotionLayout = onCall({region: "us-central1"}, async (request) => {
+  const administrator = await requireAdminPermission(request, "promotions", "write");
+  const input = (request.data ?? {}) as Record<string, unknown>;
+  const cardSeconds = layoutNumber(input.cardSeconds, "cardSeconds");
+  const cardsPerRow = layoutNumber(input.cardsPerRow, "cardsPerRow");
+  if (cardSeconds === null || cardsPerRow === null) throw new HttpsError("invalid-argument", "Choose the speed and how many cards go in a row.");
+  await layoutSettings().set({cardSeconds, cardsPerRow, updatedAt: FieldValue.serverTimestamp(), updatedBy: administrator.uid}, {merge: true});
+  await announceHomeChange();
+  await writeAdminAuditLog(administrator, {action: "home_promotion_layout.updated", targetType: "settings", targetId: "homePromotions", details: {cardSeconds, cardsPerRow}});
+  return {success: true};
 });
 
 export const saveAdminHomePromotion = onCall({region: "us-central1"}, async (request) => {
@@ -174,13 +206,14 @@ export const saveAdminHomeTopCard = onCall({region: "us-central1"}, async (reque
 });
 
 export const getCustomerHomePromotions = onCall({region: "us-central1"}, async (request) => {
-  const [snapshots, card] = await Promise.all([
+  const [snapshots, card, layout] = await Promise.all([
     db.collection("homePromotions").orderBy("position").limit(100).get(),
     topCard().get(),
+    layoutSettings().get(),
   ]);
   const live = snapshots.docs.map((item) => toClient(item.id, item.data())).filter((promotion) => isShowing(promotion));
   /* Someone signed out may be new. */
   const newCustomer = !request.auth || !live.some((promotion) => promotion.firstOrderOnly) || await isFirstOrder(request.auth.uid);
   const promotions = live.filter((promotion) => newCustomer || !promotion.firstOrderOnly).slice(0, 30);
-  return {promotions, hiddenStoreIds: hiddenStoreIds(card.data())};
+  return {promotions, promotionLayout: layoutOf(layout.data()), hiddenStoreIds: hiddenStoreIds(card.data())};
 });

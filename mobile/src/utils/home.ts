@@ -92,6 +92,23 @@ export function storePictures(store: Store, categories: StoreCategory[]): string
     .slice(0, STORE_PICTURES);
 }
 
+/* A row of promotions comes after this many stores' products. */
+const STORES_BETWEEN = 2;
+
+/*
+ * Where the promotions go on Home: the first row below the nearest stores,
+ * the next ones between the stores' products, and what is left before the
+ * stores that are farther away.
+ */
+export function promotionRows(promotions: HomePromotion[], perRow: number, stores: number) {
+  const rows = Array.from({length: Math.ceil(promotions.length / perRow)}, (_, row) => promotions.slice(row * perRow, (row + 1) * perRow));
+  const between = new Map<number, HomePromotion[]>();
+  for (let store = STORES_BETWEEN; store <= stores && between.size + 1 < rows.length; store += STORES_BETWEEN) {
+    between.set(store - 1, rows[between.size + 1]);
+  }
+  return {first: rows[0] ?? [], between, last: rows.slice(between.size + 1)};
+}
+
 const endOf = ({endsAt}: HomePromotion) => endsAt ? Date.parse(endsAt) : Infinity;
 
 export const notEnded = (promotions: HomePromotion[], now: number) => promotions.filter((promotion) => endOf(promotion) > now);

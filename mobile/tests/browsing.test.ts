@@ -13,7 +13,7 @@ import type {MenuOptionGroup} from "@shared/types/optionGroup";
 import type {Product} from "@shared/types/product";
 import type {Store} from "@shared/types/store";
 import {normalizeSearchTerm} from "@shared/utils/searchTerm";
-import {homeCategories, nextEnd, notEnded, storeHighlights, storePicks, storePictures} from "@/utils/home";
+import {homeCategories, nextEnd, notEnded, promotionRows, storeHighlights, storePicks, storePictures} from "@/utils/home";
 import {linkTarget} from "@/utils/links";
 import {menuSections} from "@/utils/restaurant";
 import {sortStores, splitStores, stockNote, storeHours, storeTypeLabel} from "@/utils/stores";
@@ -208,6 +208,22 @@ describe("Home", () => {
     expect(hours("00:00", "23:59")).toBe("Open until 11:59 PM");
     expect(hours("00:00", "23:59", true)).toBe("Closed today");
     expect(storeHours({isOpen: false})).toBe("Closed");
+  });
+});
+
+describe("where promotions go on Home", () => {
+  const promotions = ["a", "b", "c", "d", "e", "f", "g"].map((id) => ({id})) as Parameters<typeof promotionRows>[0];
+  const placed = (count: number, perRow: number, stores: number) => {
+    const {first, between, last} = promotionRows(promotions.slice(0, count), perRow, stores);
+    const names = (row: typeof first) => row.map(({id}) => id).join("");
+    return {first: names(first), between: [...between].map(([store, row]) => `${store}:${names(row)}`), last: last.map(names)};
+  };
+  it("fills a row, then goes lower on the page", () => {
+    expect(placed(0, 3, 5)).toEqual({first: "", between: [], last: []});
+    expect(placed(3, 3, 5)).toEqual({first: "abc", between: [], last: []});
+    expect(placed(7, 3, 5)).toEqual({first: "abc", between: ["1:def", "3:g"], last: []});
+    expect(placed(7, 2, 3)).toEqual({first: "ab", between: ["1:cd"], last: ["ef", "g"]});
+    expect(placed(4, 3, 1)).toEqual({first: "abc", between: [], last: ["d"]});
   });
 });
 

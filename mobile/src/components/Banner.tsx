@@ -1,11 +1,10 @@
 import {Image} from "expo-image";
 import {useRouter, type Href} from "expo-router";
-import {useIsFocused} from "expo-router/react-navigation";
-import {useEffect, useRef, useState, type ComponentRef} from "react";
-import {AccessibilityInfo, Pressable, ScrollView, StyleSheet, useWindowDimensions, View} from "react-native";
+import {Pressable, ScrollView, StyleSheet, useWindowDimensions, View} from "react-native";
 import Svg from "react-native-svg";
 import {RoadLines, RoadStop} from "@/components/Road";
 import {Text} from "@/components/Text";
+import {useAutoSlide} from "@/hooks/useAutoSlide";
 import {colors, GUTTER} from "@/theme";
 
 export interface Slide {
@@ -25,8 +24,6 @@ export const BANNER_HEIGHT = 258;
 const HEIGHT = BANNER_HEIGHT;
 const PLATE = 208;
 const SLIDE_MS = 3000;
-/* Longer than the phone needs to move to the next slide. */
-const MOVE_MS = 700;
 
 /*
  * The orange top of Home. The LIA road runs from the store to the picture
@@ -61,66 +58,20 @@ export function Banner({slides}: {slides: Slide[][] | undefined}) {
 
 function Slides({slides, width}: {slides: Slide[][]; width: number}) {
   const router = useRouter();
-  const focused = useIsFocused();
-  const list = useRef<ComponentRef<typeof ScrollView>>(null);
-  const offset = useRef(0);
-  const dragging = useRef(false);
-  const settling = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(settling.current), []);
-  const [position, setPosition] = useState(0);
-  const [round, setRound] = useState(0);
-  const [touched, setTouched] = useState(false);
-  const still = useStillScreen();
+  const {list, position, round, atCopy, scrollProps} = useAutoSlide(slides.length, width, SLIDE_MS);
   const several = slides.length > 1;
-  /* The first slide again at the end, so the last one also moves forward. */
-  const atCopy = position === slides.length;
   const version = (versions: Slide[], turn: number) => versions[turn % versions.length];
   /* Slides only change while out of view: the first one while its copy shows, the copy after that. */
   const shown = slides.map((versions, index) => version(versions, index === 0 && atCopy ? round + 1 : round));
   if (several) shown.push(version(slides[0], position === 0 ? round : round + 1));
-  /* Going from the copy back to the first can't be seen, so it always happens. */
-  const moving = several && !touched && (atCopy || (focused && !still));
-
-  useEffect(() => {
-    if (!moving) return;
-    const timer = setTimeout(() => {
-      const next = atCopy ? 0 : position + 1;
-      list.current?.scrollTo({x: next * width, animated: !atCopy});
-      setPosition(next);
-      if (atCopy) setRound((current) => current + 1);
-    }, atCopy ? MOVE_MS : SLIDE_MS);
-    return () => clearTimeout(timer);
-  }, [atCopy, moving, position, width]);
-
-  const release = () => { if (!dragging.current) setTouched(false); };
-
-  /* Goes on from where a customer's own swipe ended. */
-  function settle() {
-    dragging.current = false;
-    setPosition(Math.round(offset.current / width));
-    setTouched(false);
-  }
 
   return (
     <>
       <ScrollView
         ref={list}
-        horizontal
+        {...scrollProps}
         pagingEnabled
         scrollEnabled={several}
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={16}
-        onScroll={({nativeEvent}) => { offset.current = nativeEvent.contentOffset.x; }}
-        onTouchStart={() => setTouched(true)}
-        onTouchEnd={release}
-        /* The page started scrolling instead. */
-        onTouchCancel={release}
-        onScrollBeginDrag={() => {
-          clearTimeout(settling.current);
-          dragging.current = true;
-          setTouched(true);
-        }}
-        onScrollEndDrag={() => { settling.current = setTimeout(settle, MOVE_MS); }}
       >
         {shown.map(({id, title, subtitle, action, target, imageUrl, isDish, price}, index) => (
           <Pressable
@@ -163,22 +114,6 @@ function Slides({slides, width}: {slides: Slide[][]; width: number}) {
       ) : null}
     </>
   );
-}
-
-/* True for people who asked their phone for less motion or use a screen reader. */
-function useStillScreen(): boolean {
-  const [reduced, setReduced] = useState(false);
-  const [reading, setReading] = useState(false);
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setReduced);
-    void AccessibilityInfo.isScreenReaderEnabled().then(setReading);
-    const subscriptions = [
-      AccessibilityInfo.addEventListener("reduceMotionChanged", setReduced),
-      AccessibilityInfo.addEventListener("screenReaderChanged", setReading),
-    ];
-    return () => subscriptions.forEach((subscription) => subscription.remove());
-  }, []);
-  return reduced || reading;
 }
 
 const styles = StyleSheet.create({

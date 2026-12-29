@@ -1,15 +1,16 @@
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
-import type {HomePromotion} from "@/types/homePromotion";
+import {DEFAULT_PROMOTION_LAYOUT, type HomePromotion, type HomePromotionLayout} from "@/types/homePromotion";
 
 export interface LoadedBanners {
   banners: HomePromotion[];
+  layout: HomePromotionLayout;
   /** When they were loaded, to tell which ones customers see. */
   loadedAt: number;
 }
 
 export async function getHomeBanners(): Promise<LoadedBanners> {
-  const {promotions} = await adminWorkspaceClientService.getHomePromotions();
-  return {banners: promotions, loadedAt: Date.now()};
+  const {promotions, layout = DEFAULT_PROMOTION_LAYOUT} = await adminWorkspaceClientService.getHomePromotions();
+  return {banners: promotions, layout, loadedAt: Date.now()};
 }
 
 export async function getTopCardStores() {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
 import {ArrowDown, ArrowUp, ChevronRight, Megaphone, Plus, Store} from "lucide-react";
 import {BANNER_STATUS, bannerBackground, BannerPicture, BannerStatusBadge} from "@/components/admin/promotions/BannerParts";
+import {PromotionLayoutCard} from "@/components/admin/promotions/PromotionLayoutCard";
 import {focusRing} from "@/components/store/StoreFormFields";
 import {StorePagination} from "@/components/store/StorePagination";
 import {FilterTabs} from "@/components/workspace/FilterTabs";
@@ -79,8 +80,18 @@ export function AdminBannersView() {
 
       <div>
         <h2 className="text-lg font-semibold text-slate-900">Promotions</h2>
-        <p className="mt-0.5 text-sm text-slate-500">Colorful cards below “Stores near you”, in this order</p>
+        <p className="mt-0.5 text-sm text-slate-500">Colorful cards on Home, in this order. They start below “Stores near you”.</p>
       </div>
+
+      {loaded && (
+        <PromotionLayoutCard
+          key={`${loaded.layout.cardSeconds}-${loaded.layout.cardsPerRow}`}
+          saved={loaded.layout}
+          live={banners.filter((banner) => statusOf(banner) === "live").length}
+          writable={writable}
+          onSaved={reload}
+        />
+      )}
 
       {failed && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
