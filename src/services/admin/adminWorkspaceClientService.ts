@@ -9,9 +9,7 @@
 */
 
 import type {StoreKind} from "@/config/storeKinds";
-import {
-  httpsCallable,
-} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 import {ref, uploadBytesResumable} from "firebase/storage";
 import {
   functions, storage,
@@ -273,12 +271,6 @@ export const adminWorkspaceClientService = {
 
   setStoreKind: (storeId: string, storeKind: StoreKind, reason: string) =>
     call<{success: boolean; storeKind: StoreKind}>("setAdminStoreKind", {storeId, storeKind, reason}),
-
-  backfillStoreKinds: (cursor?: string) =>
-    call<{updated: number; unchanged: number; nextCursor: string | null}>(
-      "backfillAdminStoreKinds",
-      cursor ? {cursor} : undefined,
-    ),
 
   setDriverApproval: (driverId: string, isApproved: boolean) =>
     call<{success: boolean}>("setAdminDriverApproval", {driverId, isApproved}),

@@ -1,5 +1,5 @@
 import {Capacitor} from "@capacitor/core";
-import {httpsCallable} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 import {functions} from "@/lib/firebase";
 import {recordNativeClientIssue} from "@/services/monitoring/nativeCrashReporter";
 

@@ -16,7 +16,7 @@ import {
   doc,
   onSnapshot,
 } from "firebase/firestore";
-import {httpsCallable} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 import {
   db, functions,
 } from "@/lib/firebase";

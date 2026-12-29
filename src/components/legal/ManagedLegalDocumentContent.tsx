@@ -1,7 +1,7 @@
 "use client";
 
 import {useEffect, useState} from "react";
-import {httpsCallable} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 import {functions} from "@/lib/firebase";
 import {LegalDates} from "./LegalDates";
 import {LegalText} from "./LegalText";

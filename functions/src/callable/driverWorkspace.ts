@@ -304,15 +304,6 @@ export const getDriverWorkspacePayments = onCall({ region: "us-central1" }, asyn
   return { payments, totals, nextCursor: payments.length === pageSize ? payments.at(-1)?.id ?? null : null };
 });
 
-export const markDriverWorkspaceNotificationRead = onCall({ region: "us-central1" }, async (request) => {
-  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to update notifications.");
-  const notificationId = valueString(isRecord(request.data) ? request.data.notificationId : "");
-  if (!notificationId || notificationId.includes("/")) throw new HttpsError("invalid-argument", "A valid notification is required.");
-  await requireDriver(request.auth.uid);
-  await db.collection("users").doc(request.auth.uid).collection("notifications").doc(notificationId).update({ read: true, updatedAt: FieldValue.serverTimestamp() });
-  return { success: true };
-});
-
 export const submitDriverDocumentReplacement = onCall({ region: "us-central1" }, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to update documents.");
   const input = isRecord(request.data) ? request.data : {};

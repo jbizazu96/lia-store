@@ -22,9 +22,7 @@ import {
   type DocumentData,
 } from "firebase/firestore";
 
-import {
-  httpsCallable,
-} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 
 import {
   db,

@@ -20,9 +20,7 @@ import {
   ref,
   uploadBytes,
 } from "firebase/storage";
-import {
-  httpsCallable,
-} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 
 export type DriverImageField =
   | "profile-photo"

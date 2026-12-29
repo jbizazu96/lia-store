@@ -4,6 +4,8 @@ import {getAuth} from "@react-native-firebase/auth";
 import {getFirestore} from "@react-native-firebase/firestore";
 import {getFunctions, httpsCallable} from "@react-native-firebase/functions";
 
+import {functionCall} from "@shared/config/functionGroups";
+
 /*
  * LIA's database is named "default". Firebase's usual one is "(default)",
  * with brackets, and is a different database. Always import `db` from here.
@@ -35,9 +37,10 @@ export const db = getFirestore(app, FIRESTORE_DATABASE_ID);
 
 const functions = getFunctions(app, "us-central1");
 
-/* Call a LIA Cloud Function. */
+/* Call a LIA Cloud Function by its own name, also when it is published in a group. */
 export async function callFunction<Result>(name: string, data: unknown = {}): Promise<Result> {
-  const result = await httpsCallable<unknown, Result>(functions, name)(data);
+  const call = functionCall(name, data);
+  const result = await httpsCallable<unknown, Result>(functions, call.name)(call.data);
   return result.data;
 }
 

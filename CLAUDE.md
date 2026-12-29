@@ -91,7 +91,10 @@ There were 310; the goal is about 90. **Step 1 is done and published (2026-12-29
 - One function reacts to each kind of document (`functions/src/triggers/documentChanges.ts`); one failing task doesn't stop the others. Add new reactions there, not as new functions. Settlements, refunds, Shipday approval and picture deletion keep their own.
 - Timers: `dailyCleanup`, `hourlyReminders`, `syncShipday`. Money timers stay apart.
 - Approved account deletions run once a week, Monday at 5 AM Chicago time (the owner's choice), and so do their retries.
-- Next: with step 8 delete `getCustomerOrderMetrics`, `customerOrderMetricsSync`, `getCustomerFavoriteStores`, `getCustomerTermsStatus`, `saveCustomerRecentSearch`; delete `backfillAdminStoreKinds` after the admin redesign, and `markDriverWorkspaceNotificationRead` once the driver bell uses `notificationService.markAsRead`. Then combine the admin functions by section, then store, driver and customer ones. Each action keeps its own permission check, and old names go only after the website and app stop calling them.
+- **Step 2 is published (2026-12-29): 95.** 205 callables are published as 36 groups, such as `adminOrders`. The code of each callable, with its own permission check, is unchanged; `functions/src/callable/groups.ts` lists the groups and `shared/config/functionGroups.ts` tells the website and app which group to call. Checkout, sign-in, order status and public ones stay single.
+- To add a callable: write it as usual, then add its name to a group in both files. Call it by its own name with `httpsCallable` from `@/lib/serverFunctions` (website) or `callFunction` (app). Deploy the group's name.
+- When a callable moves to another group: deploy the group, release the website, then delete the old function. Don't call hundreds of functions at once to test them; Google answers "Rate exceeded".
+- With step 8 delete `getCustomerOrderMetrics`, `customerOrderMetricsSync`, `getCustomerFavoriteStores`, `getCustomerTermsStatus` and `saveCustomerRecentSearch`: 90.
 
 ## Things that are easy to get wrong
 

@@ -1,5 +1,5 @@
 /* Customer refund claims are callable-only; no browser payment writes. */
-import {httpsCallable} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 import {ref, uploadBytes} from "firebase/storage";
 import {auth, functions, storage} from "@/lib/firebase";
 

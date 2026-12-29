@@ -12,9 +12,7 @@
 import {
   functions,
 } from "@/lib/firebase";
-import {
-  httpsCallable,
-} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 import {loadCached, writeCached} from "@/services/cache/clientDataCache";
 
 async function call<T>(

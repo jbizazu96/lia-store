@@ -25,10 +25,8 @@
 | Those responsibilities remain on Firebase Functions and Stripe.
 */
 
-import {
-  getFunctions,
-  httpsCallable,
-} from "firebase/functions";
+import {getFunctions} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 
 import type {
   CheckoutPaymentAddressInput,

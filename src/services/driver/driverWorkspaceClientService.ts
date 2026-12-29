@@ -8,9 +8,7 @@
 |
 */
 
-import {
-  httpsCallable,
-} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 import {
   functions,
 } from "@/lib/firebase";
@@ -25,7 +23,6 @@ import type {
   DriverProfile,
   DriverWorkspaceSummary,
 } from "@/types/driverWorkspace";
-import {publishNotificationMutation} from "@/services/notification/notificationSync";
 
 export class DriverWorkspaceClientError extends Error {
   constructor(
@@ -113,12 +110,6 @@ export const driverWorkspaceClientService = {
     }>("getDriverWorkspacePayments", options),
     { ttlMs: 30_000 },
   ),
-
-  markNotificationRead: async (notificationId: string) => {
-    const result = await call("markDriverWorkspaceNotificationRead", {notificationId});
-    publishNotificationMutation({workspace: "driver", action: "read-one", notificationId});
-    return result;
-  },
 
   submitDocumentReplacement: async (input: {
     field:

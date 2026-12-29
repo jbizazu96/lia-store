@@ -14,9 +14,7 @@ import {
   signOut,
 } from "firebase/auth";
 
-import {
-  httpsCallable,
-} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 
 import {
   auth,

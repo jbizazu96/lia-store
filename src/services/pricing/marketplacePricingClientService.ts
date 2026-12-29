@@ -1,4 +1,4 @@
-import {httpsCallable} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 import {auth, functions} from "@/lib/firebase";
 import {loadCached} from "@/services/cache/clientDataCache";
 import {normalizeOrderDeliveryPolicy, type OrderDeliveryPolicy} from "../../../shared/delivery/orderDeliveryPolicy";

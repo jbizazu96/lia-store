@@ -119,6 +119,19 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/lib/serverFunctions.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        paths: [{
+          name: "firebase/functions",
+          importNames: ["httpsCallable"],
+          message: "Use httpsCallable from @/lib/serverFunctions, which knows the function groups.",
+        }],
+      }],
+    },
+  },
 ]);
 
 export default eslintConfig;

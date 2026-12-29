@@ -3,7 +3,7 @@
 import {useEffect, useState, type FormEvent, type ReactNode} from "react";
 import {createPortal} from "react-dom";
 import {CheckCircle2, LoaderCircle, MessageCircleQuestion} from "lucide-react";
-import {httpsCallable} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 import {StoreDialog} from "@/components/store/StoreDialog";
 import {FormField, inputClass} from "@/components/store/StoreFormFields";
 import {functions} from "@/lib/firebase";

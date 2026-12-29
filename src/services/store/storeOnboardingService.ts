@@ -12,9 +12,7 @@
 |
 */
 
-import {
-  httpsCallable,
-} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 import {
   auth,
   functions,

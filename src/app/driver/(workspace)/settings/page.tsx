@@ -13,7 +13,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BadgeDollarSign, Camera, FileUp, HelpCircle, ShieldCheck, Trash2, UserRound } from "lucide-react";
-import { httpsCallable } from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 import { auth, functions } from "@/lib/firebase";
 import { PageContentSkeleton } from "@/components/ui/PageContentSkeleton";
 import { DriverDocumentReplaceModal } from "@/components/driver/DriverDocumentReplaceModal";

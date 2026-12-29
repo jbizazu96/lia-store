@@ -11,7 +11,7 @@
 |
 */
 
-import { httpsCallable } from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 import { functions } from "@/lib/firebase";
 import { mapDriverOnboardingDraft } from "@/mappers/driverOnboardingMapper";
 import { driverImageService, type DriverImageField } from "./driverImageService";

@@ -2,7 +2,7 @@
 
 import {useState} from "react";
 import {useRouter} from "next/navigation";
-import {httpsCallable} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 import {StoreDialog} from "@/components/store/StoreDialog";
 import {FormCard, focusRing} from "@/components/store/StoreFormFields";
 import {useStoreWording} from "@/hooks/useStoreWording";

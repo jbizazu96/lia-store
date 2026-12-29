@@ -13,9 +13,7 @@ import {
   auth,
   functions,
 } from "@/lib/firebase";
-import {
-  httpsCallable,
-} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 
 import type {
   CartItem,

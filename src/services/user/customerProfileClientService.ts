@@ -15,9 +15,7 @@ import {
   functions,
   storage,
 } from "@/lib/firebase";
-import {
-  httpsCallable,
-} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 import {
   ref,
   uploadBytes,

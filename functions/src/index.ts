@@ -3,16 +3,50 @@ import Stripe from "stripe";
 
 export {deliverQueuedEmail, retryQueuedEmails} from "./email/resendEmailDelivery";
 export {resendEmailWebhook} from "./email/resendWebhook";
-export {requestPasswordResetEmail, requestVerificationEmail, requestVerificationEmailByAddress} from "./callable/authEmail";
 
+/* Most callables are published in groups; see callable/groups.ts. */
+export {
+  adminSettings,
+  adminZones,
+  adminCatalog,
+  adminMaintenance,
+  adminApplications,
+  adminContracts,
+  adminImages,
+  adminNotifications,
+  adminTeam,
+  adminDeletions,
+  adminReports,
+  adminOperations,
+  adminOrders,
+  adminCustomers,
+  adminPromotions,
+  adminLegal,
+  adminSupport,
+  storeOnboarding,
+  stripeAccount,
+  storeStaff,
+  storeReports,
+  storeOrders,
+  storeSettings,
+  storeProducts,
+  storeGallery,
+  driverOnboarding,
+  driverWorkspace,
+  customerProfile,
+  customerCart,
+  customerProducts,
+  orderHelp,
+  pickupCode,
+  accountEmail,
+  accountDeletion,
+  notificationDevice,
+  supportRequest,
+} from "./callable/groups";
 import {
   defineSecret,
 } from "firebase-functions/params";
 import { accountDeletionScheduler } from "./accountDeletion/accountDeletionScheduler";
-import {
-  cancelAccountDeletion,
-  requestAccountDeletion,
-} from "./callable/requestAccountDeletion";
 import {
   initializeUserProfile,
 } from "./callable/initializeUserProfile";
@@ -28,270 +62,25 @@ import {
   prepareCheckoutPayment,
 } from "./payment/checkout/prepareCheckoutPayment";
 export {estimateCheckoutTax} from "./payment/tax/estimateCheckoutTax";
-export {getCustomerPickupCode, completeCustomerPickup} from "./orders/pickupFulfillmentService";
 import {
   getStoreDeliveryRoutes,
 } from "./delivery/getStoreDeliveryRoutes";
-export {
-  createDriverStripeOnboardingLink,
-  createOrRetrieveDriverStripeAccount,
-  getDriverStripeAccountStatus,
-} from "./callable/driverStripeConnect";
-export {
-  completeDriverOnboarding,
-  getDriverOnboardingDraft,
-  prepareDriverImageUpload,
-  saveDriverAddressAndServiceArea,
-  saveDriverAgreement,
-  saveDriverDocuments,
-  saveDriverPersonalInformation,
-  saveDriverVehicleInformation,
-} from "./callable/driverOnboarding";
-export {
-  getDriverWorkspaceEntry,
-  reopenRejectedDriverApplication,
-  getDriverWorkspaceSummary,
-  getDriverWorkspacePayments,
-  markDriverWorkspaceNotificationRead,
-  submitDriverDocumentReplacement,
-  updateDriverWorkspaceProfile,
-} from "./callable/driverWorkspace";
-export {
-  getAdminWorkspaceEntry,
-  getAdminWorkspaceOverview,
-  getAdminStoreApplications,
-  getAdminDriverApplications,
-  getAdminStoreApplication,
-  getAdminDriverApplication,
-  decideAdminApplicationDocument,
-  decideAdminApplication,
-  setAdminDriverApprovedRadius,
-  setAdminStoreApproval,
-  setAdminDriverApproval,
-  setAdminStoreSuspension,
-  setAdminDriverSuspension,
-  activateAdminStore,
-  setAdminStoreKind,
-  backfillAdminStoreKinds,
-} from "./callable/adminWorkspace";
-export {
-  addAdminDeliveryZoneCity,
-  backfillAdminDeliveryZoneAssignments,
-  createAdminDeliveryZone,
-  deleteAdminDeliveryZone,
-  getAdminDeliveryZonePricing,
-  getAdminDeliveryZones,
-  removeAdminDeliveryZoneCity,
-  resetAdminDeliveryZonePricing,
-  saveAdminDeliveryZonePricing,
-  setAdminAccountZoneAssignment,
-  updateAdminDeliveryZone,
-} from "./callable/adminDeliveryZones";
-export {
-  clearAdminNotifications,
-  getAdminNotifications,
-  markAdminNotificationRead,
-  markAllAdminNotificationsRead,
-} from "./callable/adminNotifications";
-export {
-  createAdminUser,
-  deleteAdminUser,
-  getAdminUsers,
-  updateAdminUser,
-} from "./callable/adminUsers";
-export {
-  createStoreStaffUser,
-  deleteStoreStaffUser,
-  getStoreStaffUsers,
-  updateStoreStaffUser,
-} from "./callable/storeStaff";
-export {
-  createAdminProductSizeUnit,
-  createAdminProductCategory,
-  createAdminProductTaxClassification,
-  backfillAdminProductTaxClassifications,
-  deleteAdminProductTaxClassification,
-  deleteAdminProductSizeUnit,
-  getAdminProductCategories,
-  getAdminProductCatalogPolicy,
-  getAdminProductSizeUnits,
-  getAdminProductTaxClassifications,
-  getStoreProductSizeUnits,
-  getStoreProductTaxConfiguration,
-  importAdminProductCategories,
-  importAdminProductSizeUnits,
-  saveAdminProductCatalogPolicy,
-  updateAdminProductSizeUnit,
-  updateAdminProductCategory,
-  updateAdminProductTaxClassification,
-  uploadAdminProductCategoryIcon,
-} from "./callable/adminProductCategories";
-export {
-  decideAdminAccountDeletionRequest,
-  getAdminAccountDeletionRequest,
-  getAdminAccountDeletionRequests,
-  retryAdminAccountDeletionRequest,
-  reinstateAdminAccountDeletionRequest,
-} from "./callable/adminAccountDeletion";
-export {
-  getAdminOrder,
-  getAdminOrders,
-} from "./callable/adminOrderOperations";
-export {
-  getAdminFinanceOverview,
-  getAdminLiaFinanceReport,
-} from "./callable/adminFinancialOperations";
-export {
-  getAdminOperationsOverview,
-  retryAdminFailedJob,
-  searchAdminWorkspace,
-  runAdminDailyFinancialReconciliation,
-  getAdminDailyFinanceReports,
-  reconcileDailyFinances,
-  getAdminOperationalControls,
-  saveAdminOperationalControls,
-} from "./callable/adminOperations";
-export {
-  getAdminCommissionSettings,
-  getAdminMarketplacePricingPolicy,
-  saveAdminDefaultDriverCommission,
-  saveAdminMarketplacePricingPolicy,
-  saveAdminDefaultStoreCommission,
-  saveAdminStoreCommissionOverride,
-} from "./callable/adminCommissionSettings";
-export {
-  getAdminStoreApplicationPolicy,
-  saveAdminStoreApplicationPolicy,
-} from "./callable/adminStoreApplicationSettings";
-export {
-  getAdminDriverApplicationPolicy,
-  saveAdminDriverApplicationPolicy,
-} from "./callable/adminDriverApplicationSettings";
-export {
-  getAdminOrderDeliveryPolicy,
-  saveAdminOrderDeliveryPolicy,
-} from "./callable/adminOrderDeliverySettings";
-export {
-  decideAdminOrderZoneRequest,
-  getAdminCustomer,
-  getAdminCustomers,
-  setAdminCustomerSuspension,
-} from "./callable/adminCustomerManagement";
-export {
-  getAdminPlatformReport,
-} from "./callable/adminPlatformReports";
-export {
-  backfillAdminPlatformDailyReports,
-} from "./callable/adminPlatformReportBackfill";
-export {
-  getAdminAuditLogs,
-} from "./callable/adminAuditLogs";
-export {
-  reindexAdminCatalogSearch,
-} from "./callable/adminCatalogSearchReindex";
+export {reconcileDailyFinances} from "./callable/adminOperations";
 export {getMarketplacePricing} from "./callable/marketplacePricing";
 export {
   reportClientError,
 } from "./callable/clientErrorReports";
-export {
-  deleteAdminHomePromotion,
-  getAdminHomePromotions,
-  getCustomerHomePromotions,
-  saveAdminHomePromotion,
-} from "./callable/homePromotions";
+export {getCustomerHomePromotions} from "./callable/homePromotions";
 export {homePromotionCustomerNotifications} from "./triggers/homePromotionCustomerNotifications";
-export {
-  clearCustomerCart,
-  repeatCustomerOrder,
-  saveCustomerCart,
-} from "./callable/customerCart";
-export {
-  getCustomerStoreReview,
-  submitCustomerStoreReview,
-} from "./callable/customerStoreReviews";
-export {
-  getCustomerStoreProductPreview,
-  getCustomerStoreProducts,
-} from "./callable/customerStoreProducts";
-export {
-  getOwnedStoreProduct,
-  getOwnedStoreProducts,
-  getStoreInventoryAudit,
-  mutateStoreProduct,
-} from "./callable/storeProducts";
-export {getStoreOptionGroups, mutateStoreOptionGroup} from "./callable/storeOptionGroups";
-export {
-  failStoreProductGalleryImageUpload,
-  getOwnedStoreProductImages,
-  prepareStoreProductGalleryImage,
-} from "./callable/storeProductGallery";
-export {
-  beginCustomerProfileImageUpload,
-  deleteCustomerDefaultAddress,
-  getCustomerFavoriteStores,
-  getCustomerProfile,
-  saveCustomerRecentSearch,
-  saveCustomerDefaultAddress,
-  setCustomerStoreFavorite,
-  updateCustomerNotificationPreferences,
-  updateCustomerProfile,
-} from "./callable/customerProfile";
+export {getCustomerFavoriteStores, saveCustomerRecentSearch} from "./callable/customerProfile";
 export {
   getCurrentAccount,
 } from "./callable/currentAccount";
 export {getCustomerStartup} from "./callable/customerStartup";
 export {getCustomerOrderMetrics, customerOrderMetricsSync} from "./callable/customerOrderMetrics";
-export {acceptCustomerTerms, getCustomerTermsStatus} from "./callable/customerLegal";
-export {
-  archiveAdminLegalDocument,
-  createAdminLegalDocumentDraft,
-  deleteAdminLegalDocumentDraft,
-  getAdminLegalDocuments,
-  getPublicLegalDocument,
-  publishAdminLegalDocument,
-  updateAdminLegalDocumentDraft,
-} from "./callable/legalDocuments";
-export {
-  acceptStoreMerchantAgreement,
-  completeStoreOnboarding,
-  ensureStoreOnboardingDraft,
-  getStoreOnboardingDraft,
-  reopenRejectedStoreApplication,
-  saveStoreOnboardingBusinessInformation,
-  saveStoreOnboardingOwner,
-  saveStoreOnboardingSchedule,
-  saveStoreOnboardingStoreInformation,
-} from "./callable/storeOnboarding";
-export {
-  createOrRetrieveStoreStripeAccount,
-  createStoreStripeOnboardingLink,
-  getStoreStripeAccountStatus,
-} from "./callable/storeStripeConnect";
-export {
-  getStoreWorkspaceEntry,
-  getStoreWorkspaceDashboard,
-  getStoreWorkspaceFinancials,
-  getStoreWorkspaceAnalytics,
-  getStoreWorkspacePayouts,
-  getStoreWorkspaceOrder,
-  getStoreWorkspaceOrders,
-  getStoreWorkspaceSettings,
-  getStoreSettingsAudit,
-  saveStoreWorkspaceSchedule,
-  saveStoreWorkspaceSettings,
-} from "./callable/storeWorkspace";
-export {
-  uploadAdminStoreBrandingImage,
-} from "./callable/adminStoreBranding";
-export {
-  deleteAdminStoreContract,
-  finalizeAdminStoreContractUpload,
-  getAdminStoreContractPreview,
-  getAdminStoreContracts,
-  getStoreOwnerContractPreview,
-  getStoreOwnerContracts,
-  prepareAdminStoreContractUpload,
-} from "./callable/storeContracts";
+export {getCustomerTermsStatus} from "./callable/customerLegal";
+export {getPublicLegalDocument} from "./callable/legalDocuments";
+export {getStoreWorkspaceEntry} from "./callable/storeWorkspace";
 export {
   onAccountDeletionChange,
   onDriverChange,
@@ -505,55 +294,10 @@ export {
   deleteProductImages,
 } from "./images/deleteProductImages";
 export {
-  deleteProductGalleryImage,
-} from "./images/deleteProductGalleryImage";
-export {
   pollClaidImageJobs,
 } from "./claid/pollClaidImageJobs";
 export { driverApproved };
-export {
-  cancelAccountDeletion,
-  requestAccountDeletion,
-};
-export {
-  beginCustomerRefundClaimEvidenceUpload,
-  createCustomerRefundClaim,
-  getCustomerRefundClaim,
-} from "./callable/refundClaims";
-export {
-  decideAdminRefundClaim,
-  getAdminRefundClaim,
-  getAdminRefundClaims,
-} from "./callable/adminRefundClaims";
-export {
-  createCustomerOrderSupportRequest,
-  getCustomerOrderSupportRequest,
-} from "./callable/orderSupport";
-export {createCustomerOrderZoneRequest} from "./callable/orderZoneRequests";
-export {
-  getCustomerDeliveryProof,
-} from "./callable/customerDeliveryProof";
-export {
-  deactivateNotificationDevice,
-  getNotificationDeviceStatus,
-  registerNotificationDevice,
-  sendTestNotification,
-} from "./callable/notificationDevice";
 export {processUserNotificationBatch} from "./callable/userNotifications";
-export {
-  getAdminOrderSupportRequest,
-  respondAdminOrderSupportRequest,
-} from "./callable/adminOrderSupport";
-export {
-  createAccountSupportRequest,
-  createPublicSupportRequest,
-  getAdminAccountSupportRequests,
-  getAdminAccountSupportConversation,
-  respondAdminAccountSupportRequest,
-  assignAdminAccountSupportRequest,
-  getAdminSupportAssignees,
-  addAdminAccountSupportInternalNote,
-} from "./callable/accountSupport";
 export {accountSupportRequestCreated} from "./triggers/accountSupportNotifications";
 export {
   initializeUserProfile,

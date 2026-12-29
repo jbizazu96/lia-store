@@ -10,9 +10,7 @@
 */
 
 import type {StoreKind} from "@/config/storeKinds";
-import {
-  httpsCallable,
-} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 
 import {
   functions,

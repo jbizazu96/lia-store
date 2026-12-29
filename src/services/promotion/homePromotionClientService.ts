@@ -1,4 +1,4 @@
-import {httpsCallable} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 import {functions} from "@/lib/firebase";
 import type {HomePromotion} from "@/types/homePromotion";
 import {loadCached, writeCached} from "@/services/cache/clientDataCache";

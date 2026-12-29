@@ -9,10 +9,8 @@
 |
 */
 
-import {
-  getFunctions,
-  httpsCallable,
-} from "firebase/functions";
+import {getFunctions} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 import {
   readCached,
   writeCached,

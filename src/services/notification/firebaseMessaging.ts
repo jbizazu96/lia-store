@@ -13,7 +13,7 @@ import {
   onMessage,
   type Unsubscribe,
 } from "firebase/messaging";
-import { httpsCallable } from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 import { getFirebaseMessaging } from "@/lib/firebase";
 import {
   capacitorNotificationAdapter,

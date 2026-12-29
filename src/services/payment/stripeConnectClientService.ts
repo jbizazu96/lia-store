@@ -6,9 +6,7 @@
   Stripe secret key or trusted Store record.
 */
 
-import {
-  httpsCallable,
-} from "firebase/functions";
+import {httpsCallable} from "@/lib/serverFunctions";
 import {
   functions,
 } from "@/lib/firebase";
