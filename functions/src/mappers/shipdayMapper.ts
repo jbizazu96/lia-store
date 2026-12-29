@@ -27,6 +27,8 @@ interface ShipdayOrderInput {
   delivery: {instructions?: string | null};
   pricing: {
     deliveryFee: number;
+    /* Paid by LIA on a customer's first order. */
+    waivedDeliveryFee?: number;
     tax: number;
     tip: number;
     total: number;
@@ -57,7 +59,7 @@ export function mapOrderToShipday(rawOrder: Record<string, unknown>) {
       order.delivery.instructions ?? "",
 
     deliveryFee:
-      order.pricing.deliveryFee,
+      order.pricing.deliveryFee + (order.pricing.waivedDeliveryFee ?? 0),
 
     tax:
       order.pricing.tax,

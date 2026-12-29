@@ -52,6 +52,9 @@ export interface ProcessPaymentSettlementInput {
 
   driverStripeAccountId: string | null;
 
+  /* The customer's payment is too small to cover the driver as well. */
+  driverPaidFromLiaBalance?: boolean;
+
   /*
    * Original customer payment that funds both connected-account
    * transfers.
@@ -552,6 +555,9 @@ export const paymentSettlementProcessor = {
 
           currency:
             "usd",
+
+          fromLiaBalance:
+            input.driverPaidFromLiaBalance === true,
         }) : null;
 
       /*

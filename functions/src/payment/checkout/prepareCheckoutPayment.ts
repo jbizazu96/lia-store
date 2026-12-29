@@ -42,6 +42,11 @@
 */
 
 import {
+  claimFirstOrder,
+  hasFirstOrderFreeDelivery,
+} from "./firstOrderDelivery";
+
+import {
   defineSecret,
 } from "firebase-functions/params";
 
@@ -835,6 +840,8 @@ export const prepareCheckoutPayment =
               : marketplacePricingPolicy.defaultMinimumOrderCents,
         });
 
+        const firstOrderDelivery = await hasFirstOrderFreeDelivery(request.auth.uid);
+
         const pricingBeforeTax =
           calculatePaymentPricing({
             fulfillmentType: checkoutRequest.fulfillmentType,
@@ -859,6 +866,8 @@ export const prepareCheckoutPayment =
               marketplacePricingPolicy,
 
             authoritativeTaxAmount: 0,
+
+            waiveDeliveryFee: firstOrderDelivery,
           });
 
 
@@ -913,6 +922,7 @@ export const prepareCheckoutPayment =
             !isPickup && zoneDecision.zoneAccessType !== "customer_order_zone",
           policy: marketplacePricingPolicy,
           authoritativeTaxAmount: taxCalculation.taxAmount,
+          waiveDeliveryFee: firstOrderDelivery,
         });
 
         if (pricing.totalAmount !== taxCalculation.amountTotal) {
@@ -1066,6 +1076,14 @@ export const prepareCheckoutPayment =
               customer.uid,
               checkoutData.store.id
             );
+
+          if (firstOrderDelivery) {
+            await claimFirstOrder(stripe, customer.uid, {
+              orderId: reusableSession.orderId,
+              checkoutSessionId: reusableSession.sessionId,
+              paymentIntentId: paymentIntent.paymentIntentId,
+            });
+          }
 
           /*
             Create a fresh Customer Session each time checkout opens.
@@ -1351,6 +1369,14 @@ export const prepareCheckoutPayment =
           */
           paymentIntentAttached =
             true;
+
+        if (firstOrderDelivery) {
+          await claimFirstOrder(stripe, customer.uid, {
+            orderId: pendingOrder.orderId,
+            checkoutSessionId: newlyCreatedSessionId,
+            paymentIntentId: paymentIntent.paymentIntentId,
+          });
+        }
 
 
         /*

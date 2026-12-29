@@ -32,10 +32,14 @@ async function pricingRequest(storeIds: string[]): Promise<MarketplacePricingBoo
         batches.map((batch) => callable({storeIds: batch})),
       );
       const first = responses[0].data;
+      /* First order: with no minimum for free delivery, every page shows it as free, as checkout charges it. */
+      const shown = (policy: MarketplacePricingPolicy): MarketplacePricingPolicy =>
+        first.firstOrderFreeDelivery ? {...policy, freeDeliveryMinimumCents: 0} : policy;
       return {
-        policy: first.policy,
+        policy: shown(first.policy),
         orderDeliveryPolicy: normalizeOrderDeliveryPolicy(first.orderDeliveryPolicy),
-        byStoreId: Object.assign({}, ...responses.map((response) => response.data.byStoreId)),
+        byStoreId: Object.fromEntries(responses.flatMap((response) => Object.entries(response.data.byStoreId)
+          .map(([storeId, pricing]) => [storeId, {...pricing, policy: shown(pricing.policy)}]))),
       };
     },
     {ttlMs: 30_000},

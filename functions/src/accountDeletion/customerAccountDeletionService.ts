@@ -161,6 +161,7 @@ export const customerAccountDeletionService = {
       deleteQuery(db.collection("checkoutSessions").where("customerUid", "==", uid)),
       db.recursiveDelete(db.collection("users").doc(uid)),
       db.recursiveDelete(db.collection("carts").doc(uid)),
+      db.collection("firstOrderCheckouts").doc(uid).delete(),
       db.recursiveDelete(db.collection("addresses").doc(uid)),
     ]);
   },

@@ -32,7 +32,7 @@ export function describeStoreDelivery(
   );
   return {
     distanceMiles,
-    deliveryFee,
+    deliveryFee: pricing.firstOrderFreeDelivery ? 0 : deliveryFee,
     estimatedTime: getEstimatedTime(distanceMiles, pricing.orderDeliveryPolicy),
     canDeliver: (applicable?.decision?.allowed ?? true)
       && (isOrderZone || distanceMiles <= policy.maxRadiusMiles),

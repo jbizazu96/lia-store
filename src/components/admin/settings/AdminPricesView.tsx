@@ -25,6 +25,7 @@ const toValues = ({policy}: SavedPrices): SettingsValues => ({
   ...Object.fromEntries(PRICE_FIELDS.map((field) => [field, numberToText(policy[field], PRICE_RULES[field])])),
   peakSurchargeEnabled: policy.peakSurchargeEnabled === true,
   pickupEnabled: policy.pickupEnabled === true,
+  firstOrderFreeDelivery: policy.firstOrderFreeDelivery !== false,
 });
 
 function ExampleCard({values}: {values: SettingsValues}) {
@@ -70,6 +71,7 @@ export function AdminPricesView({zoneId}: {zoneId?: string}) {
       ...Object.fromEntries(PRICE_FIELDS.map((field) => [field, textToNumber(String(values[field]), PRICE_RULES[field])])),
       peakSurchargeEnabled: values.peakSurchargeEnabled === true,
       pickupEnabled: values.pickupEnabled === true,
+      ...(zoneId ? {} : {firstOrderFreeDelivery: values.firstOrderFreeDelivery === true}),
     };
     return zoneId ? adminWorkspaceClientService.saveDeliveryZonePricing(zoneId, policy) : adminWorkspaceClientService.saveMarketplacePricingPolicy(policy);
   };
@@ -125,6 +127,7 @@ export function AdminPricesView({zoneId}: {zoneId?: string}) {
                 {!zone && <NumberSetting form={form} name="maxRadiusMiles" hint="Customers can’t order from farther away." />}
               </div>
               {zone && <p className="text-sm text-slate-600">Stores here deliver up to {zone.maximumRouteMiles} miles. You can change that on the zone’s page.</p>}
+              {!zoneId && <SwitchSetting form={form} name="firstOrderFreeDelivery" label="Free delivery on a customer’s first order" note="In every zone. LIA pays the fee, and the driver earns the same." />}
               <SwitchSetting form={form} name="peakSurchargeEnabled" label="It’s a busy time" note="Adds the extra below to every delivery fee until you turn it off." />
               <div className="sm:max-w-[calc(50%-0.5rem)]"><NumberSetting form={form} name="peakSurchargeCents" /></div>
             </SettingsCard>

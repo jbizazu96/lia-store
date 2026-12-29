@@ -18,3 +18,7 @@ export function cached<T>(key: string, milliseconds: number, load: () => Promise
 export function forget(key: string): void {
   entries.delete(key);
 }
+
+export function forgetAll(prefix: string): void {
+  for (const key of entries.keys()) if (key.startsWith(prefix)) entries.delete(key);
+}

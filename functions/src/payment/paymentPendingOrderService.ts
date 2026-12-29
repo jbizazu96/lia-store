@@ -499,6 +499,16 @@ async function createPaymentPendingOrder(
           input.pricing
             .deliveryFeeAmount,
 
+        /* First order: LIA pays this fee, so the driver earns as usual. */
+        ...(input.pricing.waivedDeliveryFeeAmount > 0
+          ? {
+              waivedDeliveryFee:
+                centsToDollars(input.pricing.waivedDeliveryFeeAmount),
+              waivedDeliveryFeeAmount:
+                input.pricing.waivedDeliveryFeeAmount,
+            }
+          : {}),
+
         serviceFeeAmount:
           input.pricing
             .serviceFeeAmount,

@@ -30,6 +30,17 @@ describe("marketplace refund allocation", () => {
     expect(result).toMatchObject({totalAmount: 12_700, storeReversalAmount: 9_700, driverReversalAmount: 1_270, platformRevenueReductionAmount: 1_730});
   });
 
+  it("leaves the driver the delivery pay LIA covered on a first order", () => {
+    const result = calculatePaymentRefundAllocation({
+      ...input,
+      originalPayment: {
+        merchandiseAmount: 1_500, taxAmount: 100, deliveryFeeAmount: 0, serviceFeeAmount: 199, driverTipAmount: 300, totalAmount: 2_099,
+      },
+      allocationPolicy: {...input.allocationPolicy, driverMinimumPayCents: 500},
+    });
+    expect(result).toMatchObject({storeReversalAmount: 1_450, driverReversalAmount: 300, platformRevenueReductionAmount: 349});
+  });
+
   it("supports a component-specific partial refund", () => {
     const result = calculatePaymentRefundAllocation({
       ...input,

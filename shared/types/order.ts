@@ -127,6 +127,11 @@ export interface OrderPricing {
   deliveryFee: number;
 
   /*
+    The fee LIA paid instead of the customer, on a first order.
+  */
+  waivedDeliveryFee?: number;
+
+  /*
     Customer-facing platform fee retained by LIA.
 
     Current MVP defaults:

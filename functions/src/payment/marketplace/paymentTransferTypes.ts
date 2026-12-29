@@ -194,6 +194,18 @@ export interface MarketplacePaymentTransfer {
   stripeIdempotencyKey: string;
 
   /*
+   * Paid from LIA's Stripe balance because the customer's charge is too
+   * small, for example on a first order with free delivery.
+   */
+  fromLiaBalance?: boolean;
+
+  /*
+   * How often LIA's balance was too low. Stripe repeats its first answer for
+   * the same key, so each new try needs its own.
+   */
+  lowBalanceCount?: number;
+
+  /*
    * Number of Stripe processing attempts.
    */
   attemptCount: number;
@@ -244,4 +256,7 @@ export interface CreateMarketplacePaymentTransferInput {
   amount: number;
 
   currency: "usd";
+
+  /* Paid from LIA's Stripe balance, not from the customer's charge. */
+  fromLiaBalance?: boolean;
 }

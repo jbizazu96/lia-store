@@ -5,7 +5,7 @@ import {describeStoreDelivery, type StoreDelivery} from "@shared/delivery/storeD
 import type {MarketplacePricingBootstrap} from "@shared/types/marketplacePricing";
 import type {Store} from "@shared/types/store";
 import {callFunction} from "@/lib/firebase";
-import {cached} from "@/services/cache";
+import {cached, forgetAll} from "@/services/cache";
 
 const ROUTE_CACHE_MS = 6 * 60 * 60_000;
 const PRICING_CACHE_MS = 30_000;
@@ -36,6 +36,7 @@ async function getPricing(
     policy: parts[0].policy,
     orderDeliveryPolicy: normalizeOrderDeliveryPolicy(parts[0].orderDeliveryPolicy),
     byStoreId: Object.assign({}, ...parts.map((part) => part.byStoreId)),
+    firstOrderFreeDelivery: parts[0].firstOrderFreeDelivery === true,
   };
 }
 
@@ -72,6 +73,11 @@ export async function getStoreDeliveries(
     [storeId, describeStoreDelivery(storeId, distance, pricing)]));
 }
 
+/* After an order, the next one may cost more: first-order delivery is free only once. */
+export function forgetPrices(): void {
+  forgetAll("pricing:");
+}
+
 export interface StoreOrderPricing extends OrderPricing {
   orderDeliveryPolicy: OrderDeliveryPolicy;
 }
@@ -101,6 +107,7 @@ export async function getOrderPricing(
     store: applicable,
     defaultPolicy: defaults.policy,
     distanceMiles,
+    firstOrder: pricing.firstOrderFreeDelivery,
     orderDeliveryPolicy: pricing.orderDeliveryPolicy,
   };
 }

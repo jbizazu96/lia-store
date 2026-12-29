@@ -22,4 +22,6 @@ export interface MarketplacePricingBootstrap {
   policy: MarketplacePricingPolicy;
   byStoreId: Record<string, ApplicableMarketplacePricing>;
   orderDeliveryPolicy: OrderDeliveryPolicy;
+  /* This is the customer's first order, and LIA pays its delivery fee. */
+  firstOrderFreeDelivery?: boolean;
 }

@@ -2,7 +2,9 @@ import type {StoreDelivery} from "@shared/delivery/storeDelivery";
 import type {Store} from "@shared/types/store";
 import {createContext, use, useEffect, useMemo, useState, type ReactNode} from "react";
 import {useAuth} from "@/context/AuthContext";
-import {getStoreDeliveries} from "@/services/delivery";
+import {forgetHomeContent} from "@/services/catalog";
+import {listenToCheckout} from "@/services/checkout";
+import {forgetPrices, getStoreDeliveries} from "@/services/delivery";
 import {listenToStores} from "@/services/stores";
 
 /*
@@ -14,6 +16,10 @@ interface Marketplace {
   stores: Store[] | null;
   failed: boolean;
   retry: () => void;
+  /* Waits for a paid order to be confirmed. What was only for a first order then disappears. */
+  watchOrder: (checkoutSessionId: string) => void;
+  /* Goes up with each order confirmed since the app opened. */
+  ordersPlaced: number;
   /* Empty for guests and customers without an address. */
   deliveries: Map<string, StoreDelivery>;
 }
@@ -26,6 +32,8 @@ export function MarketplaceProvider({children}: {children: ReactNode}) {
   const [stores, setStores] = useState<Store[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [watched, setWatched] = useState("");
+  const [ordersPlaced, setOrdersPlaced] = useState(0);
   const [loaded, setLoaded] = useState<{owner: string; deliveries: Map<string, StoreDelivery>}>();
 
   useEffect(() => listenToStores(
@@ -51,7 +59,23 @@ export function MarketplaceProvider({children}: {children: ReactNode}) {
       .then((deliveries) => { if (current) setLoaded({owner, deliveries}); })
       .catch((error) => console.warn("Unable to load delivery prices", error));
     return () => { current = false; };
-  }, [uid, address, owner, stores]);
+  }, [uid, address, owner, stores, ordersPlaced]);
+
+  /* Here and not on the "Order placed" page, which the customer can leave early. */
+  useEffect(() => {
+    if (!uid || !watched) return;
+    return listenToCheckout(
+      watched,
+      (checkoutStatus) => {
+        if (checkoutStatus !== "confirmed") return;
+        forgetPrices();
+        forgetHomeContent();
+        setOrdersPlaced((number) => number + 1);
+        setWatched("");
+      },
+      (error) => console.warn("Unable to follow the order", error),
+    );
+  }, [uid, watched]);
 
   const value = useMemo<Marketplace>(() => ({
     stores,
@@ -60,8 +84,10 @@ export function MarketplaceProvider({children}: {children: ReactNode}) {
       setFailed(false);
       setAttempt((number) => number + 1);
     },
+    watchOrder: setWatched,
+    ordersPlaced,
     deliveries: owner && loaded?.owner === owner ? loaded.deliveries : NO_DELIVERIES,
-  }), [stores, failed, owner, loaded]);
+  }), [stores, failed, owner, loaded, ordersPlaced]);
 
   return <MarketplaceContext value={value}>{children}</MarketplaceContext>;
 }

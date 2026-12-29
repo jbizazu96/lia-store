@@ -482,6 +482,7 @@ async function verifyDeletionCompleted(input: {
     checks.push(
       storagePrefixHasFiles(`users/${input.ownerId}/`),
       db.collection("carts").doc(input.ownerId).get().then((value) => value.exists),
+      db.collection("firstOrderCheckouts").doc(input.ownerId).get().then((value) => value.exists),
       db.collection("addresses").doc(input.ownerId).get().then((value) => value.exists),
       db.collection("notificationDevices").where("uid", "==", input.ownerId)
         .limit(1).get().then((value) => !value.empty),

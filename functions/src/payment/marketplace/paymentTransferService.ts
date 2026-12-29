@@ -384,6 +384,9 @@ export async function createTransfer(
               amount &&
             existing?.currency ===
               input.currency &&
+            (existing?.fromLiaBalance === true) ===
+              (input.fromLiaBalance === true) &&
+
             existing?.stripeIdempotencyKey ===
               stripeIdempotencyKey;
 
@@ -432,6 +435,8 @@ export async function createTransfer(
               "pending",
 
             stripeIdempotencyKey,
+
+            ...(input.fromLiaBalance ? {fromLiaBalance: true} : {}),
 
             attemptCount:
               0,

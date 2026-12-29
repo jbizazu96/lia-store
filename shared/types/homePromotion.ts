@@ -18,6 +18,8 @@ export interface HomePromotion {
   endsAt: string | null;
   position: number;
   isActive: boolean;
+  /* Disappears for a customer once they have ordered. */
+  firstOrderOnly: boolean;
 }
 
 /* What the app's Home needs from the admin's choices. */

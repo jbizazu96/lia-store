@@ -3,10 +3,10 @@ import {describe, expect, it} from "vitest";
 import {HOME_PROMOTION_PICTURES, type HomePromotion} from "@/types/homePromotion";
 import {PROMOTION_COLORS, PROMOTION_PICTURES} from "../../shared/config/promotionLooks";
 import {motionAt} from "../../shared/config/promotionMotion";
-import {bannerStatus, fromLocalInput, movedBanners, pageFromLink, pictureForTitle, toLocalInput} from "@/utils/homeBanners";
+import {bannerStatus, fromLocalInput, movedBanners, pageFromLink, isAboutFirstOrder, pictureForTitle, toLocalInput} from "@/utils/homeBanners";
 
 const now = Date.parse("2026-12-28T12:00:00Z");
-const banner = (id: string, position: number): HomePromotion => ({id, position, title: id, subtitle: "", ctaLabel: "", targetPath: null, theme: "orange", picture: "gift", startsAt: null, endsAt: null, isActive: true});
+const banner = (id: string, position: number): HomePromotion => ({id, position, title: id, subtitle: "", ctaLabel: "", targetPath: null, theme: "orange", picture: "gift", startsAt: null, endsAt: null, isActive: true, firstOrderOnly: false});
 
 /* How well white text shows on a color, by the web accessibility rules. */
 const whiteContrast = (hex: string) => {
@@ -66,5 +66,12 @@ describe("home banners", () => {
     const moved = movedBanners([banner("a", 0), banner("b", 1), banner("c", 1)], "c", -1);
     expect(moved.map(({id, position}) => [id, position])).toEqual([["b", 2]]);
     expect(movedBanners([banner("a", 0)], "a", -1)).toEqual([]);
+  });
+});
+
+describe("first order promotions", () => {
+  it("knows them by their title", () => {
+    expect(["First Order", "Free delivery on your first-order"].map(isAboutFirstOrder)).toEqual([true, true]);
+    expect(["LIA Student promotion", "Order first thing"].map(isAboutFirstOrder)).toEqual([false, false]);
   });
 });

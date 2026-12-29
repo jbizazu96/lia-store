@@ -62,6 +62,12 @@ export interface PaymentAllocationInput {
     deliveryFee: number;
 
     /**
+     * Delivery fee LIA pays instead of the customer (first order). The
+     * driver is paid from it as if the customer had.
+     */
+    waivedDeliveryFee?: number;
+
+    /**
      * Driver tip.
      */
     driverTip: number;
@@ -124,6 +130,8 @@ export interface PlatformAllocation {
     freeDeliveryIncentiveCost: number;
 
     driverMinimumPaySubsidy: number;
+
+    waivedDeliveryFeeCost: number;
 }
 
 /**
@@ -152,6 +160,9 @@ export function calculatePaymentAllocation(
 
     const isPickup = input.fulfillmentType === "pickup";
 
+    const waivedDeliveryFee = isPickup ? 0 : input.waivedDeliveryFee ?? 0;
+    const fullDeliveryFee = input.deliveryFee + waivedDeliveryFee;
+
     const storeCommission = Math.round(
         input.merchandiseSubtotal *
         input.storeCommissionBasisPoints /
@@ -159,30 +170,30 @@ export function calculatePaymentAllocation(
     );
 
     const configuredDriverCommission = isPickup ? 0 : Math.round(
-        input.deliveryFee *
+        fullDeliveryFee *
         input.driverCommissionBasisPoints /
         BASIS_POINTS
     );
 
     const commissionBasedDriverPay =
-        input.deliveryFee - configuredDriverCommission;
-    const guaranteedDriverPay = !isPickup && input.deliveryFee > 0
+        fullDeliveryFee - configuredDriverCommission;
+    const guaranteedDriverPay = !isPickup && fullDeliveryFee > 0
         ? Math.max(commissionBasedDriverPay, input.driverMinimumPayCents)
         : 0;
     const minimumPayAdjustment =
         guaranteedDriverPay - commissionBasedDriverPay;
     const driverCommission = Math.max(
         0,
-        input.deliveryFee - guaranteedDriverPay
+        fullDeliveryFee - guaranteedDriverPay
     );
     const driverMinimumPaySubsidy = Math.max(
         0,
-        guaranteedDriverPay - input.deliveryFee
+        guaranteedDriverPay - fullDeliveryFee
     );
 
     const freeDeliveryIncentive =
         !isPickup &&
-        input.deliveryFee === 0 &&
+        fullDeliveryFee === 0 &&
         input.merchandiseSubtotal >=
             input.freeDeliveryMinimumCents
             ? input.driverTip > 0
@@ -210,7 +221,7 @@ export function calculatePaymentAllocation(
 
         driver: {
 
-            grossDeliveryFee: input.deliveryFee,
+            grossDeliveryFee: fullDeliveryFee,
 
             commissionAmount: driverCommission,
 
@@ -242,12 +253,15 @@ export function calculatePaymentAllocation(
                 + driverCommission
                 + input.serviceFee
                 - freeDeliveryIncentive
-                - driverMinimumPaySubsidy,
+                - driverMinimumPaySubsidy
+                - waivedDeliveryFee,
 
             freeDeliveryIncentiveCost:
                 freeDeliveryIncentive,
 
             driverMinimumPaySubsidy,
+
+            waivedDeliveryFeeCost: waivedDeliveryFee,
         },
     };
 }

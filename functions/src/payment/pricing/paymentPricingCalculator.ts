@@ -63,6 +63,9 @@ export interface CalculatePaymentPricingInput {
   */
   enforceMaximumDistance?: boolean;
 
+  /* The customer's first order: LIA pays the delivery fee. */
+  waiveDeliveryFee?: boolean;
+
   /*
     Authoritative tax returned by Stripe Tax.
 
@@ -84,6 +87,9 @@ export interface PaymentPricingResult {
   subtotalAmount: number;
 
   deliveryFeeAmount: number;
+
+  /* The delivery fee LIA pays instead of the customer. Not in the total. */
+  waivedDeliveryFeeAmount: number;
 
   serviceFeeAmount: number;
 
@@ -300,10 +306,11 @@ export function calculatePaymentPricing(
           input.isPeakTime ?? false,
           input.policy
         );
-  const {
-    deliveryFeeAmount,
-    isFreeDelivery,
-  } = deliveryPricing;
+  const {isFreeDelivery} = deliveryPricing;
+  const waivedDeliveryFeeAmount = input.waiveDeliveryFee === true
+    ? deliveryPricing.deliveryFeeAmount
+    : 0;
+  const deliveryFeeAmount = deliveryPricing.deliveryFeeAmount - waivedDeliveryFeeAmount;
 
   const serviceFeeAmount =
     calculateServiceFeeAmount(
@@ -330,6 +337,7 @@ export function calculatePaymentPricing(
     subtotalAmount,
 
     deliveryFeeAmount,
+    waivedDeliveryFeeAmount,
 
     serviceFeeAmount,
 

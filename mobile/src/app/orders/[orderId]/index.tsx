@@ -101,7 +101,11 @@ function OrderDetails({order}: {order: Order}) {
       <Section icon="file-text" title="Payment">
         <SummaryRow label="Items" value={formatMoney(pricing.subtotal)}/>
         {pickup ? null : (
-          <SummaryRow label="Delivery" value={pricing.deliveryFee ? formatMoney(pricing.deliveryFee) : "Free"}/>
+          <SummaryRow
+            label={pricing.waivedDeliveryFee ? "Delivery, first order" : "Delivery"}
+            value={pricing.deliveryFee ? formatMoney(pricing.deliveryFee) : "Free"}
+            before={pricing.waivedDeliveryFee ? formatMoney(pricing.waivedDeliveryFee) : undefined}
+          />
         )}
         <SummaryRow label="Service fee" value={formatMoney(pricing.serviceFee)}/>
         <SummaryRow label="Tax" value={formatMoney(pricing.tax)}/>

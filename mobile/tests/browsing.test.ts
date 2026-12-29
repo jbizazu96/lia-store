@@ -37,6 +37,12 @@ describe("store delivery", () => {
       .toEqual({distanceMiles: 5, deliveryFee: 6, estimatedTime: "15 min", canDeliver: true});
   });
 
+  it("is free on a first order, but not farther", () => {
+    const first = {...pricing("same_home_zone"), firstOrderFreeDelivery: true};
+    expect(describeStoreDelivery("s", 5, first)).toMatchObject({deliveryFee: 0, canDeliver: true});
+    expect(describeStoreDelivery("s", 11, first).canDeliver).toBe(false);
+  });
+
   it("refuses stores that are too far or outside the zone", () => {
     expect(describeStoreDelivery("s", 11, pricing("same_home_zone")).canDeliver).toBe(false);
     expect(describeStoreDelivery("s", 1, pricing("same_home_zone", false)).canDeliver).toBe(false);

@@ -37,6 +37,7 @@ function pricing(data: Record<string, unknown>) {
   return {
     currency: text(value.currency) || "usd",
     subtotalAmount: money(value.subtotalAmount), deliveryFeeAmount: money(value.deliveryFeeAmount),
+    waivedDeliveryFeeAmount: money(value.waivedDeliveryFeeAmount),
     serviceFeeAmount: money(value.serviceFeeAmount), taxAmount: money(value.taxAmount),
     tipAmount: money(value.tipAmount), totalAmount: money(value.totalAmount),
   };

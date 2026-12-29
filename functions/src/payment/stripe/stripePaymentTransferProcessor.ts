@@ -49,6 +49,8 @@ import {
 const COLLECTION =
   "paymentTransfers";
 
+const LOW_BALANCE_RETRY_HOURS = 6;
+
 const PROCESSING_LEASE_MINUTES =
   10;
 
@@ -733,10 +735,12 @@ export const stripePaymentTransferProcessor = {
                   .recipient
                   .stripeAccountId,
 
-              source_transaction:
-                claimedTransfer
-                  .source
-                  .stripeChargeId,
+              ...(claimedTransfer.fromLiaBalance
+                ? {}
+                : {
+                    source_transaction:
+                      claimedTransfer.source.stripeChargeId,
+                  }),
 
               transfer_group:
                 claimedTransfer
@@ -774,8 +778,9 @@ export const stripePaymentTransferProcessor = {
             },
             {
               idempotencyKey:
-                claimedTransfer
-                  .stripeIdempotencyKey,
+                claimedTransfer.lowBalanceCount
+                  ? `${claimedTransfer.stripeIdempotencyKey}-${claimedTransfer.lowBalanceCount}`
+                  : claimedTransfer.stripeIdempotencyKey,
             }
           );
 
@@ -959,8 +964,18 @@ export const stripePaymentTransferProcessor = {
           error
         );
 
-      const nextRetryAt =
-        calculateNextRetryAt(
+      /*
+       * LIA's Stripe balance was too low, so no money moved. Keep trying
+       * until customer payments arrive in the balance, without using up the
+       * automatic attempts.
+       */
+      const lowBalance =
+        error instanceof Stripe.errors.StripeError &&
+        error.code === "balance_insufficient";
+
+      const nextRetryAt = lowBalance
+        ? new Date(Date.now() + LOW_BALANCE_RETRY_HOURS * 60 * 60 * 1000).toISOString()
+        : calculateNextRetryAt(
           claimedTransfer
             .attemptCount
         );
@@ -978,6 +993,13 @@ export const stripePaymentTransferProcessor = {
 
           processingStartedAt:
             null,
+
+          ...(lowBalance
+            ? {
+                attemptCount: claimedTransfer.attemptCount - 1,
+                lowBalanceCount: (claimedTransfer.lowBalanceCount ?? 0) + 1,
+              }
+            : {}),
         });
       } catch (
         stateError: unknown

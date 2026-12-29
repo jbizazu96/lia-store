@@ -178,7 +178,7 @@ export interface AdminOrderDetail extends AdminOrderListItem {
   store: {name: string; phone: string | null; address: string | null};
   delivery: {driverName: string | null; driverId: string | null; distanceMiles: number | null; estimatedMinutes: number | null; shipdayStatus: string | null; shipdayOrderId: string | null; lastSyncAt: string | null; cancellationReason: string | null};
   payment: {status: string; paidAt: string | null; currency: string};
-  pricing: {currency: string; subtotalAmount: number; deliveryFeeAmount: number; serviceFeeAmount: number; taxAmount: number; tipAmount: number; totalAmount: number};
+  pricing: {currency: string; subtotalAmount: number; deliveryFeeAmount: number; waivedDeliveryFeeAmount?: number; serviceFeeAmount: number; taxAmount: number; tipAmount: number; totalAmount: number};
   items: Array<{name: string; quantity: number; unitPriceAmount: number; lineTotalAmount: number}>;
   history: Array<{status: string; timestamp: string | null; note: string | null}>;
 }

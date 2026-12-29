@@ -14,6 +14,7 @@ import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {requireAdminPermission} from "../admin/adminAuthorizationService";
 import {writeAdminAuditLog} from "../admin/adminAuditLogService";
+import {isFirstOrder} from "../payment/checkout/firstOrderDelivery";
 import {announceHomeChange} from "../services/homeSignal";
 
 if (admin.apps.length === 0) admin.initializeApp();
@@ -28,6 +29,8 @@ const PICTURES = [
 type PromotionPicture = typeof PICTURES[number];
 /* For promotions saved before pictures could be chosen. */
 const THEME_PICTURES: Record<PromotionTheme, PromotionPicture> = {orange: "delivery", green: "discount", blue: "gift", purple: "discount"};
+/* Until an admin chooses, a promotion about the first order is only for customers without one. */
+const firstOrderOnly = (saved: unknown, title: string) => typeof saved === "boolean" ? saved : /\bfirst[ -]order/i.test(title);
 const topCard = () => db.collection("settings").doc("homeTopCard");
 
 function text(value: unknown, maximum: number): string {
@@ -66,7 +69,7 @@ function promotionData(value: unknown) {
     throw new HttpsError("invalid-argument", "The end date must be after the start date.");
   }
 
-  return {title, subtitle, ctaLabel, targetPath: targetPath || null, theme, picture, startsAt, endsAt, position, isActive: input.isActive === true};
+  return {title, subtitle, ctaLabel, targetPath: targetPath || null, theme, picture, startsAt, endsAt, position, isActive: input.isActive === true, firstOrderOnly: firstOrderOnly(input.firstOrderOnly, title)};
 }
 
 function toClient(id: string, data: Record<string, unknown>) {
@@ -83,6 +86,7 @@ function toClient(id: string, data: Record<string, unknown>) {
     endsAt: text(data.endsAt, 64) || null,
     position: typeof data.position === "number" ? data.position : 0,
     isActive: data.isActive === true,
+    firstOrderOnly: firstOrderOnly(data.firstOrderOnly, text(data.title, 80)),
   };
 }
 
@@ -154,16 +158,19 @@ export const saveAdminHomeTopCard = onCall({region: "us-central1"}, async (reque
   return {success: true};
 });
 
-export const getCustomerHomePromotions = onCall({region: "us-central1"}, async () => {
+export const getCustomerHomePromotions = onCall({region: "us-central1"}, async (request) => {
   const now = Date.now();
   const [snapshots, card] = await Promise.all([
     db.collection("homePromotions").orderBy("position").limit(100).get(),
     topCard().get(),
   ]);
-  const promotions = snapshots.docs.map((item) => toClient(item.id, item.data())).filter((promotion) =>
+  const live = snapshots.docs.map((item) => toClient(item.id, item.data())).filter((promotion) =>
     promotion.isActive &&
     (!promotion.startsAt || new Date(promotion.startsAt).getTime() <= now) &&
     (!promotion.endsAt || new Date(promotion.endsAt).getTime() > now),
-  ).slice(0, 30);
+  );
+  /* Someone signed out may be new. */
+  const newCustomer = !request.auth || !live.some((promotion) => promotion.firstOrderOnly) || await isFirstOrder(request.auth.uid);
+  const promotions = live.filter((promotion) => newCustomer || !promotion.firstOrderOnly).slice(0, 30);
   return {promotions, hiddenStoreIds: hiddenStoreIds(card.data())};
 });

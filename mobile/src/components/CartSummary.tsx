@@ -27,7 +27,8 @@ export function CartSummary({items, type, subtotal, prices, quote, failed, reloa
 }) {
   const savings = savingsCents(items);
   const distance = prices?.distanceMiles ?? null;
-  const usualDelivery = prices ? quoteOrder("delivery", 0, prices).deliveryFeeCents : 0;
+  const small = prices ? quoteOrder("delivery", 0, prices) : null;
+  const usualDelivery = small ? small.deliveryFeeCents + small.waivedDeliveryFeeCents : 0;
   const freeFrom = prices ? money(prices.store.policy.freeDeliveryMinimumCents) : "";
   return (
     <Section icon="file-text" title="Order summary">
@@ -42,7 +43,9 @@ export function CartSummary({items, type, subtotal, prices, quote, failed, reloa
           value={distance === null ? "Needs your address" : quote.deliveryFeeCents ? money(quote.deliveryFeeCents) : "Free"}
           before={distance !== null && !quote.deliveryFeeCents && usualDelivery ? money(usualDelivery) : undefined}
           info={`Pays for bringing your order to you. It depends on the drive from the store${
-            distance === null ? "" : `, ${formatDistance(distance)} to your address`}. Delivery is free when your items come to ${freeFrom} or more.`}
+            distance === null ? "" : `, ${formatDistance(distance)} to your address`}. ${prices?.firstOrder
+            ? "On your first order, LIA pays it for you."
+            : `Delivery is free when your items come to ${freeFrom} or more.`}`}
         />
       ) : null}
       {quote ? (

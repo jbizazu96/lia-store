@@ -39,7 +39,20 @@ describe("order quote", () => {
             enforceMaximumDistance: true, policy, authoritativeTaxAmount: 0,
           });
           expect(quoteOrder(type, subtotalAmount, pricing(distanceMiles))).toMatchObject({
-            deliveryFeeCents: server.deliveryFeeAmount, serviceFeeCents: server.serviceFeeAmount,
+            deliveryFeeCents: server.deliveryFeeAmount, serviceFeeCents: server.serviceFeeAmount, waivedDeliveryFeeCents: 0,
+          });
+          const first = calculatePaymentPricing({
+            fulfillmentType: type, subtotalAmount, distanceMiles, tipAmount: 0,
+            isPeakTime: type === "delivery" && policy.peakSurchargeEnabled,
+            enforceMaximumDistance: true, policy, authoritativeTaxAmount: 0, waiveDeliveryFee: true,
+          });
+          expect(first).toMatchObject({
+            deliveryFeeAmount: 0,
+            waivedDeliveryFeeAmount: server.deliveryFeeAmount,
+            totalAmount: server.totalAmount - server.deliveryFeeAmount,
+          });
+          expect(quoteOrder(type, subtotalAmount, {...pricing(distanceMiles), firstOrder: true})).toMatchObject({
+            deliveryFeeCents: 0, serviceFeeCents: first.serviceFeeAmount, waivedDeliveryFeeCents: first.waivedDeliveryFeeAmount,
           });
         }
       }

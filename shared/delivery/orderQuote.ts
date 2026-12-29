@@ -14,6 +14,8 @@ export interface OrderPricing {
   defaultPolicy: MarketplacePricingPolicy;
   /* Null when the customer has no address yet. */
   distanceMiles: number | null;
+  /* The customer's first order: LIA pays the delivery fee. */
+  firstOrder?: boolean;
 }
 
 /* Why this order can't be delivered or picked up; "" when it can. */
@@ -37,6 +39,8 @@ export function fulfillmentProblem(type: FulfillmentType, pricing: OrderPricing)
 
 export interface OrderQuote {
   deliveryFeeCents: number;
+  /* The delivery fee LIA pays instead of the customer. */
+  waivedDeliveryFeeCents: number;
   serviceFeeCents: number;
   minimumCents: number;
   /* How much more the customer must add to reach the minimum. */
@@ -59,7 +63,8 @@ export function quoteOrder(type: FulfillmentType, subtotalCents: number, pricing
       + (policy.peakSurchargeEnabled ? policy.peakSurchargeCents : 0);
   }
   return {
-    deliveryFeeCents,
+    deliveryFeeCents: pricing.firstOrder ? 0 : deliveryFeeCents,
+    waivedDeliveryFeeCents: pricing.firstOrder ? deliveryFeeCents : 0,
     serviceFeeCents: Math.max(lowest, Math.min(Math.round(subtotalCents * rate), highest)),
     minimumCents,
     missingCents: Math.max(minimumCents - subtotalCents, 0),

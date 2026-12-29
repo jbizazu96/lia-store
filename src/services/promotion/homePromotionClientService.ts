@@ -23,7 +23,7 @@ export const homePromotionClientService = {
           .then((promotions) => writeCached(
             HOME_PROMOTION_CACHE_KEY,
             promotions,
-            {ttlMs: HOME_PROMOTION_CACHE_TTL_MS, scope: "public"},
+            {ttlMs: HOME_PROMOTION_CACHE_TTL_MS},
           ))
           .finally(() => {
             forcedRefresh = null;
@@ -33,6 +33,6 @@ export const homePromotionClientService = {
       : loadCached(
         HOME_PROMOTION_CACHE_KEY,
         loadPromotions,
-        {ttlMs: HOME_PROMOTION_CACHE_TTL_MS, scope: "public"},
+        {ttlMs: HOME_PROMOTION_CACHE_TTL_MS},
       ),
 };

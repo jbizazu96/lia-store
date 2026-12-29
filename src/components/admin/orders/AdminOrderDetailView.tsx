@@ -88,6 +88,12 @@ function ItemsCard({order}: {order: AdminOrderDetail}) {
             <dd className="font-medium tabular-nums text-slate-900">{money(line.amount)}</dd>
           </div>
         ))}
+        {Boolean(pricing.waivedDeliveryFeeAmount) && (
+          <div className="flex items-baseline justify-between gap-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">
+            <dt>Free delivery, first order. LIA pays</dt>
+            <dd className="font-medium tabular-nums">{money(pricing.waivedDeliveryFeeAmount ?? 0)}</dd>
+          </div>
+        )}
       </dl>
       <div className="mt-4 flex items-center justify-between gap-4 rounded-xl bg-orange-50 px-4 py-3">
         <p className="text-sm font-semibold text-orange-900">

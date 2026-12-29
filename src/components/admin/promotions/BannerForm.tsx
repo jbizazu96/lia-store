@@ -5,7 +5,7 @@ import {LoaderCircle} from "lucide-react";
 import {BANNER_COLORS, bannerBackground, BannerPicture, BannerPreview} from "@/components/admin/promotions/BannerParts";
 import {focusRing, FormCard, FormField, inputClass, SwitchField} from "@/components/store/StoreFormFields";
 import {HOME_PROMOTION_PICTURES, type HomePromotionPicture, type HomePromotionTheme} from "@/types/homePromotion";
-import {fromLocalInput, pageFromLink, pictureForTitle, toLocalInput, type BannerDraft} from "@/utils/homeBanners";
+import {fromLocalInput, isAboutFirstOrder, pageFromLink, pictureForTitle, toLocalInput, type BannerDraft} from "@/utils/homeBanners";
 import {PROMOTION_PICTURES} from "../../../../shared/config/promotionLooks";
 
 type Destination = "none" | "stores" | "search" | "page" | "saved";
@@ -44,6 +44,9 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
   const [starts, setStarts] = useState(toLocalInput(initial.startsAt));
   const [ends, setEnds] = useState(toLocalInput(initial.endsAt));
   const [isActive, setIsActive] = useState(initial.isActive);
+  /* Null follows the title, until the admin chooses. */
+  const [chosenFirstOrder, setFirstOrder] = useState<boolean | null>(isNew ? null : initial.firstOrderOnly);
+  const firstOrderOnly = chosenFirstOrder ?? isAboutFirstOrder(title);
   const [errors, setErrors] = useState<{title?: string; message?: string; link?: string; ends?: string}>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -81,6 +84,7 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
         endsAt: ends === toLocalInput(initial.endsAt) ? initial.endsAt : fromLocalInput(ends),
         position: initial.position,
         isActive,
+        firstOrderOnly,
       });
       if (!saved) setSaving(false);
     } catch (reason) {
@@ -168,6 +172,7 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
               {(control) => <input {...control} type="datetime-local" value={ends} onChange={(event) => { setEnds(event.target.value); setErrors({...errors, ends: undefined}); }} className={inputClass} />}
             </FormField>
           </div>
+          <SwitchField label="Only for a first order" description="It disappears for a customer once they have ordered." checked={firstOrderOnly} onChange={setFirstOrder} />
           <SwitchField label="Show this promotion" description="Turn it off to keep it without showing it." checked={isActive} onChange={setIsActive} />
         </FormCard>
       </fieldset>

@@ -25,6 +25,7 @@ import {Text} from "@/components/Text";
 import {TopBar} from "@/components/TopBar";
 import {useAuth} from "@/context/AuthContext";
 import {useCart} from "@/context/CartContext";
+import {useMarketplace} from "@/context/MarketplaceContext";
 import {useOrder} from "@/hooks/useOrder";
 import {useSubmit} from "@/hooks/useSubmit";
 import {useTaxEstimate} from "@/hooks/useTaxEstimate";
@@ -69,6 +70,7 @@ function Checkout({profile}: {profile: CustomerProfile}) {
   const {time = "", listedAt} = useLocalSearchParams<{time?: string; listedAt?: string}>();
   const {initPaymentSheet, presentPaymentSheet} = useStripe();
   const cart = useCart();
+  const {watchOrder} = useMarketplace();
   const {store, storeGone, address, type, problems, subtotal, prices, quote, failed, reload} = useOrder();
   const {loading, error, submit} = useSubmit();
   /* Never open the payment sheet over another page after the customer goes back. */
@@ -166,6 +168,7 @@ function Checkout({profile}: {profile: CustomerProfile}) {
     if (result.error?.code === "Canceled") return;
     if (result.error) throw new AccountError(result.error.message);
 
+    watchOrder(prepared.checkoutSessionId);
     cart.clear();
     router.dismissAll();
     router.push({

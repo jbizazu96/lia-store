@@ -17,6 +17,7 @@ import {
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {requireAdminPermission} from "../admin/adminAuthorizationService";
 import {writeAdminAuditLog} from "../admin/adminAuditLogService";
+import {firstOrderFreeDeliveryOn} from "../payment/checkout/firstOrderDelivery";
 import {
   parseMarketplacePricingPolicy,
   type MarketplacePricingPolicy,
@@ -65,6 +66,10 @@ export const saveAdminMarketplacePricingPolicy = onCall({region: "us-central1"},
   }
   await db.collection("settings").doc("marketplacePayment").set({
     ...policy,
+    /* An admin page from before this setting doesn't send it. */
+    ...(typeof input.firstOrderFreeDelivery === "boolean"
+      ? {firstOrderFreeDelivery: input.firstOrderFreeDelivery}
+      : {}),
     salesTaxRate: FieldValue.delete(),
     updatedAt: FieldValue.serverTimestamp(),
     updatedBy: administrator.uid,
@@ -76,6 +81,9 @@ export const saveAdminMarketplacePricingPolicy = onCall({region: "us-central1"},
     details: {
       serviceFeeRate: policy.serviceFeeRate,
       freeDeliveryMinimumCents: policy.freeDeliveryMinimumCents,
+      ...(typeof input.firstOrderFreeDelivery === "boolean"
+        ? {firstOrderFreeDelivery: input.firstOrderFreeDelivery}
+        : {}),
       peakSurchargeEnabled: policy.peakSurchargeEnabled,
       peakSurchargeCents: policy.peakSurchargeCents,
       pickupEnabled: policy.pickupEnabled,
@@ -95,7 +103,10 @@ export const getAdminMarketplacePricingPolicy = onCall(
     const settings = await db.collection("settings")
       .doc("marketplacePayment").get();
     try {
-      return {policy: parseMarketplacePricingPolicy(settings.data() ?? {})};
+      return {policy: {
+        ...parseMarketplacePricingPolicy(settings.data() ?? {}),
+        firstOrderFreeDelivery: firstOrderFreeDeliveryOn(settings.data()),
+      }};
     } catch {
       return {policy: null};
     }

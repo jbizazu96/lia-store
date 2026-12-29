@@ -1,5 +1,7 @@
 import {useEffect, useMemo, useState} from "react";
 import {AppState} from "react-native";
+import {useAuth} from "@/context/AuthContext";
+import {useMarketplace} from "@/context/MarketplaceContext";
 import {useLoad} from "@/hooks/useLoad";
 import {forgetHomeContent, getHomeContent, listenToHomeChanges} from "@/services/catalog";
 import {nextEnd, notEnded} from "@/utils/home";
@@ -13,7 +15,12 @@ const LONGEST_WAIT_MS = 24 * 60 * 60_000;
  * promotions can start by date. One that ends disappears at that moment.
  */
 export function useHomeContent() {
-  const {data, failed, reload} = useLoad("home content", getHomeContent);
+  const {status, user} = useAuth();
+  const {ordersPlaced} = useMarketplace();
+  const uid = user?.uid;
+  const {data, failed, reload} = useLoad(`home content ${status === "loading" ? status : uid ?? ""}`, () =>
+    /* Wait to know who it is; asking twice would be a waste. */
+    status === "loading" ? new Promise<never>(() => undefined) : getHomeContent(uid));
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -31,6 +38,9 @@ export function useHomeContent() {
       subscription.remove();
     };
   }, [reload]);
+
+  /* After an order, first-order promotions go away. */
+  useEffect(() => { if (ordersPlaced) void reload(); }, [ordersPlaced, reload]);
 
   const end = data && nextEnd(data.promotions, now);
   useEffect(() => {

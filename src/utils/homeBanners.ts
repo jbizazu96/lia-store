@@ -65,6 +65,9 @@ const TITLE_WORDS: [HomePromotionPicture, RegExp][] = [
   ["bell", /\b(new|news|now|update|announc)/],
 ];
 
+/** The server decides the same way until an admin chooses. */
+export const isAboutFirstOrder = (title: string) => /\bfirst[ -]order/i.test(title);
+
 /** The picture that suits a title, by its words. */
 export function pictureForTitle(title: string): HomePromotionPicture {
   const words = title.toLowerCase();

@@ -5,14 +5,19 @@ import {Text} from "@/components/Text";
 import {colors} from "@/theme";
 
 /* How close the cart is to free delivery, and when it is there. */
-export function FreeDelivery({subtotalCents, neededCents}: {subtotalCents: number; neededCents: number}) {
-  const missing = Math.max(neededCents - subtotalCents, 0);
+export function FreeDelivery({subtotalCents, neededCents, firstOrder}: {
+  subtotalCents: number;
+  neededCents: number;
+  firstOrder?: boolean;
+}) {
+  const missing = firstOrder ? 0 : Math.max(neededCents - subtotalCents, 0);
   return (
     <View accessible style={[styles.box, !missing && styles.reached]}>
       <View style={styles.line}>
         <Icon name={missing ? "bike" : "check"} size={20} color={missing ? colors.primary : colors.green}/>
         <Text style={[styles.text, !missing && styles.reachedText]}>
-          {missing ? `Add ${formatMoney(missing / 100)} for free delivery` : "You have free delivery"}
+          {missing ? `Add ${formatMoney(missing / 100)} for free delivery`
+            : firstOrder ? "Free delivery on your first order" : "You have free delivery"}
         </Text>
       </View>
       {missing ? (

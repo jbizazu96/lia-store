@@ -116,7 +116,13 @@ function CartDetails({changes}: {changes: string}) {
 
       {quote && missing ? <MinimumRoad missingCents={missing} minimumCents={quote.minimumCents} type={type}/> : null}
       {prices && delivery && !missing && !problems.delivery
-        ? <FreeDelivery subtotalCents={subtotal} neededCents={prices.store.policy.freeDeliveryMinimumCents}/>
+        ? (
+          <FreeDelivery
+            subtotalCents={subtotal}
+            neededCents={prices.store.policy.freeDeliveryMinimumCents}
+            firstOrder={prices.firstOrder}
+          />
+        )
         : null}
 
       <CartSummary

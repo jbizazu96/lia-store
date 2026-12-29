@@ -41,16 +41,23 @@ function Prices({store}: {store: Store}) {
   const policy = prices?.store.policy;
   /* Pickup always uses LIA's default prices, as checkout does. */
   const pickup = store.pickupEnabled && prices?.defaultPolicy.pickupEnabled ? prices.defaultPolicy : null;
-  const fee = prices && prices.distanceMiles !== null && !problems.delivery
-    ? quoteOrder("delivery", 0, prices).deliveryFeeCents
-    : null;
+  const quote = prices && prices.distanceMiles !== null && !problems.delivery ? quoteOrder("delivery", 0, prices) : null;
   return (
     <>
       <Part title="Item prices" text="Stores set the prices shown in LIA. They may differ from the prices in the physical store and can change before checkout."/>
       <Part title="Delivery fee" text="Based on the driving distance to your address.">
         {problems.delivery ? <Text style={styles.text}>{problems.delivery}</Text> : null}
-        {fee !== null ? <SummaryRow label="To your address" value={fee ? money(fee) : "Free"}/> : null}
-        {fee && policy ? (
+        {quote ? (
+          <SummaryRow
+            label="To your address"
+            value={quote.deliveryFeeCents ? money(quote.deliveryFeeCents) : "Free"}
+            before={quote.waivedDeliveryFeeCents ? money(quote.waivedDeliveryFeeCents) : undefined}
+          />
+        ) : null}
+        {quote?.waivedDeliveryFeeCents
+          ? <Text style={styles.text}>This is your first order, so LIA pays the delivery fee.</Text>
+          : null}
+        {quote?.deliveryFeeCents && policy ? (
           <SummaryRow label="Free delivery" value={`Orders of ${money(policy.freeDeliveryMinimumCents)} or more`}/>
         ) : null}
       </Part>

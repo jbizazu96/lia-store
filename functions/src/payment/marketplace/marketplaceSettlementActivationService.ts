@@ -162,6 +162,8 @@ interface TrustedMarketplacePricing {
 
   deliveryFeeAmount: number;
 
+  waivedDeliveryFeeAmount: number;
+
   serviceFeeAmount: number;
 
   taxAmount: number;
@@ -418,6 +420,13 @@ function getTrustedPricing(
         requireNonNegativeCentAmount(
           pricing?.deliveryFeeAmount,
           "Delivery fee"
+        ),
+
+      /* Orders from before first-order free delivery don't have it. */
+      waivedDeliveryFeeAmount:
+        requireNonNegativeCentAmount(
+          pricing?.waivedDeliveryFeeAmount ?? 0,
+          "Delivery fee paid by LIA"
         ),
 
       serviceFeeAmount:
@@ -919,6 +928,9 @@ async function activate(
         deliveryFee:
           pricing.deliveryFeeAmount,
 
+        waivedDeliveryFee:
+          pricing.waivedDeliveryFeeAmount,
+
         driverTip:
           pricing.tipAmount,
 
@@ -1027,6 +1039,10 @@ async function activate(
               driverTip:
                 allocation.driver
                   .driverTip,
+
+              ...(pricing.waivedDeliveryFeeAmount > 0
+                ? {waivedDeliveryFee: pricing.waivedDeliveryFeeAmount}
+                : {}),
             },
           });
 
@@ -1087,6 +1103,13 @@ async function activate(
 
           driverStripeAccountId:
             driverPayout?.stripeAccountId ?? null,
+
+          /*
+           * Stripe can't send more from a charge than the customer paid.
+           * When LIA owes more than that, its own balance pays the driver.
+           */
+          driverPaidFromLiaBalance:
+            allocation.platform.totalRevenue < 0,
 
           source: {
             stripePaymentIntentId:

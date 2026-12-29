@@ -23,7 +23,7 @@ import type {Product} from "@shared/types/product";
 import type {Store} from "@shared/types/store";
 import {normalizeSearchTerm} from "@shared/utils/searchTerm";
 import {callFunction, db} from "@/lib/firebase";
-import {cached, forget} from "@/services/cache";
+import {cached, forget, forgetAll} from "@/services/cache";
 
 /* Prices and stock change, so product answers are kept only briefly. */
 const PRODUCT_CACHE_MS = 30_000;
@@ -102,13 +102,13 @@ export async function getProduct(productId: string): Promise<Product | null> {
   return data ? mapProductDocument(snapshot.id, data) : null;
 }
 
-/* The admin's choices for Home. */
-export function getHomeContent(): Promise<HomeContent> {
-  return cached("home-content", PROMOTION_CACHE_MS, () => callFunction<HomeContent>("getCustomerHomePromotions"));
+/* The admin's choices for Home. A first-order promotion depends on the customer. */
+export function getHomeContent(uid = ""): Promise<HomeContent> {
+  return cached(`home-content:${uid}`, PROMOTION_CACHE_MS, () => callFunction<HomeContent>("getCustomerHomePromotions"));
 }
 
 export function forgetHomeContent(): void {
-  forget("home-content");
+  forgetAll("home-content:");
 }
 
 /* Calls back each time the admin changes Home, not for what was already there. */
