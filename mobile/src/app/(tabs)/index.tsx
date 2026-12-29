@@ -1,5 +1,5 @@
 import {useRouter} from "expo-router";
-import {memo, useEffect, useMemo, useState} from "react";
+import {memo, useEffect, useMemo, useRef, useState} from "react";
 import {RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import {Banner, BANNER_HEIGHT} from "@/components/Banner";
@@ -15,8 +15,8 @@ import {useMarketplace} from "@/context/MarketplaceContext";
 import {useTabBarScroll, useTabBarSpace} from "@/context/TabBarContext";
 import {useBanner} from "@/hooks/useBanner";
 import {useCatalogs} from "@/hooks/useCatalogs";
-import {useLoad} from "@/hooks/useLoad";
-import {forgetHomeContent, getHomeContent} from "@/services/catalog";
+import {useHomeContent} from "@/hooks/useHomeContent";
+import {forgetHomeContent} from "@/services/catalog";
 import {colors, GUTTER} from "@/theme";
 import {homeCategories, storeHighlights} from "@/utils/home";
 import {sortStores, splitStores} from "@/utils/stores";
@@ -26,6 +26,8 @@ const STORES_SHOWN = 8;
 const NONE_HIDDEN: string[] = [];
 /* The header turns white when the orange card ends behind its search box. */
 const SEARCH_MIDDLE = 37;
+/* The space the page leaves between its parts, which the header doesn't need. */
+const TOP_GAP = 14;
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -60,8 +62,11 @@ const HomeContent = memo(function HomeContent({top, onWhite}: HomeContentProps) 
   const {width} = useWindowDimensions();
   const {stores, deliveries} = useMarketplace();
   const {catalogs, refresh} = useCatalogs();
-  const {data: content, failed: noContent, reload: reloadContent} = useLoad("home content", getHomeContent);
+  const {content, failed: noContent, reload: reloadContent} = useHomeContent();
   const slides = useBanner(catalogs, content || noContent ? content?.hiddenStoreIds ?? NONE_HIDDEN : undefined);
+  /* Every store is off, so the page starts white. */
+  const noCard = slides?.length === 0;
+  const scrolled = useRef(false);
   const onTabBarScroll = useTabBarScroll();
   const space = useTabBarSpace();
   const [refreshing, setRefreshing] = useState(false);
@@ -81,7 +86,10 @@ const HomeContent = memo(function HomeContent({top, onWhite}: HomeContentProps) 
     setRefreshing(false);
   }
 
-  useEffect(() => () => onWhite(false), [onWhite]);
+  useEffect(() => {
+    onWhite(noCard || scrolled.current);
+    return () => onWhite(false);
+  }, [noCard, onWhite]);
 
   return (
     <ScrollView
@@ -89,12 +97,13 @@ const HomeContent = memo(function HomeContent({top, onWhite}: HomeContentProps) 
       scrollIndicatorInsets={{top}}
       scrollEventThrottle={16}
       onScroll={(event) => {
-        onWhite(event.nativeEvent.contentOffset.y > BANNER_HEIGHT + SEARCH_MIDDLE);
+        scrolled.current = event.nativeEvent.contentOffset.y > BANNER_HEIGHT + SEARCH_MIDDLE;
+        onWhite(noCard || scrolled.current);
         onTabBarScroll(event);
       }}
       refreshControl={(
         <RefreshControl
-          tintColor="#ffffff"
+          tintColor={noCard ? colors.primary : "#ffffff"}
           colors={[colors.primary]}
           progressViewOffset={top}
           refreshing={refreshing}
@@ -102,9 +111,13 @@ const HomeContent = memo(function HomeContent({top, onWhite}: HomeContentProps) 
         />
       )}
     >
-      {/* Orange above the page too, for when it is pulled down. */}
-      <View style={styles.above}/>
-      <View style={[styles.card, {paddingTop: top}]}><Banner slides={slides}/></View>
+      {noCard ? <View style={{height: top - TOP_GAP}}/> : (
+        <View style={[styles.card, {paddingTop: top}]}>
+          {/* Orange above the page too, for when it is pulled down. */}
+          <View style={styles.above}/>
+          <Banner slides={slides}/>
+        </View>
+      )}
       {!categories ? (
         <View style={styles.tilesWaiting}>
           {[0, 1, 2, 3].map((tile) => <View key={tile} style={styles.tileWaiting}/>)}

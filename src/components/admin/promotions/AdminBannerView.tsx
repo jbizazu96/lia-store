@@ -18,7 +18,7 @@ import {bannerStatus, type BannerDraft} from "@/utils/homeBanners";
 
 const LIST_HREF = "/admin/promotions";
 const SAVED_MESSAGE = {
-  live: "Saved. Customers will see it in a few minutes.",
+  live: "Saved. Customers see it in the app now.",
   scheduled: "Saved. It will show on its start date, without a notification.",
   ended: "Saved. Its end date has passed, so customers won’t see it.",
   off: "Saved. It’s off, so customers won’t see it.",

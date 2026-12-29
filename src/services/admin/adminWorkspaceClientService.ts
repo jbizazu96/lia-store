@@ -396,7 +396,8 @@ export const adminWorkspaceClientService = {
   }>("reindexAdminCatalogSearch", afterStoreId ? {afterStoreId} : undefined),
   getAuditLogs: (search = "", cursor?: string) => call<{logs: AdminAuditLog[]; limited: boolean; nextCursor: string | null}>("getAdminAuditLogs", {search, ...(cursor ? {cursor} : {})}),
   getHomeTopCard: () => call<{stores: AdminTopCardStore[]}>("getAdminHomeTopCard"),
-  setHomeTopCardStore: (storeId: string, shown: boolean) => call<{success: boolean}>("setAdminHomeTopCardStore", {storeId, shown}),
+  /* Store id to whether it shows, for the changed stores only. */
+  saveHomeTopCard: (changes: Record<string, boolean>) => call<{success: boolean}>("saveAdminHomeTopCard", {changes}),
   getHomePromotions: () => call<{promotions: HomePromotion[]}>("getAdminHomePromotions"),
   getProductCategories: () => call<{categories: Array<{id: string; name: string; iconUrl: string; freshnessEligible: boolean; storeKinds?: StoreKind[]; defaultTaxCategoryId: string | null; allowedTaxCategoryIds: string[]}>}>("getAdminProductCategories"),
   getProductCatalogPolicy: () => call<{lowStockThreshold: number; inventoryEmailsPerDay: number}>("getAdminProductCatalogPolicy"),

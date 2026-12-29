@@ -5,6 +5,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   where,
@@ -108,6 +109,16 @@ export function getHomeContent(): Promise<HomeContent> {
 
 export function forgetHomeContent(): void {
   forget("home-content");
+}
+
+/* Calls back each time the admin changes Home, not for what was already there. */
+export function listenToHomeChanges(onChange: () => void): () => void {
+  let known: number | undefined;
+  return onSnapshot(doc(db, "publicSignals", "home"), (snapshot) => {
+    const changedAt = (snapshot.data()?.changedAt as {toMillis: () => number} | null | undefined)?.toMillis() ?? 0;
+    if (known !== undefined && changedAt !== known) onChange();
+    known = changedAt;
+  }, (error) => console.warn("Unable to follow changes to Home", error));
 }
 
 export interface SearchResults {

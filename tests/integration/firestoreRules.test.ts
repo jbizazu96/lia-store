@@ -114,6 +114,13 @@ describe("Firestore marketplace access", () => {
     await assertFails(publicDb.doc("stores/store-1").get());
   });
 
+  it("lets anyone follow a public signal, and nobody change one", async () => {
+    const publicDb = testEnv.unauthenticatedContext().firestore();
+    await assertSucceeds(publicDb.doc("publicSignals/home").get());
+    await assertFails(publicDb.collection("publicSignals").get());
+    await assertFails(testEnv.authenticatedContext("store-owner").firestore().doc("publicSignals/home").set({changedAt: 1}));
+  });
+
   it("prevents clients from writing server-managed catalog projections", async () => {
     const db = testEnv.authenticatedContext("store-owner").firestore();
     await assertFails(db.doc("storePublicProfiles/store-1").update({name: "Changed"}));

@@ -53,10 +53,8 @@ export function Banner({slides}: {slides: Slide[][] | undefined}) {
         <RoadStop icon="store" {...store}/>
         <RoadStop icon="bike" {...driver}/>
       </View>
-      {slides?.length === 0
-        ? <Text style={[styles.title, styles.slogan]}>Local stores, brought to your door.</Text>
-        /* A new set of slides starts again from the first. */
-        : slides ? <Slides key={slides.map(([{id}]) => id).join()} slides={slides} width={width}/> : null}
+      {/* A new set of slides starts again from the first. */}
+      {slides?.length ? <Slides key={slides.map(([{id}]) => id).join()} slides={slides} width={width}/> : null}
     </View>
   );
 }
@@ -212,7 +210,6 @@ const styles = StyleSheet.create({
   dotShown: {width: 20, backgroundColor: "#ffffff"},
   beside: {width: "52%"},
   title: {fontSize: 28, lineHeight: 31, fontWeight: "800", letterSpacing: -0.6, color: "#ffffff"},
-  slogan: {width: "62%", paddingLeft: GUTTER, paddingTop: 14},
   subtitle: {marginTop: 4, fontSize: 15, lineHeight: 20, fontWeight: "500", color: colors.onPrimary},
   price: {fontSize: 17, lineHeight: 22, fontWeight: "800", color: "#ffffff"},
   action: {

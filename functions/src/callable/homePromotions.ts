@@ -24,6 +24,8 @@ type PromotionPicture = typeof PICTURES[number];
 /* For promotions saved before pictures could be chosen. */
 const THEME_PICTURES: Record<PromotionTheme, PromotionPicture> = {orange: "delivery", green: "discount", blue: "gift", purple: "discount"};
 const topCard = () => db.collection("settings").doc("homeTopCard");
+/* Open apps listen to this and ask for Home's promotions and stores again. */
+const announceHomeChange = () => db.collection("publicSignals").doc("home").set({changedAt: FieldValue.serverTimestamp()});
 
 function text(value: unknown, maximum: number): string {
   return typeof value === "string" ? value.trim().slice(0, maximum) : "";
@@ -99,6 +101,7 @@ export const saveAdminHomePromotion = onCall({region: "us-central1"}, async (req
   const reference = id ? db.collection("homePromotions").doc(id) : db.collection("homePromotions").doc();
   if (id && !(await reference.get()).exists) throw new HttpsError("not-found", "Promotion banner not found.");
   await reference.set({...promotion, updatedAt: FieldValue.serverTimestamp(), updatedBy: administrator.uid, ...(id ? {} : {createdAt: FieldValue.serverTimestamp(), createdBy: administrator.uid})}, {merge: true});
+  await announceHomeChange();
   await writeAdminAuditLog(administrator, {action: id ? "home_promotion.updated" : "home_promotion.created", targetType: "homePromotion", targetId: reference.id, details: {isActive: promotion.isActive, theme: promotion.theme, position: promotion.position}});
   return {id: reference.id};
 });
@@ -110,6 +113,7 @@ export const deleteAdminHomePromotion = onCall({region: "us-central1"}, async (r
   const reference = db.collection("homePromotions").doc(id);
   if (!(await reference.get()).exists) throw new HttpsError("not-found", "Promotion banner not found.");
   await reference.delete();
+  await announceHomeChange();
   await writeAdminAuditLog(administrator, {action: "home_promotion.deleted", targetType: "homePromotion", targetId: id});
   return {success: true};
 });
@@ -125,16 +129,25 @@ export const getAdminHomeTopCard = onCall({region: "us-central1"}, async (reques
   })};
 });
 
-/* Stores are shown until an admin hides them, so a new store needs no work. */
-export const setAdminHomeTopCardStore = onCall({region: "us-central1"}, async (request) => {
+/* Stores are shown until an admin hides them, so a new store needs no work. Only the changed stores are sent. */
+export const saveAdminHomeTopCard = onCall({region: "us-central1"}, async (request) => {
   const administrator = await requireAdminPermission(request, "promotions", "write");
-  const {storeId, shown} = (request.data ?? {}) as {storeId?: unknown; shown?: unknown};
-  if (typeof storeId !== "string" || !/^[\w-]{1,128}$/.test(storeId) || typeof shown !== "boolean") {
-    throw new HttpsError("invalid-argument", "Choose a store and whether it shows.");
+  const {changes} = (request.data ?? {}) as {changes?: unknown};
+  const entries = changes && typeof changes === "object" && !Array.isArray(changes) ? Object.entries(changes) : [];
+  if (!entries.length || entries.length > 1_000 || entries.some(([id, shown]) => !/^[\w-]{1,128}$/.test(id) || typeof shown !== "boolean")) {
+    throw new HttpsError("invalid-argument", "Choose which stores show.");
   }
-  if (!(await db.collection("storePublicProfiles").doc(storeId).get()).exists) throw new HttpsError("not-found", "This store is no longer open to customers.");
-  await topCard().set({hiddenStoreIds: shown ? FieldValue.arrayRemove(storeId) : FieldValue.arrayUnion(storeId), updatedAt: FieldValue.serverTimestamp(), updatedBy: administrator.uid}, {merge: true});
-  await writeAdminAuditLog(administrator, {action: shown ? "home_top_card.store_shown" : "home_top_card.store_hidden", targetType: "store", targetId: storeId});
+  await db.runTransaction(async (transaction) => {
+    const hidden = new Set(hiddenStoreIds((await transaction.get(topCard())).data()));
+    for (const [id, shown] of entries) {
+      if (shown) hidden.delete(id);
+      else hidden.add(id);
+    }
+    transaction.set(topCard(), {hiddenStoreIds: [...hidden], updatedAt: FieldValue.serverTimestamp(), updatedBy: administrator.uid}, {merge: true});
+  });
+  await announceHomeChange();
+  const list = (wanted: boolean) => entries.filter(([, shown]) => shown === wanted).map(([id]) => id).join(", ").slice(0, 1_000);
+  await writeAdminAuditLog(administrator, {action: "home_top_card.updated", targetType: "settings", targetId: "homeTopCard", details: {turnedOn: list(true), turnedOff: list(false)}});
   return {success: true};
 });
 

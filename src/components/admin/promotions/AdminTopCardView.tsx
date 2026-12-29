@@ -8,12 +8,12 @@ import Link from "next/link";
 import {ArrowLeft} from "lucide-react";
 import {SearchBox} from "@/components/admin/catalog/CatalogParts";
 import {focusRing, SwitchField} from "@/components/store/StoreFormFields";
+import {SettingsSaveBar} from "@/components/store/settings/SettingsSaveBar";
 import {StorePagination} from "@/components/store/StorePagination";
 import {useAdminAccess} from "@/context/AdminAccessContext";
 import {useApplicationReview} from "@/hooks/useApplicationReview";
 import {getTopCardStores} from "@/services/admin/adminBannerService";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
-import type {AdminTopCardStore} from "@/types/adminWorkspace";
 import {listPage} from "@/utils/listPage";
 
 const PAGE_SIZE = 15;
@@ -23,17 +23,27 @@ export function AdminTopCardView() {
   const {application: stores, failed, busy, error, reload, run} = useApplicationReview(getTopCardStores);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  /* Changed switches that are not saved yet. */
+  const [changes, setChanges] = useState<Record<string, boolean>>({});
+  const isOn = ({id, shown}: {id: string; shown: boolean}) => changes[id] ?? shown;
 
   const words = search.trim().toLowerCase();
   const found = (stores ?? []).filter(({name, city}) => `${name} ${city}`.toLowerCase().includes(words));
   const current = listPage(found, page, PAGE_SIZE);
-  const shown = (stores ?? []).filter((store) => store.shown).length;
+  const shown = (stores ?? []).filter(isOn).length;
 
-  const change = ({id, name}: AdminTopCardStore, show: boolean) => run(
-    id,
-    () => adminWorkspaceClientService.setHomeTopCardStore(id, show),
-    show ? `${name} can show on the top card.` : `${name} is off the top card.`,
-  );
+  const change = (id: string, show: boolean, saved: boolean) => setChanges((current) => {
+    const next = {...current, [id]: show};
+    /* Switched back to what is saved already. */
+    if (show === saved) delete next[id];
+    return next;
+  });
+
+  const save = () => run("save", async () => {
+    await adminWorkspaceClientService.saveHomeTopCard(changes);
+    await reload();
+    setChanges({});
+  }, "Saved. Customers see it in the app now.");
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -45,7 +55,6 @@ export function AdminTopCardView() {
         <p className="mt-1 text-sm leading-6 text-slate-500">The big orange card takes turns with the stores you turn on, from the 6 nearest to each customer. New stores start turned on. A store you turn off stays everywhere else in the app.</p>
       </header>
 
-      {error && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">{error}</p>}
       {failed && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
           <p className="text-sm font-medium text-red-800">The stores didn’t load. Check your connection and try again.</p>
@@ -62,7 +71,7 @@ export function AdminTopCardView() {
           {stores.length > PAGE_SIZE && <SearchBox label="Search stores" placeholder="Search by store or city" value={search} onChange={(value) => { setSearch(value); setPage(1); }} />}
           {stores.length > 0 && (
             <p role="status" className="text-sm font-medium text-slate-700">
-              {shown === 0 ? "No stores are on. Customers see “Local stores, brought to your door.”" : `Turned on: ${shown} of ${stores.length}`}
+              {shown === 0 ? "No stores are on, so the big orange card doesn’t show." : `Turned on: ${shown} of ${stores.length}`}
             </p>
           )}
           {current.items.length > 0 ? (
@@ -75,7 +84,7 @@ export function AdminTopCardView() {
                       {store.logoUrl ? <Image src={store.logoUrl} alt="" fill sizes="44px" className="object-cover" /> : store.name.charAt(0).toUpperCase()}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <SwitchField label={store.name} description={store.city} checked={store.shown} onChange={(show) => void change(store, show)} />
+                      <SwitchField label={store.name} description={store.city} checked={isOn(store)} onChange={(show) => change(store.id, show, store.shown)} />
                     </div>
                   </li>
                 ))}
@@ -87,6 +96,7 @@ export function AdminTopCardView() {
           {found.length > PAGE_SIZE && (
             <StorePagination label="Store pages" page={current.page} pageSize={PAGE_SIZE} visibleCount={current.items.length} totalCount={found.length} hasNext={current.hasNext} disabled={busy !== ""} onPrevious={() => setPage(current.page - 1)} onNext={() => setPage(current.page + 1)} />
           )}
+          {Object.keys(changes).length > 0 && <SettingsSaveBar error={error} saving={busy !== ""} onDiscard={() => setChanges({})} onSave={() => void save()} />}
         </>
       )}
     </div>

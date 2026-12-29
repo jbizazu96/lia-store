@@ -618,6 +618,15 @@ service cloud.firestore {
     }
 
     /*
+     * Holds only the time something public changed, such as Home's
+     * promotions, so an open app knows to ask the server again.
+     */
+    match /publicSignals/{signalId} {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    /*
      * Private source-of-truth inventory. Store pages use authenticated
      * callables; customer pages use productPublicProfiles below.
      */
