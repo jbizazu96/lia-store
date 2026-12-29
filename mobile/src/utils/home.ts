@@ -42,13 +42,14 @@ export function homeCategories(catalogs: StoreCatalog[]): HomeCategory[] {
     size(second) - size(first) || first.name.localeCompare(second.name));
 }
 
-/* A mix of the store's products: the first of each category, then the second. */
-export function storeHighlights({categories}: StoreCatalog): Product[] {
+export const storeHighlights = ({categories}: StoreCatalog): Product[] => mixedProducts(categories).slice(0, RAIL_LENGTH);
+
+/* A mix of the categories' products: the first of each, then the second. */
+export function mixedProducts(categories: StoreCategory[]): Product[] {
   const lists = categories.map(({products}) => products.filter(isPurchasable));
   const longest = Math.max(0, ...lists.map(({length}) => length));
   return Array.from({length: longest}, (_, index) => lists.flatMap((list) => list[index] ?? []))
-    .flat()
-    .slice(0, RAIL_LENGTH);
+    .flat();
 }
 
 /* A number that looks random but is always the same for the same text. */

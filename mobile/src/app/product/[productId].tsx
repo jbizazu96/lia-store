@@ -5,7 +5,7 @@ import {
 } from "@shared/product/menuSelections";
 import {getProductImageUrl} from "@shared/product/productImageSelector";
 import {promotionService} from "@shared/product/promotionService";
-import {MENU_OPTION_LIMITS} from "@shared/config/storeKinds";
+import {MENU_OPTION_LIMITS, resolveStoreKind} from "@shared/config/storeKinds";
 import {choicesExtraPrice} from "@shared/types/optionGroup";
 import type {Product} from "@shared/types/product";
 import type {Store} from "@shared/types/store";
@@ -22,6 +22,7 @@ import {FooterScreen} from "@/components/FooterScreen";
 import {MenuOptions} from "@/components/MenuOptions";
 import {PageState} from "@/components/PageState";
 import {Price} from "@/components/Price";
+import {ProductSuggestions} from "@/components/ProductSuggestions";
 import {QuantityStepper} from "@/components/QuantityStepper";
 import {StoreRow} from "@/components/StoreRow";
 import {Text} from "@/components/Text";
@@ -137,6 +138,8 @@ function ProductDetails({product, store}: {product: Product; store: Store}) {
               <StoreRow store={store} delivery={delivery} onPress={() => router.dismissTo(storePage)}/>
             </View>
           </View>
+          {/* A dish page is long enough with its choices. */}
+          {resolveStoreKind(store.storeKind) === "restaurant" ? null : <ProductSuggestions product={product}/>}
       </FooterScreen>
     </View>
   );

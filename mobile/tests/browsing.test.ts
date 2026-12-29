@@ -16,6 +16,7 @@ import {normalizeSearchTerm} from "@shared/utils/searchTerm";
 import {homeCategories, nextMoment, notEnded, outsideDates, promotionRows, storeHighlights, storePicks, storePictures} from "@/utils/home";
 import {linkTarget} from "@/utils/links";
 import {menuSections} from "@/utils/restaurant";
+import {suggestionRows} from "@/utils/suggestions";
 import {sortStores, splitStores, stockNote, storeHours, storeTypeLabel} from "@/utils/stores";
 
 function pricing(zoneAccessType: ZoneAccessType, allowed = true): MarketplacePricingBootstrap {
@@ -249,5 +250,33 @@ describe("stores with dates on the top card", () => {
     expect(outsideDates(dates, Date.parse(start) - 1)).toEqual(["both", "later"]);
     expect(outsideDates(dates, Date.parse(start))).toEqual(["later", "until"]);
     expect(outsideDates(dates, Date.parse(end))).toEqual(["both", "until"]);
+  });
+});
+
+describe("suggestions below a product", () => {
+  const item = (id: string, category: string, more: object = {}) =>
+    ({id, category, price: 5, stock: 10, isAvailable: true, imageStatus: "ready", ...more}) as Product;
+  const sale = {promotion: {type: "discount", discountPercentage: 10}};
+  const group = (id: string, products: Product[], productCount = products.length) =>
+    ({id, name: id.toUpperCase(), iconUrl: "", products, productCount}) as unknown as Parameters<typeof suggestionRows>[1][number];
+  const rows = (product: Product, categories: Parameters<typeof suggestionRows>[1]) =>
+    suggestionRows(product, categories).map(({title, products}) => `${title}: ${products.map(({id}) => id).join(" ")}`);
+  const [a1, a2, a3, gone] = [item("a1", "a"), item("a2", "a"), item("a3", "a"), item("gone", "a", {stock: 0})];
+  const [b1, b2, b3] = ["b1", "b2", "b3"].map((id) => item(id, "b"));
+  const [c1, c2] = ["c1", "c2"].map((id) => item(id, "c"));
+
+  it("start with the same category and never repeat a product", () => {
+    expect(rows(a1, [group("a", [a1, a2, gone, a3]), group("b", [b1, b2, b3], 9), group("c", [c1, c2])]))
+      .toEqual(["More in A: a2 a3", "B: b1 b2 b3", "More from this store: c1 c2"]);
+  });
+  it("show what is on sale", () => {
+    const [s1, s2] = [item("s1", "b", sale), item("s2", "c", sale)];
+    const bogo = item("bogo", "c", {promotion: {type: "bogo"}});
+    expect(rows(a1, [group("a", [a1, a2, a3]), group("b", [s1, b1]), group("c", [s2, c1, bogo])]))
+      .toEqual(["More in A: a2 a3", "On sale at this store: s1 s2", "More from this store: b1 c1 bogo"]);
+  });
+  it("leave out a row with one product", () => {
+    expect(rows(a1, [group("a", [a1, a2])])).toEqual([]);
+    expect(rows(a1, [group("a", [a1, a2]), group("b", [b1])])).toEqual(["More from this store: b1 a2"]);
   });
 });
