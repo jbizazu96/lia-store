@@ -26,13 +26,20 @@ async function refreshCategory(storeId: string, categoryId: string): Promise<voi
   });
 }
 
-export async function storeProductCategorySummarySync(event: Written<"productId">): Promise<void> {
-  const before = event.data?.before.data() ?? {};
-  const after = event.data?.after.data() ?? {};
+/**
+ * Updates the summaries of every store category these products are or were in.
+ * The store's products page reads them, so product changes made by a store
+ * call this before answering; otherwise the page shows the old product.
+ */
+export async function refreshProductCategorySummaries(products: Array<Record<string, unknown> | undefined>): Promise<void> {
   const pairs = new Map<string, {storeId: string; categoryId: string}>();
-  [before, after].forEach((data) => {
-    const storeId = text(data.storeId); const categoryId = text(data.category);
+  products.forEach((data) => {
+    const storeId = text(data?.storeId); const categoryId = text(data?.category);
     if (storeId && categoryId) pairs.set(`${storeId}:${categoryId}`, {storeId, categoryId});
   });
   await Promise.all([...pairs.values()].map(({storeId, categoryId}) => refreshCategory(storeId, categoryId)));
+}
+
+export async function storeProductCategorySummarySync(event: Written<"productId">): Promise<void> {
+  await refreshProductCategorySummaries([event.data?.before.data(), event.data?.after.data()]);
 }

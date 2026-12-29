@@ -114,6 +114,7 @@ At delivery, `functions/src/delivery/deliveryProof.ts` copies the signature and 
 - Add mobile packages with `npx expo install`, never plain `npm install`. Plain npm can pull versions Expo 58 cannot build.
 - After changing Expo or Firebase versions, open the iPhone app. Firebase's setup tool doesn't know Expo 58's startup file and only prints a warning, so `mobile/app.config.ts` starts Firebase itself.
 - `mobile/ios` and `mobile/android` are generated and not in git. Change `mobile/app.config.ts`, never those folders.
+- The store's products page first reads saved summaries (`productCategorySummaries`), not the products. Any server code that lets a store change products must call `showProductChanges` before answering, or the page shows the old price or promotion.
 
 ## Checks before committing
 

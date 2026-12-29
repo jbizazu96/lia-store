@@ -32,7 +32,7 @@ export function ProductPreviewCard({data, imageUrl, itemLabel, showsSize}: Produ
         <div className="p-4">
           <p className={`line-clamp-2 font-medium ${data.name.trim() ? "text-slate-900" : "text-slate-400"}`}>{data.name.trim() ? formatProductName(data.name) : `${itemLabel} name`}</p>
           <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2">
-            <span className={`text-lg font-bold tabular-nums ${data.price > 0 ? "text-slate-900" : "text-slate-400"}`}>{formatMoney(isOnSale ? salePrice : data.price)}</span>
+            <span className={`text-lg font-bold tabular-nums ${isOnSale ? "text-red-700" : data.price > 0 ? "text-slate-900" : "text-slate-400"}`}>{formatMoney(isOnSale ? salePrice : data.price)}</span>
             {isOnSale && <span className="text-sm tabular-nums text-slate-500 line-through">{formatMoney(data.price)}</span>}
             {showsSize && data.size && <span className="text-sm text-slate-500">{data.size.value} {data.size.unit}</span>}
           </p>

@@ -144,7 +144,7 @@ export function ProductCard({
           {readOnly ? name : <Link href={editHref} className={`rounded hover:text-orange-700 ${focusRing}`}>{name}</Link>}
         </h3>
         <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
-          <span className="text-base font-bold tabular-nums text-slate-900">{formatMoney(isOnSale ? salePrice : product.price)}</span>
+          <span className={`text-base font-bold tabular-nums ${isOnSale ? "text-red-700" : "text-slate-900"}`}>{formatMoney(isOnSale ? salePrice : product.price)}</span>
           {isOnSale && <span className="text-xs tabular-nums text-slate-500 line-through">{formatMoney(product.price)}</span>}
           {wording.showsSize && product.size && product.size.value > 0 && <span className="text-xs text-slate-500">{product.size.value} {product.size.unit}</span>}
         </p>

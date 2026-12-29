@@ -26,6 +26,7 @@ import {enforceCallableAbuseProtection} from "../security/callableAbuseProtectio
 import {isConfiguredLowStock, normalizeStoreSku, retailInventoryValue} from "../services/store/storeInventoryPolicy";
 import {requireStoreWorkspaceAccess} from "../services/store/storeAccessService";
 import {synchronizeProductPublicProfile} from "../triggers/productPublicProfileSync";
+import {refreshProductCategorySummaries} from "../triggers/storeProductCategorySummary";
 import {MENU_OPTION_LIMITS, categoryStoreKinds, resolveStoreKind, restaurantStock, type StoreKind} from "../common/storeKinds";
 import {existingStoreOptionGroupIds} from "./storeOptionGroups";
 import {itemMenuOptions, itemOptionSettings} from "../services/store/optionGroupPolicy";
@@ -352,6 +353,20 @@ function serializable(value: unknown): unknown {
   return value;
 }
 
+/**
+ * Updates what customers and the store's products page show, before the store
+ * is told its change is saved. A background task updates the page's summary
+ * again, so a failure there is only logged.
+ */
+async function showProductChanges(ids: string[], products: Array<Record<string, unknown> | undefined>): Promise<void> {
+  await Promise.all([
+    ...ids.map((id) => synchronizeProductPublicProfile(id)),
+    refreshProductCategorySummaries(products).catch((error) => {
+      console.error("Unable to refresh the store's product summary:", error);
+    }),
+  ]);
+}
+
 async function requireConfiguredCategory(value: unknown, storeKind?: StoreKind): Promise<void> {
   const category = text(value, 100);
   const snapshot = category && !category.includes("/") ? await db.collection("categories").doc(category).get() : null;
@@ -509,7 +524,7 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
       transaction.create(db.collection("storeInventoryAuditLogs").doc(), inventoryAuditData({storeId: store.id, productId: created.id, productName: String(data.name), action: "product_created", actorUid: request.auth!.uid, next: data}));
     });
 
-    await synchronizeProductPublicProfile(created.id);
+    await showProductChanges([created.id], [{...data, storeId: store.id}]);
 
     return { productId: created.id };
   }
@@ -545,7 +560,7 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
       batch.create(db.collection("storeInventoryAuditLogs").doc(), inventoryAuditData({storeId: store.id, productId: item.id, productName: text(item.data()?.name, 200), action: available ? "bulk_activated" : "bulk_deactivated", actorUid: request.auth!.uid, previous: {isAvailable: item.data()?.isAvailable}, next: {isAvailable: available}}));
     });
     await batch.commit();
-    await Promise.all(ids.map((id) => synchronizeProductPublicProfile(id)));
+    await showProductChanges(ids, snapshots.map((item) => item.data()));
     return {updated: ids.length};
   }
 
@@ -553,7 +568,7 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
     const rows = Array.isArray(input.rows) ? input.rows.slice(0, 100).map(record) : [];
     if (rows.length === 0) throw new HttpsError("invalid-argument", "The inventory file contains no valid rows.");
     await enforceCallableAbuseProtection({operation: "store-product-bulk-inventory", uid: request.auth.uid, appCheckVerified: Boolean(request.app), maximumRequests: 10, windowSeconds: 600});
-    await db.runTransaction(async (transaction) => {
+    const imported = await db.runTransaction(async (transaction) => {
       const references = rows.map((row) => db.collection("products").doc(productId(row.productId)));
       const snapshots = await Promise.all(references.map((reference) => transaction.get(reference)));
       snapshots.forEach((snapshot, index) => {
@@ -565,10 +580,9 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
         transaction.update(snapshot.ref, {stock, price, lowStockThreshold, isLowStock: isConfiguredLowStock(stock, lowStockThreshold), inventoryValue: stock * price, updatedAt: FieldValue.serverTimestamp()});
         transaction.create(db.collection("storeInventoryAuditLogs").doc(), inventoryAuditData({storeId: store.id, productId: snapshot.id, productName: text(current.name, 200), action: "csv_inventory_update", actorUid: request.auth!.uid, previous: {stock: current.stock, price: current.price}, next: {stock, price}}));
       });
+      return snapshots.map((snapshot) => snapshot.data());
     });
-    await Promise.all(rows.map((row) =>
-      synchronizeProductPublicProfile(productId(row.productId))
-    ));
+    await showProductChanges(rows.map((row) => productId(row.productId)), imported);
     return {updated: rows.length};
   }
 
@@ -590,7 +604,7 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
       if (sku) transaction.delete(skuReservationReference(store.id, sku));
       transaction.create(db.collection("storeInventoryAuditLogs").doc(), inventoryAuditData({storeId: store.id, productId: id, productName: text(currentData.name, 200), action: "product_archived", actorUid: request.auth!.uid, previous: {stock: currentData.stock, price: currentData.price, sku}}));
     });
-    await synchronizeProductPublicProfile(id);
+    await showProductChanges([id], [existing.data()]);
     return { productId: id };
   }
 
@@ -604,7 +618,7 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
     if (sku) await skuReservationReference(store.id, sku).delete();
     await db.recursiveDelete(reference);
     await db.collection("storeInventoryAuditLogs").add(inventoryAuditData({storeId: store.id, productId: id, productName: text(data.name, 200), action: "failed_creation_discarded", actorUid: request.auth.uid}));
-    await synchronizeProductPublicProfile(id);
+    await showProductChanges([id], [existing.data()]);
     return {productId: id};
   }
 
@@ -636,7 +650,7 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
       updatedAt: FieldValue.serverTimestamp(),
     });
 
-    await synchronizeProductPublicProfile(created.id);
+    await showProductChanges([created.id], [{...data, storeId: store.id}]);
 
     return { productId: created.id };
   }
@@ -690,7 +704,7 @@ export const mutateStoreProduct = onCall({ region: "us-central1" }, async (reque
       transaction.create(db.collection("storeInventoryAuditLogs").doc(), inventoryAuditData({storeId: store.id, productId: id, productName: text(merged.name, 200), action: "product_updated", actorUid: request.auth!.uid, previous: {stock: currentData.stock, price: currentData.price, isAvailable: currentData.isAvailable, featured: currentData.featured, sku: previousSku}, next: {stock: merged.stock, price: merged.price, isAvailable: merged.isAvailable, featured: merged.featured, sku: nextSku}}));
     });
 
-    await synchronizeProductPublicProfile(id);
+    await showProductChanges([id], [existing.data(), {...existing.data(), ...updates}]);
 
     return { productId: id };
   }
