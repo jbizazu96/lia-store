@@ -2,7 +2,8 @@
 
 import {useEffect, useMemo, useState} from "react";
 import {CalendarClock, Check, ChevronLeft} from "lucide-react";
-import type {OrderDeliveryPolicy} from "@/services/delivery/orderDeliveryPolicyClientService";
+import {dateKey, fulfillmentSlots, localParts} from "../../../shared/delivery/fulfillmentSlots";
+import type {OrderDeliveryPolicy} from "../../../shared/delivery/orderDeliveryPolicy";
 import type {FulfillmentTiming, FulfillmentType, ScheduledFulfillmentWindow} from "@/types/fulfillment";
 import type {Store} from "@/types/store";
 
@@ -16,15 +17,6 @@ interface FulfillmentTimeSectionProps {
   onChange: (timing: FulfillmentTiming, window: ScheduledFulfillmentWindow | null) => void;
 }
 
-interface LocalDateParts {
-  weekday: string;
-  year: string;
-  month: string;
-  day: string;
-  hour: number;
-  minute: number;
-}
-
 interface DateGroup {
   key: string;
   label: string;
@@ -34,42 +26,6 @@ interface DateGroup {
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
-const STORE_OPENING_BUFFER_MINUTES = 30;
-const STORE_CLOSING_BUFFER_MINUTES = 30;
-
-function localParts(date: Date, timezone: string): LocalDateParts {
-  const values = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: timezone,
-      weekday: "long",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    }).formatToParts(date).map((part) => [part.type, part.value]),
-  );
-
-  return {
-    weekday: values.weekday,
-    year: values.year,
-    month: values.month,
-    day: values.day,
-    hour: Number(values.hour),
-    minute: Number(values.minute),
-  };
-}
-
-function dateKey(date: Date, timezone: string): string {
-  const parts = localParts(date, timezone);
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
-
-function clockMinutes(value: string): number {
-  const [hour, minute] = value.split(":").map(Number);
-  return (hour * 60) + minute;
-}
 
 function formatTime(date: Date, timezone: string): string {
   return new Intl.DateTimeFormat("en-US", {
@@ -98,49 +54,6 @@ function timezoneName(timezone: string): string {
     timeZoneName: "long",
   }).formatToParts(new Date()).find((part) => part.type === "timeZoneName")?.value;
   return name ?? timezone;
-}
-
-function generateSlots(
-  store: Store,
-  policy: OrderDeliveryPolicy,
-  type: FulfillmentType,
-  referenceTime: number,
-): ScheduledFulfillmentWindow[] {
-  const timezone = store.fulfillmentTimezone || "America/Chicago";
-  const preparationMinutes = type === "pickup"
-    ? store.pickupPreparationMinutes ?? policy.defaultPreparationMinutes
-    : policy.defaultPreparationMinutes;
-  const intervalMinutes = policy.scheduling.slotIntervalMinutes;
-  const earliest = referenceTime + (preparationMinutes * MINUTE_MS);
-  const latest = referenceTime + (policy.scheduling.maximumDaysAhead * DAY_MS);
-  const firstCandidate = Math.ceil(earliest / (intervalMinutes * MINUTE_MS)) * intervalMinutes * MINUTE_MS;
-  const slots: ScheduledFulfillmentWindow[] = [];
-
-  for (let startTime = firstCandidate; startTime <= latest && slots.length < 240; startTime += intervalMinutes * MINUTE_MS) {
-    const start = new Date(startTime);
-    const end = new Date(startTime + intervalMinutes * MINUTE_MS);
-    const startLocal = localParts(start, timezone);
-    const endLocal = localParts(end, timezone);
-    const schedule = store.schedule?.find((entry) => entry.day === startLocal.weekday);
-
-    if (
-      !schedule ||
-      schedule.isClosed ||
-      dateKey(start, timezone) !== dateKey(end, timezone) ||
-      ((startLocal.hour * 60) + startLocal.minute) < clockMinutes(schedule.open) + STORE_OPENING_BUFFER_MINUTES ||
-      ((endLocal.hour * 60) + endLocal.minute) > clockMinutes(schedule.close) - STORE_CLOSING_BUFFER_MINUTES
-    ) {
-      continue;
-    }
-
-    slots.push({
-      start: start.toISOString(),
-      end: end.toISOString(),
-      timezone,
-    });
-  }
-
-  return slots;
 }
 
 function RadioMark({selected}: {selected: boolean}) {
@@ -173,7 +86,7 @@ export function FulfillmentTimeSection({
       : policy?.scheduling.deliveryEnabled && store.scheduledDeliveryEnabled
   );
   const slots = useMemo(
-    () => policy && schedulingEnabled ? generateSlots(store, policy, type, referenceTime) : [],
+    () => policy && schedulingEnabled ? fulfillmentSlots(store, policy, type, referenceTime) : [],
     [policy, referenceTime, schedulingEnabled, store, type],
   );
   const dateGroups = useMemo<DateGroup[]>(() => {

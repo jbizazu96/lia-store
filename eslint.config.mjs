@@ -23,6 +23,8 @@ const eslintConfig = defineConfig([
     // projects. Lint the source once, not the synchronized build copies.
     "android/**",
     "ios/**",
+    // The Expo app has its own dependencies and checks.
+    "mobile/**",
   ]),
   {
     rules: {

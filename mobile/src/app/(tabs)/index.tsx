@@ -1,0 +1,150 @@
+import {useRouter} from "expo-router";
+import {memo, useEffect, useMemo, useState} from "react";
+import {RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View} from "react-native";
+import {useSafeAreaInsets} from "react-native-safe-area-context";
+import {Banner, BANNER_HEIGHT} from "@/components/Banner";
+import {CategoryTiles} from "@/components/CategoryTiles";
+import {Heading} from "@/components/Heading";
+import {HomeHeader} from "@/components/HomeHeader";
+import {PageState} from "@/components/PageState";
+import {ProductRail} from "@/components/ProductRail";
+import {StoreCard} from "@/components/StoreCard";
+import {StorePhotoCard} from "@/components/StorePhotoCard";
+import {useMarketplace} from "@/context/MarketplaceContext";
+import {useTabBarScroll, useTabBarSpace} from "@/context/TabBarContext";
+import {useBanner} from "@/hooks/useBanner";
+import {useCatalogs} from "@/hooks/useCatalogs";
+import {colors, GUTTER} from "@/theme";
+import {homeCategories, storeHighlights} from "@/utils/home";
+import {sortStores, splitStores} from "@/utils/stores";
+
+const STORES_SHOWN = 8;
+/* The header turns white when the orange card ends behind its search box. */
+const SEARCH_MIDDLE = 37;
+
+export default function HomeScreen() {
+  const insets = useSafeAreaInsets();
+  const {stores, failed, retry} = useMarketplace();
+  const [headerHeight, setHeaderHeight] = useState(insets.top + 130);
+  const [onWhite, setOnWhite] = useState(false);
+  return (
+    <View style={styles.screen}>
+      {/* First, so screen readers start here. */}
+      <HomeHeader onWhite={onWhite} onHeight={setHeaderHeight}/>
+      {stores?.length ? <HomeContent top={headerHeight} onWhite={setOnWhite}/> : (
+        <>
+          <View style={[styles.behindHeader, {height: headerHeight}]}/>
+          {stores ? <PageState message="No stores are open to customers yet."/>
+            : failed ? <PageState message="We couldn't load the stores." onRetry={retry}/>
+              : <PageState/>}
+        </>
+      )}
+    </View>
+  );
+}
+
+interface HomeContentProps {
+  /* The height of the header floating over the page. */
+  top: number;
+  /* Says whether the page behind the header is white. */
+  onWhite: (white: boolean) => void;
+}
+
+const HomeContent = memo(function HomeContent({top, onWhite}: HomeContentProps) {
+  const router = useRouter();
+  const {width} = useWindowDimensions();
+  const {stores, deliveries} = useMarketplace();
+  const {catalogs, refresh} = useCatalogs();
+  const banner = useBanner(catalogs);
+  const onTabBarScroll = useTabBarScroll();
+  const space = useTabBarSpace();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const {near, far} = useMemo(() => splitStores(sortStores(stores ?? [], deliveries), deliveries), [stores, deliveries]);
+  const categories = useMemo(() => catalogs && homeCategories(catalogs), [catalogs]);
+  /* Stores that are too far away have their own place at the end. */
+  const rails = useMemo(() => (catalogs ?? [])
+    .filter(({store}) => near.some(({id}) => id === store.id))
+    .map((catalog) => ({store: catalog.store, products: storeHighlights(catalog)}))
+    .filter(({products}) => products.length > 0), [catalogs, near]);
+
+  async function refreshAll() {
+    setRefreshing(true);
+    await Promise.all([refresh(), banner.reload()]);
+    setRefreshing(false);
+  }
+
+  useEffect(() => () => onWhite(false), [onWhite]);
+
+  return (
+    <ScrollView
+      contentContainerStyle={[styles.content, {paddingBottom: space}]}
+      scrollIndicatorInsets={{top}}
+      scrollEventThrottle={16}
+      onScroll={(event) => {
+        onWhite(event.nativeEvent.contentOffset.y > BANNER_HEIGHT + SEARCH_MIDDLE);
+        onTabBarScroll(event);
+      }}
+      refreshControl={(
+        <RefreshControl
+          tintColor="#ffffff"
+          colors={[colors.primary]}
+          progressViewOffset={top}
+          refreshing={refreshing}
+          onRefresh={() => void refreshAll()}
+        />
+      )}
+    >
+      {/* Orange above the page too, for when it is pulled down. */}
+      <View style={styles.above}/>
+      <View style={[styles.card, {paddingTop: top}]}><Banner slides={banner.slides}/></View>
+      {!categories ? (
+        <View style={styles.tilesWaiting}>
+          {[0, 1, 2, 3].map((tile) => <View key={tile} style={styles.tileWaiting}/>)}
+        </View>
+      ) : categories.length ? <CategoryTiles categories={categories} icons/> : null}
+      {near.length ? (
+        <View>
+          <Heading title="Stores near you" action="See all" onPress={() => router.push("/stores")}/>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stores}>
+            {near.slice(0, STORES_SHOWN).map((store) => (
+              <StoreCard key={store.id} store={store} delivery={deliveries.get(store.id)} width={width * 0.74}/>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
+      {rails.map(({store, products}) => (
+        <ProductRail
+          key={store.id}
+          title={`From ${store.name}`}
+          products={products}
+          action="See all"
+          onPress={() => router.push({pathname: "/store/[storeId]", params: {storeId: store.id}})}
+        />
+      ))}
+      {far.length ? (
+        <View>
+          <Heading title="Farther away" action="See all" onPress={() => router.push("/stores")}/>
+          <View style={styles.far}>
+            {far.slice(0, STORES_SHOWN).map((store) => (
+              <StorePhotoCard key={store.id} store={store} delivery={deliveries.get(store.id)}/>
+            ))}
+          </View>
+        </View>
+      ) : null}
+    </ScrollView>
+  );
+});
+
+const styles = StyleSheet.create({
+  screen: {flex: 1, backgroundColor: colors.surface},
+  behindHeader: {backgroundColor: colors.primary},
+  /* The banner's round corners, with orange up to the top of the phone. */
+  card: {borderBottomLeftRadius: 28, borderBottomRightRadius: 28, backgroundColor: colors.primary},
+  content: {gap: 22},
+  above: {position: "absolute", top: -600, left: 0, right: 0, height: 600, backgroundColor: colors.primary},
+  tilesWaiting: {height: 102, flexDirection: "row", gap: 14, paddingHorizontal: GUTTER, overflow: "hidden"},
+  tileWaiting: {width: 78, height: 78, borderRadius: 24, backgroundColor: colors.fill},
+  far: {paddingHorizontal: GUTTER, paddingTop: 4},
+  stores: {gap: 14, paddingHorizontal: GUTTER, paddingTop: 4},
+});

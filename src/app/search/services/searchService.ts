@@ -32,6 +32,7 @@ import {
 } from "@/services/store/storeSchedule";
 import {marketplacePricingClientService} from "@/services/pricing/marketplacePricingClientService";
 import {getCachedStoreDeliveryRoutes} from "@/services/delivery/deliveryRoutesClientService";
+import {normalizeSearchTerm as normalize} from "../../../../shared/utils/searchTerm";
 import type {
   SearchResult,
   StoreData,
@@ -61,16 +62,6 @@ function number(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value)
     ? value
     : 0;
-}
-
-function normalize(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 function isRecord(value: unknown): value is Data {

@@ -19,29 +19,15 @@
 import {Check} from "lucide-react";
 import {MENU_OPTION_LIMITS} from "@/config/storeKinds";
 import {optionGroupRule, type MenuOptionGroup} from "@/types/optionGroup";
+import {
+  initialMenuSelections,
+  missingRequiredGroups,
+  toggleMenuChoice,
+  type MenuSelections,
+} from "../../../../shared/product/menuSelections";
 
-/* Picked choice IDs per group ID. */
-export type MenuSelections = Record<string, string[]>;
-
-/* Groups that still need more picks. */
-export function missingRequiredGroups(groups: MenuOptionGroup[], selections: MenuSelections): MenuOptionGroup[] {
-  return groups.filter((group) => (selections[group.id]?.length ?? 0) < group.minSelections);
-}
-
-/*
- * Starting picks: a required group with exactly one available choice
- * that must be picked is filled in, so customers aren't asked the obvious.
- */
-export function initialMenuSelections(groups: MenuOptionGroup[]): MenuSelections {
-  const selections: MenuSelections = {};
-  groups.forEach((group) => {
-    const available = group.choices.filter((choice) => choice.available);
-    if (group.minSelections > 0 && available.length === group.minSelections) {
-      selections[group.id] = available.map((choice) => choice.id);
-    }
-  });
-  return selections;
-}
+export {initialMenuSelections, missingRequiredGroups};
+export type {MenuSelections};
 
 interface MenuItemOptionsPickerProps {
   groups: MenuOptionGroup[];
@@ -70,18 +56,7 @@ export function MenuItemOptionsPicker({
   disabled = false,
 }: MenuItemOptionsPickerProps) {
   const toggle = (group: MenuOptionGroup, choiceId: string) => {
-    const current = selections[group.id] ?? [];
-    let next: string[];
-    if (current.includes(choiceId)) {
-      next = current.filter((id) => id !== choiceId);
-    } else if (group.maxSelections === 1) {
-      next = [choiceId];
-    } else if (current.length >= group.maxSelections) {
-      return;
-    } else {
-      next = [...current, choiceId];
-    }
-    onSelectionsChange({...selections, [group.id]: next});
+    onSelectionsChange(toggleMenuChoice(group, selections, choiceId));
   };
 
   if (groups.length === 0 && !allowSpecialInstructions) return null;

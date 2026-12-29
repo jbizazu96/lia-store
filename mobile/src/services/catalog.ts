@@ -1,0 +1,142 @@
+import {
+  collection,
+  doc,
+  documentId,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  where,
+} from "@react-native-firebase/firestore";
+import {
+  isCustomerVisibleProduct,
+  mapProductDocument,
+  type ProductDocument,
+} from "@shared/product/productMapper";
+import {mapStoreDocument} from "@shared/store/publicStore";
+import {isStoreCustomerVisible} from "@shared/store/storeAvailability";
+import type {Category} from "@shared/types/category";
+import type {HomePromotion} from "@shared/types/homePromotion";
+import type {Product} from "@shared/types/product";
+import type {Store} from "@shared/types/store";
+import {normalizeSearchTerm} from "@shared/utils/searchTerm";
+import {callFunction, db} from "@/lib/firebase";
+import {cached, forget} from "@/services/cache";
+
+/* Prices and stock change, so product answers are kept only briefly. */
+const PRODUCT_CACHE_MS = 30_000;
+const PICTURE_CACHE_MS = 10 * 60_000;
+const PROMOTION_CACHE_MS = 5 * 60_000;
+const PAGE_SIZE = 40;
+const SEARCH_LIMIT = 20;
+
+type RawProduct = ProductDocument & {id: string};
+
+const toProducts = (raw: RawProduct[]): Product[] => raw
+  .map((product) => mapProductDocument(product.id, product))
+  .filter(isCustomerVisibleProduct);
+
+export interface StoreCategory extends Category {
+  /* How many products the store has here; `products` is only a sample. */
+  productCount: number;
+}
+
+const previewKey = (storeId: string) => `store-preview:${storeId}`;
+
+export const forgetStorePreview = (storeId: string) => forget(previewKey(storeId));
+
+/* A store's categories, each with a few products. */
+export function getStorePreview(storeId: string): Promise<StoreCategory[]> {
+  return cached(previewKey(storeId), PRODUCT_CACHE_MS, async () => {
+    const {categories} = await callFunction<{
+      categories: (Omit<StoreCategory, "products"> & {products: RawProduct[]})[];
+    }>("getCustomerStoreProductPreview", {storeId});
+    return categories
+      .map((category) => ({...category, products: toProducts(category.products)}))
+      .filter((category) => category.productCount > 0);
+  });
+}
+
+/* The same, kept longer, for pages that only need pictures. */
+export function getStorePictureCatalog(storeId: string): Promise<StoreCategory[]> {
+  return cached(`store-pictures:${storeId}`, PICTURE_CACHE_MS, () => getStorePreview(storeId));
+}
+
+export interface ProductCursor {
+  name: string;
+  id: string;
+}
+
+export interface ProductPage {
+  products: Product[];
+  nextCursor: ProductCursor | null;
+}
+
+export async function getProductPage(
+  storeId: string,
+  options: {categoryId?: string; searchTerm?: string; cursor?: ProductCursor | null},
+): Promise<ProductPage> {
+  const result = await callFunction<{
+    products: RawProduct[];
+    hasMore: boolean;
+    nextCursor: ProductCursor | null;
+  }>("getCustomerStoreProducts", {
+    storeId,
+    cursor: options.cursor ?? null,
+    pageSize: PAGE_SIZE,
+    ...(options.categoryId ? {categoryValues: [options.categoryId]} : {}),
+    ...(options.searchTerm ? {searchTerm: options.searchTerm} : {}),
+  });
+  return {
+    products: toProducts(result.products),
+    nextCursor: result.hasMore ? result.nextCursor : null,
+  };
+}
+
+/* The full product, including restaurant options. Null if it was removed. */
+export async function getProduct(productId: string): Promise<Product | null> {
+  const snapshot = await getDoc(doc(db, "productPublicProfiles", productId));
+  const data = snapshot.data();
+  return data ? mapProductDocument(snapshot.id, data) : null;
+}
+
+export function getHomePromotions(): Promise<HomePromotion[]> {
+  return cached("home-promotions", PROMOTION_CACHE_MS, async () =>
+    (await callFunction<{promotions: HomePromotion[]}>("getCustomerHomePromotions")).promotions);
+}
+
+export interface SearchResults {
+  stores: Store[];
+  products: {product: Product; storeName: string}[];
+}
+
+export function searchMarketplace(text: string): Promise<SearchResults> {
+  const term = normalizeSearchTerm(text);
+  if (term.length < 2) return Promise.resolve({stores: [], products: []});
+  return cached(`search:${term}`, PRODUCT_CACHE_MS, async () => {
+    const find = (name: string) => getDocs(query(
+      collection(db, name),
+      where("searchTokens", "array-contains", term),
+      orderBy(documentId()),
+      limit(SEARCH_LIMIT),
+    ));
+    const [stores, products] = await Promise.all([
+      find("storePublicProfiles"),
+      find("productPublicProfiles"),
+    ]);
+    return {
+      stores: stores.docs
+        .map((document) => mapStoreDocument(document.id, document.data()))
+        .filter(isStoreCustomerVisible),
+      products: products.docs.flatMap((document) => {
+        const data: ProductDocument = document.data();
+        /* The product carries a copy of its store, so no second read. */
+        if (!data.storeSummary || !isStoreCustomerVisible(data.storeSummary)) return [];
+        const product = mapProductDocument(document.id, data);
+        if (!isCustomerVisibleProduct(product) || product.stock <= 0) return [];
+        return [{product, storeName: String(data.storeSummary.name ?? "")}];
+      }),
+    };
+  });
+}

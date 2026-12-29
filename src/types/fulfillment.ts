@@ -1,8 +1,2 @@
-export type FulfillmentType = "delivery" | "pickup";
-export type FulfillmentTiming = "asap" | "scheduled";
-
-export interface ScheduledFulfillmentWindow {
-  start: string;
-  end: string;
-  timezone: string;
-}
+/* Moved to shared/, which the mobile app uses too. Edit it there. */
+export * from "../../shared/types/fulfillment";

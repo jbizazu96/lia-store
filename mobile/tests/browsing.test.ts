@@ -1,0 +1,206 @@
+import {describe, expect, it} from "vitest";
+import {describeStoreDelivery} from "@shared/delivery/storeDelivery";
+import {
+  initialMenuSelections,
+  missingRequiredGroups,
+  pickedMenuChoices,
+  toggleMenuChoice,
+} from "@shared/product/menuSelections";
+import {isCustomerVisibleProduct, mapProductDocument} from "@shared/product/productMapper";
+import {mapStoreDocument} from "@shared/store/publicStore";
+import type {MarketplacePricingBootstrap, ZoneAccessType} from "@shared/types/marketplacePricing";
+import type {MenuOptionGroup} from "@shared/types/optionGroup";
+import type {Product} from "@shared/types/product";
+import type {Store} from "@shared/types/store";
+import {normalizeSearchTerm} from "@shared/utils/searchTerm";
+import {homeCategories, storeHighlights, storePicks, storePictures} from "@/utils/home";
+import {linkTarget} from "@/utils/links";
+import {menuSections} from "@/utils/restaurant";
+import {sortStores, splitStores, stockNote, storeHours, storeTypeLabel} from "@/utils/stores";
+
+function pricing(zoneAccessType: ZoneAccessType, allowed = true): MarketplacePricingBootstrap {
+  const policy = {
+    maxRadiusMiles: 10, baseDeliveryFeeCents: 300, baseDistanceMiles: 2, costPerMileCents: 100,
+    peakSurchargeEnabled: false, peakSurchargeCents: 0, freeDeliveryMinimumCents: 5000,
+    serviceFeeRate: 0.1, minimumServiceFeeCents: 100, maximumServiceFeeCents: 500,
+  };
+  return {
+    policy,
+    orderDeliveryPolicy: {minutesPerMile: 2, defaultPreparationMinutes: 5},
+    byStoreId: {s: {policy, decision: {zoneAccessType, allowed}, pickupDecision: null, storePickupEnabled: false}},
+  } as unknown as MarketplacePricingBootstrap;
+}
+
+describe("store delivery", () => {
+  it("prices by distance", () => {
+    expect(describeStoreDelivery("s", 5, pricing("same_home_zone")))
+      .toEqual({distanceMiles: 5, deliveryFee: 6, estimatedTime: "15 min", canDeliver: true});
+  });
+
+  it("refuses stores that are too far or outside the zone", () => {
+    expect(describeStoreDelivery("s", 11, pricing("same_home_zone")).canDeliver).toBe(false);
+    expect(describeStoreDelivery("s", 1, pricing("same_home_zone", false)).canDeliver).toBe(false);
+  });
+
+  it("lets an order zone go past the distance limit, at full price", () => {
+    expect(describeStoreDelivery("s", 20, pricing("customer_order_zone")))
+      .toMatchObject({canDeliver: true, deliveryFee: 21});
+  });
+
+  it("lists nearby stores first and unreachable stores last", () => {
+    const stores = ["far", "unknown", "near", "mid"].map((id) => ({id}) as Store);
+    const delivery = (distanceMiles: number, canDeliver = true) =>
+      ({distanceMiles, canDeliver, deliveryFee: 0, estimatedTime: ""});
+    const deliveries = new Map([
+      ["far", delivery(30, false)], ["near", delivery(1)], ["mid", delivery(4)],
+    ]);
+    expect(sortStores(stores, deliveries).map(({id}) => id)).toEqual(["near", "mid", "unknown", "far"]);
+  });
+});
+
+describe("menu choices", () => {
+  const choice = (id: string, price = 0, available = true) => ({id, name: id, price, available});
+  const protein: MenuOptionGroup = {
+    id: "protein", name: "Protein", minSelections: 1, maxSelections: 1,
+    choices: [choice("fish", 2), choice("beef"), choice("goat", 1, false)],
+  };
+  const sides: MenuOptionGroup = {
+    id: "sides", name: "Sides", minSelections: 0, maxSelections: 2,
+    choices: [choice("rice"), choice("fufu", 1), choice("salad")],
+  };
+
+  it("swaps a single pick and stops at the limit", () => {
+    let picks = toggleMenuChoice(protein, {}, "fish");
+    picks = toggleMenuChoice(protein, picks, "beef");
+    expect(picks.protein).toEqual(["beef"]);
+    for (const id of ["salad", "rice", "fufu"]) picks = toggleMenuChoice(sides, picks, id);
+    expect(picks.sides).toEqual(["salad", "rice"]);
+    expect(pickedMenuChoices([protein, sides], picks).map(({name}) => name)).toEqual(["beef", "rice", "salad"]);
+  });
+
+  it("asks only when there is a real choice", () => {
+    expect(missingRequiredGroups([protein, sides], {})).toEqual([protein]);
+    expect(initialMenuSelections([protein])).toEqual({});
+    expect(initialMenuSelections([{...protein, choices: [choice("fish"), choice("goat", 1, false)]}]))
+      .toEqual({protein: ["fish"]});
+  });
+});
+
+describe("catalog", () => {
+  it("hides products that are off sale or whose photo isn't ready", () => {
+    const visible = (data: object) => isCustomerVisibleProduct(mapProductDocument("p", data));
+    expect(visible({imageStatus: "ready"})).toBe(true);
+    expect(visible({imageStatus: "processing"})).toBe(false);
+    expect(visible({isAvailable: false, imageStatus: "ready"})).toBe(false);
+  });
+
+  it("searches without accents or punctuation", () => {
+    expect(normalizeSearchTerm("  Immaculée's  GAÏ! ")).toBe("immaculee s gai");
+  });
+
+  it("opens only promotion links this app has", () => {
+    expect(linkTarget("/store/abc")).toBe("/store/abc");
+    expect(linkTarget("/product/p1/")).toBe("/product/p1");
+    expect(linkTarget("/search")).toBe("/search");
+    for (const path of [null, "", "/admin", "/store/a/../b", "https://x.com/store/a"]) {
+      expect(linkTarget(path)).toBeNull();
+    }
+  });
+});
+
+describe("Home", () => {
+  const product = (id: string, more: object = {}) => ({
+    id, name: id, price: 5, stock: 3, isAvailable: true, imageStatus: "ready", imageUrl: `${id}.webp`, ...more,
+  }) as Product;
+  const category = (id: string, products: Product[], productCount = products.length) =>
+    ({id, name: id, iconUrl: "", freshnessEligible: false, products, productCount});
+  const market = {
+    store: {id: "market"} as Store,
+    categories: [category("oil", [product("palm")]), category("produce", [product("okra"), product("yam")], 9)],
+  };
+  const kitchen = {
+    store: {id: "kitchen", storeKind: "restaurant"} as Store,
+    categories: [
+      category("meals", [product("egusi"), product("gone", {stock: 0}), product("attieke")]),
+      category("produce", [product("salad")]),
+    ],
+  };
+
+  it("joins the same category of several stores, fullest first", () => {
+    const joined = homeCategories([market, kitchen]);
+    expect(joined.map(({id}) => id)).toEqual(["produce", "meals", "oil"]);
+    expect(joined[0].stores.map(({store}) => store.id)).toEqual(["market", "kitchen"]);
+    expect(joined[0].imageUrl).toBe("okra.webp");
+  });
+
+  it("mixes categories in a store's row and leaves out what is sold out", () => {
+    expect(storeHighlights(market).map(({id}) => id)).toEqual(["palm", "okra", "yam"]);
+    expect(storeHighlights(kitchen).map(({id}) => id)).toEqual(["egusi", "salad", "attieke"]);
+  });
+
+  it("gives every store its own products in a random order that a refresh keeps", () => {
+    const picks = (seed: string, catalogs = [market, kitchen]) =>
+      storePicks(catalogs, seed).map(({products}) => products.map(({id}) => id));
+    expect(picks("a").map((ids) => [...ids].sort())).toEqual([["okra", "palm", "yam"], ["attieke", "egusi", "salad"]]);
+    expect(picks("a")).toEqual(picks("a"));
+    const orders = new Set(Array.from({length: 20}, (_, seed) => picks(String(seed))[0].join()));
+    expect(orders.size).toBeGreaterThan(3);
+    expect(picks("a", [{store: market.store, categories: []}])).toEqual([]);
+  });
+
+  it("shows a picture once in the banner and long names last", () => {
+    const long = product("a very long name for one product");
+    const store = {...market, categories: [category("oil", [long, product("palm"), product("twin", {imageUrl: "palm.webp"})])]};
+    expect(storePicks([store], "a")[0].products.map(({id}) => id)).toEqual(["palm", long.id]);
+  });
+
+  it("keeps stores that can't deliver here apart, once it knows", () => {
+    const [near, far, unknown] = ["near", "far", "unknown"].map((id) => ({...market.store, id}));
+    const delivery = (canDeliver: boolean) => ({distanceMiles: 1, deliveryFee: 1, estimatedTime: "9 min", canDeliver});
+    const deliveries = new Map([["near", delivery(true)], ["far", delivery(false)]]);
+    expect(splitStores([near, far, unknown], deliveries)).toEqual({near: [near, unknown], far: [far]});
+    expect(splitStores([far], new Map())).toEqual({near: [far], far: []});
+  });
+
+  it("shows the store's banner first, then its products", () => {
+    const categories = [category("oil", ["palm", "yam", "okra", "rice", "fish", "salt", "milk"].map((id) => product(id)))];
+    const store = {...market.store, bannerUrl: "banner.webp"};
+    const pictures = storePictures(store, categories);
+    expect(pictures[0]).toBe("banner.webp");
+    expect(new Set(pictures).size).toBe(6);
+    expect(storePictures(store, categories)).toEqual(pictures);
+    expect(storePictures(store, [])).toEqual(["banner.webp"]);
+  });
+
+  it("says what is ordered most only when it has every dish", () => {
+    const dishes = [product("rice", {soldCount: 2}), product("soup", {soldCount: 9}), product("salad", {featured: true})];
+    const menu = (productCount: number) =>
+      menuSections([{...category("meals", dishes), productCount}, {...category("new", []), productCount: 1}]);
+    expect(menu(3).map(({title}) => title)).toEqual(["Featured", "meals"]);
+    const [featured, ordered, meals] = menuSections([{...category("meals", dishes), productCount: 3}]);
+    expect(featured.products.map(({id}) => id)).toEqual(["salad"]);
+    expect(ordered.products.map(({id}) => id)).toEqual(["soup", "rice"]);
+    expect(meals.more).toBeUndefined();
+    expect(menu(12).at(-1)?.more).toEqual({categoryId: "meals", count: 12});
+  });
+
+  it("keeps a store's kind and cuisine from the database", () => {
+    const store = mapStoreDocument("s", {storeKind: "restaurant", cuisineType: "west_african"});
+    expect(storeTypeLabel(store)).toBe("West African");
+    expect(storeTypeLabel(mapStoreDocument("s", {}))).toBe("Grocery");
+  });
+
+  it("tells customers when there is a lot or only a little left", () => {
+    expect([0, 1, 5, 6, 20, 21].map((stock) => stockNote(stock)?.text))
+      .toEqual([undefined, "Only 1 left", "Only 5 left", undefined, undefined, "Many in stock"]);
+  });
+
+  it("says when a store is open in a few words", () => {
+    const day = new Date().toLocaleDateString("en-US", {weekday: "long"});
+    const hours = (open: string, close: string, isClosed = false) =>
+      storeHours({isOpen: true, schedule: [{day, open, close, isClosed}]});
+    expect(hours("00:00", "23:59")).toBe("Open until 11:59 PM");
+    expect(hours("00:00", "23:59", true)).toBe("Closed today");
+    expect(storeHours({isOpen: false})).toBe("Closed");
+  });
+});

@@ -1,1 +1,113 @@
 @AGENTS.md
+
+# LIA: where the project stands
+
+Read this first, and update it in the same commit as the work it describes. Keep it short: replace old status, don't append a diary. AGENTS.md above has the product overview; where the two differ, this file is right.
+
+## Apps
+
+| App | Who uses it | Where | Status |
+|---|---|---|---|
+| Customer mobile app | Customers, iPhone and Android | `mobile/` (Expo, React Native) | Being built, see below |
+| Website | Stores, drivers, admins, public pages | `src/` (Next.js, on Vercel) | Live |
+| Shared code | Website and mobile app | `shared/` (plain TypeScript) | In use |
+| Backend | Every app | `functions/` (Firebase) | Live |
+| Old customer app | Nobody | `ios/`, `android/`, Capacitor packages | Being replaced; add nothing |
+| Customer pages on the website | Customers, for now | `src/app/(customer)`, `src/app/checkout` | Bug fixes only, removed in step 8 |
+
+LIA is still in development and has no real users yet.
+
+## Decisions
+
+- **One customer app (2026-12-28).** Customers will order only in the Expo app. Capacitor and website ordering are both removed once the app covers them. Don't build customer features twice.
+- **Stays on the web:** store, driver and admin tools; and the public, legal, account deletion, password reset and email verification pages, because emails and the app stores link to them.
+- **The server decides money, tax, stock and account type.** Apps send choices, never prices.
+- **React Native Firebase stays on v26.** v27 needs Firebase iOS 13, which conflicts with Google Sign-In. Check that before upgrading.
+
+## Customer app plan
+
+- [ ] **1. Prove the risky parts:** live stores, email sign-in, push, one Stripe test payment, on a real iPhone and Android phone
+- [x] **2. Shared code:** types and pure calculations in `shared/`, used by web and mobile
+- [ ] **3. Design base and accounts:** tabs, Google and Apple sign-in, registration, verification, password reset
+- [ ] **4. Browsing:** home, search, store, category, product with menu options
+- [ ] **5. Cart and checkout:** address, delivery or pickup, tax, tip, payment, 3D Secure
+- [ ] **6. After the order:** history, live status, pickup code, delivery proof, refunds, reviews, support
+- [ ] **7. Profile and notifications:** favorites, preferences, account deletion, push links, App Check, crash reports
+- [ ] **8. Remove the old customer app:** Capacitor, `ios/`, `android/`, and customer ordering on the website
+- [ ] **9. Release:** TestFlight, Google Play testing, device checklists in `docs/`, stores
+
+**Step 1 so far (2026-12-28):** the app, live store list, email sign-in, push and a test payment screen are written in `mobile/`. Not yet proven on real phones. The server changes for visible push and saved cards are written; `prepareCheckoutPayment` was published 2026-12-28, the rest is not: `sendTestNotification`, and every function that sends a push.
+
+**Step 3 so far (2026-12-28):** tabs, sign-in, registration, email verification, password reset, profile completion and terms acceptance are written in `mobile/src/app`, along with Google and Apple sign-in. Signing in works on the iPhone simulator and the Android emulator; each method (email, Google, Apple) and registration still needs its own test. `mobile/src/context/AuthContext.tsx` is the only place that decides whether someone may use the app; screens read its `status`. Google sign-in on Android also needs the app's SHA-1 added in Firebase and a new `google-services.json`.
+
+**Step 4 so far (2026-12-28):** home, search, store, category, store info and product pages (with restaurant options) are written and open on the Android emulator. Guests can browse; delivery fees show once a customer with an address signs in, which is not yet tested. `mobile/src/context/MarketplaceContext.tsx` holds the live stores and delivery prices for every screen.
+
+**Step 5 so far (2026-12-28):** cart, address, checkout and order-confirmed pages are written, with delivery or pickup, scheduled times, tip, tax estimate and Stripe's payment sheet. The pages were checked on the Android emulator with a made-up customer, since removed. Not yet tested: a real signed-in cart, saving an address, the tax estimate, a payment, 3D Secure, and these pages on iPhone. Apple Pay and Google Pay are not set up. Fees shown come from `shared/delivery/orderQuote.ts`; a test compares them with the server's calculator, so change both together.
+
+**Step 6 so far (2026-12-28):** the Orders tab, order page, order help, refund request and Contact LIA Support pages are written. The order page has live status, pickup code, delivery proof, star rating and Order again. They were checked on the Android emulator with a signed-in customer's existing orders, reading only. Not yet tested: sending a rating, help message or refund request, Order again, delivery proof with real photos, and a status changing live.
+
+- `shared/order/orderMapper.ts` turns saved orders into `Order` for the website and the app. It must not import Firebase; it accepts any value with `toDate()`.
+- Order pages use the website's address, `/orders/<id>`, so step 7's notification links can open them.
+- **Known problem, website too:** refund photos are refused. `storage.rules` looks up the reservation in the `(default)` database, but LIA's is named `default`. "Damaged item" and "Poor quality" need a photo, so those two can't be sent until this is fixed.
+
+**Step 7 so far (2026-12-28):** saved stores, notifications list, notification settings, personal details, password, address removal and account deletion are written, under Profile (`mobile/src/app/account/`). Tapping a notification opens its page, and one that arrives while the app is open shows a banner. App Check and Crashlytics are set up in the app. Not yet tested: a real push, a password change, a deletion request, App Check and a crash report.
+
+- `mobile/src/utils/links.ts` decides which page a notification or promotion may open. Add new link types there.
+- **App Check** needs both apps registered in the Firebase console (App Attest, Play Integrity). The server only records it for now; set `APP_CHECK_ENFORCEMENT_MODE=enforce` only after released apps send valid tokens. Development builds skip it unless `EXPO_PUBLIC_APP_CHECK_DEBUG_TOKEN` is set.
+- **Crash reports** come from release builds only (`mobile/firebase.json`).
+- `expo-notifications` is installed only for the Android icon. Its native code is left out in `mobile/package.json`, because it competes with Firebase for notification taps.
+- Left out on purpose: profile photos (blocked by the same storage rules problem), language (English only) and delivery zones.
+
+**Redesign, before step 8 (2026-12-28):** white pages in LIA orange, the same shades as the website, with the road from the website's sign-in on Home and the account pages (`mobile/src/components/Road.tsx`). The logo's green is only a small accent, such as the cart count. Behavior stays the same. Order, each group approved by the owner before the next: shared parts, Home and the account pages' frame (approved), store, category, product and search (approved), cart, address, checkout and order confirmed (approved), orders, order help and refund (approved), sign-in, profile, notifications and support (approved).
+
+- Colors, font name, page margin and heading style are in `mobile/src/theme.ts`. Don't write colors in pages.
+- Use `Text` from `@/components/Text`, never React Native's: it sets the Figtree font. The font is built into the app by `mobile/app.config.ts`, so a new weight needs a rebuild.
+- Every page draws its own top, mostly with `TopBar`; the stack's header is off. It is white on every page (the owner's choice, 2026-12-28); orange is left for Home's banner card, sign-in and order confirmed. "Stores near you" and saved stores use `StorePhotoCard`: the banner, then pictures of the store's products to swipe. Lists of links use `Menu`. Pages with text boxes use `FooterScreen` or `AuthScreen`; both keep the box being typed in above the keyboard and the floating button (`useShowInput`). For white status bar icons use `LightStatusBar`, never the stack's `statusBarStyle`.
+- Added before step 8, because only the website had them: "Order from another area" (`request-area.tsx`; the server calls it an Order Zone), "Where you can order" on Profile, and the profile photo (`services/profilePhoto.ts`). Storage rules can't read LIA's database, which is named `default`, not `(default)`, so the rules for profile and refund photos no longer look there; the callables check instead (published 2026-12-28). The driver, contract and admin rules in `storage.rules` still have that lookup.
+- The empty cart (`EmptyCart`) has the one playful animation: `HungryBag`, where real products jump into a LIA bag. It stops when the page is covered or the phone asks for less motion. Only the text and one button are under it (the owner's choice).
+- Signed out, every page shows `SignInPrompt`: the road card, the two buttons, then what an account is for.
+- Buttons at the bottom of a page float over it, slightly see-through, with no bar behind them (the owner's rule). Use `FooterScreen`, `CartBar` or `FloatingBar`, and leave space at the end of the page.
+- Icons come from `Icon`. Copy new shapes from Lucide into `mobile/src/components/iconShapes.ts`; don't use text characters such as ★ or ›.
+- The Home banner changes every 3 seconds: the admin's promotions, then each nearby store with one real product. Every time a store comes around it shows another of its products, in a random order that is new each time the app starts. It is always LIA orange, so a promotion's color only shows on the website. Never add claims LIA can't prove, such as "popular".
+- Home and grocery pages show the category icons chosen in admin (`CategoryTiles` with `icons`), not pictures of products.
+- Home keeps stores that deliver here on top ("Stores near you" and their products). Stores that are too far away are only at the end, under "Farther away", as `StorePhotoCard`.
+- Home's address, cart and search float over the page without a bar (`HomeHeader`). Their tint is orange over the orange card and white, with dark text and status bar icons, once the card has scrolled away.
+- The tab bar is our own on both phones (`TabBarFrame`): it floats, shrinks while scrolling down and opens on the way up. It uses Apple's glass on iOS 26 and newer (`expo-glass-effect`) and `expo-blur` elsewhere. The phones' own bars are hidden in `(tabs)/_layout.tsx`: the iPhone's doesn't reliably shrink or open again. The chosen tab is marked by a drop of glass that flows to the next one. A new tab must be added in both files. Every tab's page that scrolls needs `useTabBarScroll` and `useTabBarSpace`.
+- A grocery store's page (`GroceryStore`) has the store's banner up to the top of the phone and a search floating below, with the cart and its count beside it (`StoreSearchBar`). Every product card shows the price first and has the white "+", which opens a stepper and folds into a dark "2 ×" (`AddButton`).
+- A restaurant's page (`RestaurantStore`) has a taller banner, search on top, delivery or pickup with their times (`StoreOrderType`, saved in the cart), and tabs that follow the menu (`SectionTabs`). Its parts come from `menuSections`: "Most ordered" appears only when we have every dish and real sales. Dishes use `DishCard`, with the photo filling the square. Lists don't say which dishes have choices, so the "+" on a dish reads the dish first and opens its page if it has some.
+- Every store banner has "Pricing & fees" (`PricingFees`), like the website's. Its numbers come from the same prices as checkout (`useFulfillment`), never written in the page.
+- Store info starts with a map card (`StoreMap`, on the shared `StreetMap`, 2026-12-28): MapLibre with OpenFreeMap's streets, which need no key and allow business use. The credit on the map is required. It is a native package, so apps built before it need a rebuild. The website's store map asks Google for a picture, but its key's API restrictions don't include the Maps Static API, so the stand-in picture shows.
+- The delivery address page has the same map on top (`AddressMap`), which follows the address being typed. The phone's own address search finds the place, through a small native module, `mobile/modules/address-lookup`: no key and no location permission (`expo-location` asks for permission on Android). It is only for showing; the server still finds the address again when it is saved. Changing the module needs a rebuild.
+- Order details start with the map too (`OrderMap`), above the status, and checkout has it above the address: both pins joined by LIA's road for a delivery, the store with Directions for a pickup, nothing when cancelled. The road is a drawing, not the driver's way. The places come from the order itself; `utils/mapView.ts` works out the view.
+- The cart shows the store with its items, how far free delivery is, and the price line by line (`CartSummary`). A `SummaryRow` with `info` opens an explanation (`InfoSheet`, also used by Pricing & fees). Explain fees in plain words, without LIA's percentages. The Checkout button shows the total before tax.
+- The address is shown and changed at checkout only, not in the cart (the owner's choice). Checkout goes: delivery or pickup, where and who with the map, time, items (`OrderItems`), tip, prices (`CartSummary` with `checkout`). "Schedule for later" opens `app/order-time.tsx`, which sends the chosen time back in checkout's `time` parameter. The bottom button first leads to what is missing (address, time) and only then pays.
+- Delivery addresses are written from what the customer typed (`functions/src/common/deliveryAddress.ts`), because Google's text drops the house number when it only finds the street, and drivers got that. The app sends `askFirst`, so `saveCustomerDefaultAddress` answers `buildingNotFound` and the customer checks the address or saves it anyway. The website doesn't ask. Published 2026-12-28 with `getCustomerProfile`, `updateCustomerProfile`, `getCustomerStartup` and `prepareCheckoutPayment`, which also brought the mobile saved-card change.
+- Orders say things in words, on white cards (the owner's choice, after rejecting orange road cards): `OrderStatus` has the status, what it means and four named steps. Lists with one answer and room for pictures use `ChoiceRows`; short ones use `Chip`. "Order again" floats like every other bottom button.
+- Home asks the server once per store, for the 6 nearest stores (`mobile/src/hooks/useCatalogs.ts`). With many more stores it needs one server function that answers for all of them.
+
+## Fewer Firebase Functions
+
+There were 310; the goal is about 90. **Step 1 is done and published (2026-12-29): 266.**
+- One function reacts to each kind of document (`functions/src/triggers/documentChanges.ts`); one failing task doesn't stop the others. Add new reactions there, not as new functions. Settlements, refunds, Shipday approval and picture deletion keep their own.
+- Timers: `dailyCleanup`, `hourlyReminders`, `syncShipday`. Money timers stay apart.
+- Approved account deletions run once a week, Monday at 5 AM Chicago time (the owner's choice), and so do their retries.
+- Next: with step 8 delete `getCustomerOrderMetrics`, `customerOrderMetricsSync`, `getCustomerFavoriteStores`, `getCustomerTermsStatus`, `saveCustomerRecentSearch`; delete `backfillAdminStoreKinds` after the admin redesign, and `markDriverWorkspaceNotificationRead` once the driver bell uses `notificationService.markAsRead`. Then combine the admin functions by section, then store, driver and customer ones. Each action keeps its own permission check, and old names go only after the website and app stop calling them.
+
+## Things that are easy to get wrong
+
+- The Firestore database is named `default`, not Firebase's usual `(default)`. In mobile, import `db` from `@/lib/firebase`.
+- There is one Firebase project, `lia-store`, and it is live. Local apps read and write real data. Stripe is in test mode locally.
+- Pushing to `main` releases the website. It does not deploy Firebase Functions; those are deployed by name.
+- `shared/` must not import React, Next.js, Firebase or anything outside itself; a test checks this. Some `src/` files are one-line pointers to it, so edit the `shared/` file. Mobile imports it as `@shared/...`.
+- More than one Claude session may be working in this folder. Check `git status` first, and leave files you did not change alone.
+- The server shows a visible push only for the platforms in `functions/src/notification/nativePushPlatform.ts`.
+- Add mobile packages with `npx expo install`, never plain `npm install`. Plain npm can pull versions Expo 58 cannot build.
+- After changing Expo or Firebase versions, open the iPhone app. Firebase's setup tool doesn't know Expo 58's startup file and only prints a warning, so `mobile/app.config.ts` starts Firebase itself.
+- `mobile/ios` and `mobile/android` are generated and not in git. Change `mobile/app.config.ts`, never those folders.
+
+## Checks before committing
+
+- **Website and backend:** `npm run lint`, `npx tsc --noEmit`, `npm test` (includes `mobile/tests`), `npm --prefix functions run build`
+- **Mobile:** in `mobile/`, `npm run typecheck` and `npx expo-doctor`
+
+How to run the mobile app: [mobile/README.md](mobile/README.md).
