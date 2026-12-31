@@ -108,15 +108,15 @@ The database is Firestore **Enterprise**. It makes no indexes by itself and does
 - This matters most for the timers (`functions/src/scheduler`, `claid/pollClaidImageJobs.ts`, `email/resendEmailDelivery.ts`). Publish indexes with `--only firestore:indexes`.
 - Orders from checkouts that were never paid stay `pending`. Ask for `checkoutStatus == "confirmed"` in the query, not after it.
 
-## Admin and store addresses
+## Admin, store and driver addresses
 
-The admin is at `admin.liamarketplace.com` and stores are at `store.liamarketplace.com`; on this computer `http://admin.localhost:3000` and `http://store.localhost:3000`. They are the same project and the same Vercel release as the website. Drivers come next, the same way.
+They are at `admin.liamarketplace.com`, `store.liamarketplace.com` and `driver.liamarketplace.com`; on this computer `http://admin.localhost:3000` and so on. They are the same project and the same Vercel release as the website.
 
-- The pages stay in `src/app/admin` and `src/app/store`. `src/proxy.ts` shows them without `/admin` or `/store` in the address and sends old links there. The names are in `src/config/sites.ts`.
+- The pages stay in `src/app/admin`, `src/app/store` and `src/app/driver`. `src/proxy.ts` shows them without that first part in the address and sends old links there. The names are in `src/config/sites.ts`.
 - **A new page for store owners must be added to `STORE_WORKSPACE_PAGES`** in `src/config/sites.ts`. Any other `/store/<id>` is a store seen by customers, on the website.
-- Links between pages of one site have no `/admin` or `/store`: write `/products`, not `/store/products`. Server functions, emails, Stripe and saved notifications still use `/admin/...` and `/store/...`; pass such a link through `withoutSitePrefix`.
+- Links between pages of one site have no `/admin`, `/store` or `/driver`: write `/products`, not `/store/products`. Server functions, emails, Stripe and saved notifications still use `/admin/...`, `/store/...` and `/driver/...`; pass such a link through `withoutSitePrefix`.
 - A new public page that these sites link to must be added to `WEBSITE_PAGE` in `src/proxy.ts`.
-- Each site has its own sign-in (`src/app/admin-login`, `src/app/store-login`). Signing in on one doesn't sign in on another. The admin accepts only an email and password, no Google or Apple (the owner's choice). Stores create their account at `/register` on their own site; the website's `/register` is for customers, and for drivers with `?as=driver` (`src/components/auth/CreateAccount.tsx`). Email verification and password reset stay on the website, which then sends the person back (`src/services/auth/signInSite.ts`).
+- Each site has its own sign-in (`src/app/admin-login`, `store-login` and `driver-login`). Signing in on one doesn't sign in on another. The admin accepts only an email and password, no Google or Apple (the owner's choice). Stores and drivers create their account at `/register` on their own site; the website's `/register` is only for customers (`src/components/auth/CreateAccount.tsx`). Email verification and password reset stay on the website, which then sends the person back (`src/services/auth/signInSite.ts`).
 - Each address must also be allowed in Vercel, Cloudflare (DNS) and Firebase sign-in, and in the Google keys if they are ever limited to websites.
 
 ## Admin lists

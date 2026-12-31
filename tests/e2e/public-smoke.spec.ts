@@ -24,3 +24,9 @@ test("an unauthenticated store route asks to sign in on the store site", async (
   await expect(page).toHaveURL(/\/\/store\.localhost:\d+\/login$/, {timeout: 15_000});
   await expect(page.getByRole("heading", {name: "LIA Store"})).toBeVisible();
 });
+
+test("an unauthenticated driver route asks to sign in on the driver site", async ({page}) => {
+  await page.goto("/driver/dashboard");
+  await expect(page).toHaveURL(/\/\/driver\.localhost:\d+\/login$/, {timeout: 15_000});
+  await expect(page.getByRole("heading", {name: "LIA Driver"})).toBeVisible();
+});

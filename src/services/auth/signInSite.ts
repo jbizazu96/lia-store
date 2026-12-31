@@ -3,7 +3,7 @@ import {siteOfHost, siteUrl, type WorkspaceSite} from "@/config/sites";
 /*
  * Links in account emails open on the website. A cookie shared by the LIA
  * sites remembers for a day where this person signs in, so that the website
- * can send them back there. It holds only "admin" or "store".
+ * can send them back there. It holds only the name of that site.
  */
 const COOKIE = "lia_sign_in";
 

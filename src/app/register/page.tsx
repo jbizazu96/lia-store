@@ -1,7 +1,6 @@
 import {CreateAccount} from "@/components/auth/CreateAccount";
 
-/** For customers, and for drivers with ?as=driver. Stores have their own page on the store site. */
-export default async function RegisterPage({searchParams}: {searchParams: Promise<{as?: string | string[]}>}) {
-  const accountType = (await searchParams).as === "driver" ? "driver" : "customer";
-  return <CreateAccount key={accountType} accountType={accountType} />;
+/** For customers. Stores and drivers have their own page on their own site. */
+export default function RegisterPage() {
+  return <CreateAccount accountType="customer" />;
 }

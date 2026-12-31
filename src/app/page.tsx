@@ -9,7 +9,7 @@ import {PublicFooter} from "@/components/public/PublicFooter";
 import {PublicHeader} from "@/components/public/PublicHeader";
 import {PublicSupportButton} from "@/components/public/PublicSupportButton";
 import {outlineButton, primaryButton, textLink, whiteButton} from "@/components/public/publicStyles";
-import {OPEN_STORE_LINK} from "@/config/sites";
+import {DRIVE_LINK, OPEN_STORE_LINK} from "@/config/sites";
 import {focusRing} from "@/components/store/StoreFormFields";
 
 export const metadata: Metadata = {
@@ -168,7 +168,7 @@ export default function HomePage() {
           <div className="relative max-w-xl">
             <h2 className="text-balance text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-5xl lg:leading-[1.1]">Drive for the stores around you</h2>
             <p className="mt-4 text-lg leading-8 text-orange-50">Pick up orders from local stores and bring them to people nearby. Your deliveries and earnings stay together in one place.</p>
-            <Link href="/register?as=driver" className={`${whiteButton} mt-8 w-full sm:w-auto`}>Apply to drive <ArrowRight aria-hidden="true" className="h-5 w-5" /></Link>
+            <a href={DRIVE_LINK} className={`${whiteButton} mt-8 w-full sm:w-auto`}>Apply to drive <ArrowRight aria-hidden="true" className="h-5 w-5" /></a>
           </div>
         </div>
       </section>

@@ -3,16 +3,12 @@ import {siteOfHost, siteUrl, STORE_WORKSPACE_PAGES, websiteUrl, workspaceLink, t
 
 /* Pages of the website that the other sites link to. */
 const WEBSITE_PAGE = /^\/(legal|store)(\/|$)/;
-/* Pages that only the other sites show, under a shorter address. */
-const ACCOUNT_PAGES: Record<string, {site: WorkspaceSite; path: string}> = {
-  "/admin-login": {site: "admin", path: "/login"},
-  "/store-login": {site: "store", path: "/login"},
-  "/store-register": {site: "store", path: "/register"},
-};
+/* Stores and drivers create their own accounts; the master admin adds administrators. */
+const SITES_WITH_SIGN_UP: readonly WorkspaceSite[] = ["store", "driver"];
 
 /*
- * Gives the admin and the stores their own addresses. This only decides which
- * page is shown: the guards and every server function check who is asking.
+ * Gives the admin, stores and drivers their own addresses. This only decides
+ * which page is shown: the guards and every server function check who is asking.
  */
 export function proxy(request: NextRequest) {
   const {pathname, search} = request.nextUrl;
@@ -24,16 +20,19 @@ export function proxy(request: NextRequest) {
   /* On this computer Next.js drops "localhost" from the address, which would lead back here. */
   const goToWebsite = (path: string) => go(websiteUrl(from, path).replace("//localhost", "//www.localhost"));
 
-  /* Links in emails, notifications and from Stripe start with /admin or /store. */
+  /* Links in emails, notifications and from Stripe start with /admin, /store or /driver. */
   const link = workspaceLink(pathname);
   if (link) return go(siteUrl(link.site, from, link.path + search));
 
   const site = siteOfHost(host);
   if (!site) {
-    const page = ACCOUNT_PAGES[pathname];
-    if (page) return go(siteUrl(page.site, from, page.path));
-    /* OPEN_STORE_LINK, also in older links. */
-    if (pathname === "/register" && request.nextUrl.searchParams.get("as") === "store") return go(siteUrl("store", from, "/register"));
+    /* The project's own names for the pages under /login and /register there. */
+    const [, owner, page] = pathname.match(/^\/(\w+)-(login|register)$/) ?? [];
+    const ownSite = siteOfHost(owner);
+    if (ownSite) return go(siteUrl(ownSite, from, `/${page}`));
+    /* OPEN_STORE_LINK and DRIVE_LINK, also in older links. */
+    const joining = pathname === "/register" ? siteOfHost(request.nextUrl.searchParams.get("as")) : null;
+    if (joining && SITES_WITH_SIGN_UP.includes(joining)) return go(siteUrl(joining, from, "/register"));
     return NextResponse.next();
   }
 
@@ -52,7 +51,7 @@ export function proxy(request: NextRequest) {
 function pageOn(site: WorkspaceSite, pathname: string): string {
   if (pathname === "/") return `/${site}`;
   if (pathname === "/login") return `/${site}-login`;
-  if (site === "store" && pathname === "/register") return "/store-register";
+  if (pathname === "/register" && SITES_WITH_SIGN_UP.includes(site)) return `/${site}-register`;
   /* In the project, any other /store/... is a store seen by customers. */
   const isStorePage = pathname === "/manifest.webmanifest" || STORE_WORKSPACE_PAGES.has(pathname.split("/")[1]);
   return site === "store" && !isStorePage ? "/not-found" : `/${site}${pathname}`;

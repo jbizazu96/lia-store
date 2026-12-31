@@ -56,10 +56,9 @@ interface RoleGuardProps {
 function getAccountHome(
   accountType: AccountType
 ): string {
-  if (accountType === "admin") return siteUrl("admin", window.location);
+  if (accountType === "admin" || accountType === "driver") return siteUrl(accountType, window.location);
   if (accountType === "store_owner" || accountType === "store_staff") return siteUrl("store", window.location);
-  const path = accountType === "driver" ? "/driver" : "/home";
-  return siteOfHost(window.location.host) ? websiteUrl(window.location, path) : path;
+  return siteOfHost(window.location.host) ? websiteUrl(window.location, "/home") : "/home";
 }
 
 export function RoleGuard({

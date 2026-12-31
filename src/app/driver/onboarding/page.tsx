@@ -7,5 +7,5 @@ import { redirect } from "next/navigation";
   this redirect makes /driver/onboarding a safe route for future links.
 */
 export default function DriverOnboardingPage() {
-  redirect("/driver/onboarding/personal-information");
+  redirect("/onboarding/personal-information");
 }

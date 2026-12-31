@@ -25,7 +25,7 @@ import {
 import {openSignIn, rememberSignInSite} from "@/services/auth/signInSite";
 import {LegalReviewModal} from "@/components/legal/LegalReviewModal";
 import {getPasswordPolicyError, PASSWORD_POLICY_DESCRIPTION} from "@/utils/passwordPolicy";
-import {OPEN_STORE_LINK} from "@/config/sites";
+import {DRIVE_LINK, OPEN_STORE_LINK} from "@/config/sites";
 import {STORE_KIND_CONFIG, type StoreKind} from "@/config/storeKinds";
 
 const TAGLINES: Record<RegistrationAccountType, string> = {
@@ -260,7 +260,7 @@ export function CreateAccount({accountType}: {accountType: RegistrationAccountTy
           <p className="mt-3 text-center text-sm text-slate-600">
             <a href={OPEN_STORE_LINK} className="font-semibold text-orange-700 hover:underline">Open a store</a>
             {" "}or{" "}
-            <a href="/register?as=driver" className="font-semibold text-orange-700 hover:underline">drive with LIA</a>
+            <a href={DRIVE_LINK} className="font-semibold text-orange-700 hover:underline">drive with LIA</a>
           </p>
         ) : null}
       </AuthPage>

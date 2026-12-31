@@ -42,7 +42,7 @@ function signInMessage(error: unknown): string {
   return "We couldn't sign you in. Please try again.";
 }
 
-/** The sign-in page of the admin and store sites, shown at /login there. */
+/** The sign-in page of the admin, store and driver sites, shown at /login there. */
 export function WorkspaceLogin({title, subtitle, tagline, accountTypes, refusal, movedNote, registerLabel, socialSignIn = true, onSignedIn}: WorkspaceLoginProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");

@@ -13,12 +13,11 @@ import {
   signInWithEmailAndPassword,
   signOut,
 } from "firebase/auth";
-import {httpsCallable} from "@/lib/serverFunctions";
 
 /*
   Firebase instances.
 */
-import {auth, functions} from "@/lib/firebase";
+import {auth} from "@/lib/firebase";
 
 /*
   Components.
@@ -41,6 +40,7 @@ import {authEmailService} from "@/services/auth/authEmailService";
 import {registrationService, type SocialCustomerProfileInput} from "@/services/user/registrationService";
 import {SocialCustomerOnboardingModal} from "@/components/login/SocialCustomerOnboardingModal";
 import {siteUrl} from "@/config/sites";
+import {syncEmailVerification} from "@/services/auth/syncEmailVerification";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -108,9 +108,10 @@ export default function LoginPage() {
     }
 
     /* These have their own address, with their own sign-in. */
-    if (accountType !== "customer" && accountType !== "driver") {
+    if (accountType !== "customer") {
       await signOut(auth);
-      window.location.replace(siteUrl(accountType === "admin" ? "admin" : "store", window.location, "/login?moved"));
+      const site = accountType === "admin" || accountType === "driver" ? accountType : "store";
+      window.location.replace(siteUrl(site, window.location, "/login?moved"));
       return;
     }
 
@@ -119,16 +120,7 @@ export default function LoginPage() {
       now-existing ordinary user profile after a verified user signs in.
       Administrators are provisioned under admins/{uid}, not users/{uid}.
     */
-    await httpsCallable(functions, "syncEmailVerification")();
-
-    /*
-      Driver Flow - The driver workspace is intentionally a placeholder
-      until driver onboarding and delivery tools are added.
-    */
-    if (accountType === "driver") {
-      router.replace("/driver");
-      return;
-    }
+    await syncEmailVerification();
 
     /*
       Customer Flow - Redirect to Home.
@@ -386,7 +378,7 @@ export default function LoginPage() {
 
   return (
     <>
-      <AuthPage title="Welcome back" subtitle="Sign in to your LIA account" tagline="For shoppers and drivers.">
+      <AuthPage title="Welcome back" subtitle="Sign in to your LIA account" tagline="Groceries and meals from stores near you.">
         <LoginForm
           email={email}
           setEmail={setEmail}

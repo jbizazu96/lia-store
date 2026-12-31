@@ -1,7 +1,7 @@
 import type {ReactNode} from "react";
 import Image from "next/image";
 import Link from "next/link";
-import {OPEN_STORE_LINK} from "@/config/sites";
+import {DRIVE_LINK, OPEN_STORE_LINK} from "@/config/sites";
 import {focusRing} from "@/components/store/StoreFormFields";
 import {PublicSupportButton} from "./PublicSupportButton";
 
@@ -11,7 +11,7 @@ const GROUPS = [
   {title: "Join LIA", links: [
     {href: "/register?as=customer", label: "Shop"},
     {href: OPEN_STORE_LINK, label: "Open a store"},
-    {href: "/register?as=driver", label: "Drive"},
+    {href: DRIVE_LINK, label: "Drive"},
     {href: "/login", label: "Sign in"},
   ]},
   {title: "Policies", links: [
@@ -45,7 +45,7 @@ export function PublicFooter() {
             <FooterGroup key={title} title={title}>
               {links.map(({href, label}) => (
                 <li key={href}>
-                  {href === OPEN_STORE_LINK
+                  {href === OPEN_STORE_LINK || href === DRIVE_LINK
                     ? <a href={href} className={linkClass}>{label}</a>
                     : <Link href={href} className={linkClass}>{label}</Link>}
                 </li>

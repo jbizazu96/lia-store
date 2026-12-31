@@ -17,10 +17,10 @@ import { DriverNotificationBell } from "@/components/driver/DriverNotificationBe
 import {auth, db} from "@/lib/firebase";
 
 const navigation = [
-  { href: "/driver/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/driver/payments", label: "Payments", icon: CreditCard },
-  { href: "/driver/notifications", label: "Notifications", icon: Bell },
-  { href: "/driver/settings", label: "Settings", icon: Settings },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/payments", label: "Payments", icon: CreditCard },
+  { href: "/notifications", label: "Notifications", icon: Bell },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 export function DriverAppShell({ children }: { children: React.ReactNode }) {
@@ -63,7 +63,7 @@ export function DriverAppShell({ children }: { children: React.ReactNode }) {
     return onSnapshot(doc(db, "driverWorkspaceStatuses", user.uid), (snapshot) => {
       const status = snapshot.data();
       if (snapshot.exists() && (status?.isApproved !== true || status?.status !== "approved")) {
-        router.replace("/driver/pending-approval");
+        router.replace("/pending-approval");
       }
     });
   }, [router]);

@@ -24,7 +24,7 @@ interface LoginFormProps {
   onGoogleLogin?: () => void;
   onAppleLogin?: () => void;
   onForgotPassword: () => void;
-  /** False on the admin and store sites, which have no customer terms. */
+  /** False on the admin, store and driver sites, which have no customer terms. */
   customers?: boolean;
   /** The words of the link to create an account there, if one can be created. */
   registerLabel?: string;
@@ -152,9 +152,11 @@ export function LoginForm({
         </a>
       </p>
       <p className="mt-2 text-center text-sm text-slate-600">
-        Do you run a store?{" "}
+        Work with LIA?{" "}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- another site, which Link can't open */}
-        <a href="/store" className="font-semibold text-orange-700 hover:underline">Sign in here</a>
+        <a href="/store" className="font-semibold text-orange-700 hover:underline">Store sign-in</a>
+        {" "}or{" "}
+        <a href="/driver" className="font-semibold text-orange-700 hover:underline">driver sign-in</a>
       </p>
       <p className="mt-3 text-center text-xs leading-5 text-slate-500">Customer accounts must agree to the <button type="button" onClick={() => setReviewingLegalDocument("customer_terms")} className="font-semibold text-orange-700 underline underline-offset-2">Customer Terms</button> and acknowledge the <button type="button" onClick={() => setReviewingLegalDocument("customer_privacy")} className="font-semibold text-orange-700 underline underline-offset-2">Privacy Policy</button> once per required version.</p>
       </> : registerLabel ? (

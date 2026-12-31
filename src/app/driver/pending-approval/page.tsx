@@ -21,7 +21,7 @@ function DriverPendingApprovalContent() {
     const user = auth.currentUser;
     if (!user) return;
     void driverWorkspaceClientService.getEntry().then((entry) => {
-      if (entry.isApproved) router.replace("/driver/dashboard");
+      if (entry.isApproved) router.replace("/dashboard");
       else if (["pending_review", "rejected", "suspended"].includes(entry.status)) {
         setState({status: entry.status as DriverState["status"], reason: entry.reason});
       }
@@ -31,7 +31,7 @@ function DriverPendingApprovalContent() {
       if (!snapshot.exists()) return;
       const data = snapshot.data();
       if (data.isApproved === true && data.status === "approved") {
-        router.replace("/driver/dashboard");
+        router.replace("/dashboard");
         return;
       }
       const status = ["rejected", "suspended"].includes(data.status) ? data.status : "pending_review";
@@ -49,7 +49,7 @@ function DriverPendingApprovalContent() {
     try {
       setBusy(true); setError("");
       const result = await driverWorkspaceClientService.reopenRejectedApplication();
-      router.replace(`/driver/onboarding/${result.onboardingStep}`);
+      router.replace(`/onboarding/${result.onboardingStep}`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to reopen the application.");
     } finally { setBusy(false); }

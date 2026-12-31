@@ -44,8 +44,9 @@ test("store account can enter only a store flow", async ({page}) => {
 
 test("driver account can enter only a driver flow", async ({page}) => {
   test.skip(!driver.email || !driver.password, "Set dedicated E2E driver credentials.");
+  await page.goto("/driver");
   await signIn(page, driver as Required<RoleCredentials>);
-  await expect(page).toHaveURL(/\/driver\/(dashboard|onboarding|pending-approval)(?:\?|$)/);
+  await expect(page).toHaveURL(/\/\/driver\.localhost:\d+\/(dashboard|onboarding|pending-approval)/);
 });
 
 test("admin account can enter the admin workspace", async ({page}) => {

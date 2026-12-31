@@ -32,11 +32,11 @@ function DriverPageContent() {
     driverWorkspaceClientService.getEntry()
       .then((entry) => {
         if (!entry.hasApplication || !entry.onboardingCompleted) {
-          router.replace(`/driver/onboarding/${entry.onboardingStep}`);
+          router.replace(`/onboarding/${entry.onboardingStep}`);
         } else if (!entry.isApproved) {
-          router.replace("/driver/pending-approval");
+          router.replace("/pending-approval");
         } else {
-          router.replace("/driver/dashboard");
+          router.replace("/dashboard");
         }
       })
       .catch((reason: unknown) => {

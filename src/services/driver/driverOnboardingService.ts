@@ -66,5 +66,5 @@ export const driverOnboardingService = {
     await httpsCallable(functions, "completeDriverOnboarding")();
   },
 
-  pathFor(step: DriverOnboardingStep) { return `/driver/onboarding/${step}`; },
+  pathFor(step: DriverOnboardingStep) { return `/onboarding/${step}`; },
 };
