@@ -12,7 +12,7 @@ import type {StoreKind} from "@/config/storeKinds";
 import {httpsCallable} from "@/lib/serverFunctions";
 import {ref, uploadBytesResumable} from "firebase/storage";
 import {
-  functions, storage,
+  auth, functions, storage,
 } from "@/lib/firebase";
 import {
   loadCached,
@@ -226,6 +226,8 @@ export const adminWorkspaceClientService = {
       "prepareAdminStoreContractUpload",
       {storeId, fileName: file.name, sizeBytes: file.size},
     );
+    /* The server has just added this contract to the administrator's token. */
+    await auth.currentUser?.getIdToken(true);
     await new Promise<void>((resolve, reject) => {
       const task = uploadBytesResumable(ref(storage, upload.storagePath), file, {
         contentType: "application/pdf",

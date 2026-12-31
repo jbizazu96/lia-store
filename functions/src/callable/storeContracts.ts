@@ -16,6 +16,7 @@ import {getStorage} from "firebase-admin/storage";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {requireAdminPermission} from "../admin/adminAuthorizationService";
 import {writeAdminAuditLog} from "../admin/adminAuditLogService";
+import {allowContractUpload, endContractUpload} from "../services/store/contractUploadClaimService";
 import {requireApprovedStore} from "../services/store/storeAccessService";
 
 if (admin.apps.length === 0) admin.initializeApp();
@@ -105,7 +106,14 @@ export const prepareAdminStoreContractUpload = onCall({region: "us-central1"}, a
   }
   const contracts = store.ref.collection("contracts");
   const existing = await contracts.where("status", "in", ["reserved", "ready"]).limit(MAX_CONTRACTS_PER_STORE).get();
-  if (existing.size >= MAX_CONTRACTS_PER_STORE) throw new HttpsError("resource-exhausted", "This store already has the maximum of 20 contract documents.");
+  /* Uploads that never finished must not use up the store's places. */
+  const expired = existing.docs.filter((document) => document.data().status === "reserved" &&
+    (document.data().expiresAt?.toMillis() ?? 0) < Date.now());
+  await Promise.all(expired.map(async (document) => {
+    await bucket.file(text(document.data().storagePath)).delete({ignoreNotFound: true});
+    await document.ref.delete();
+  }));
+  if (existing.size - expired.length >= MAX_CONTRACTS_PER_STORE) throw new HttpsError("resource-exhausted", "This store already has the maximum of 20 contract documents.");
   const contract = contracts.doc();
   const storagePath = `stores/${store.id}/contracts/${contract.id}.pdf`;
   await contract.set({
@@ -114,6 +122,7 @@ export const prepareAdminStoreContractUpload = onCall({region: "us-central1"}, a
     uploadedBy: administrator.uid, uploadedByEmail: administrator.email,
     createdAt: FieldValue.serverTimestamp(), expiresAt: new Date(Date.now() + 60 * 60 * 1000),
   });
+  await allowContractUpload(administrator.uid, contract.id);
   return {contractId: contract.id, storagePath, maxBytes: MAX_CONTRACT_BYTES};
 });
 
@@ -144,6 +153,8 @@ export const finalizeAdminStoreContractUpload = onCall({region: "us-central1"}, 
     throw new HttpsError("invalid-argument", "The uploaded file is not a valid PDF contract of 10 MB or less.");
   }
   const sha256 = createHash("sha256").update(contents).digest("hex");
+  await endContractUpload(administrator.uid, contractId)
+    .catch((error) => console.error("Unable to end the contract upload permission:", error));
   await contractRef.update({status: "ready", sizeBytes, sha256, uploadedAt: FieldValue.serverTimestamp(), expiresAt: FieldValue.delete()});
   await writeAdminAuditLog(administrator, {action: "store.contract_uploaded", targetType: "store", targetId: store.id, details: {contractId, fileName: text(data.fileName), sizeBytes, sha256}});
   return {success: true};

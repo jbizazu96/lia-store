@@ -291,3 +291,28 @@ describe("driver photo rules", () => {
     await assertFails(storageOf("driver-2").ref("drivers/driver-1/images/optimized/drivers-license-front/photo.webp").getDownloadURL());
   });
 });
+
+describe("store contract rules", () => {
+  const path = (contractId = "contract-1") => `stores/store-1/contracts/${contractId}.pdf`;
+  const metadata = (overrides: Record<string, string> = {}, contentType = "application/pdf") => ({
+    contentType,
+    customMetadata: {storeId: "store-1", contractId: "contract-1", processingType: "store-contract-original", ...overrides},
+  });
+  const storageOf = (claims?: object) => testEnv.authenticatedContext("admin-1", claims).storage();
+  const allowed = {contractUploadId: "contract-1"};
+
+  it("accepts the one contract the server reserved for this administrator", async () => {
+    await assertSucceeds(storageOf(allowed).ref(path()).put(SMALL_IMAGE, metadata()));
+    await assertFails(storageOf(allowed).ref(path()).getDownloadURL());
+    await assertFails(storageOf(allowed).ref(path()).delete());
+  });
+
+  it("refuses everyone else and every other file", async () => {
+    await assertFails(testEnv.unauthenticatedContext().storage().ref(path("contract-2")).put(SMALL_IMAGE, metadata({contractId: "contract-2"})));
+    await assertFails(storageOf().ref(path("contract-2")).put(SMALL_IMAGE, metadata({contractId: "contract-2"})));
+    await assertFails(storageOf(allowed).ref(path("contract-2")).put(SMALL_IMAGE, metadata({contractId: "contract-2"})));
+    await assertFails(storageOf(allowed).ref(path("contract-2")).put(SMALL_IMAGE, metadata()));
+    await assertFails(storageOf({contractUploadId: "contract-3"}).ref(path("contract-3")).put(SMALL_IMAGE, metadata({contractId: "contract-3", storeId: "store-2"})));
+    await assertFails(storageOf({contractUploadId: "contract-3"}).ref(path("contract-3")).put(SMALL_IMAGE, metadata({contractId: "contract-3"}, "image/png")));
+  });
+});
