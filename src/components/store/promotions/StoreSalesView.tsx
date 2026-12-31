@@ -31,7 +31,7 @@ export function StoreSalesView() {
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Promotions</h1>
           <p className="mt-1 text-sm text-slate-500">Put your {wording.items} on sale for some days. Your {wording.business} pays for the discount.</p>
         </div>
-        {writable && <Link href="/store/promotions/new" className={`inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-700 ${focusRing}`}><Plus aria-hidden="true" className="h-4 w-4" /> New sale</Link>}
+        {writable && <Link href="/promotions/new" className={`inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-700 ${focusRing}`}><Plus aria-hidden="true" className="h-4 w-4" /> New sale</Link>}
       </header>
 
       {failed && <LoadProblem message="Your sales didn’t load. Check your connection and try again." onRetry={() => void reload()} />}
@@ -54,7 +54,7 @@ export function StoreSalesView() {
             const news = saleNewsText(sale);
             return (
               <li key={sale.id}>
-                <Link href={`/store/promotions/${sale.id}`} className="group flex items-center gap-3 px-4 py-4 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500 sm:gap-4 sm:px-5">
+                <Link href={`/promotions/${sale.id}`} className="group flex items-center gap-3 px-4 py-4 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500 sm:gap-4 sm:px-5">
                   <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center self-start rounded-xl bg-orange-50 text-orange-600"><Icon className="h-5 w-5" /></span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">

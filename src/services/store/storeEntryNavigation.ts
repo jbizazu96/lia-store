@@ -7,19 +7,19 @@ import {currentOnboardingStep} from "@/types/storeOnboarding";
  * means that the application was submitted for review.
  */
 export function getStoreEntryDestination(entry: StoreWorkspaceEntry): string {
-  if (!entry.hasStore || !entry.store) return "/store/onboarding/owner";
+  if (!entry.hasStore || !entry.store) return "/onboarding/owner";
 
   if (entry.store.onboardingCompleted !== true) {
-    return `/store/onboarding/${currentOnboardingStep(entry.store.onboardingStep)}`;
+    return `/onboarding/${currentOnboardingStep(entry.store.onboardingStep)}`;
   }
 
-  if (entry.store.isApproved !== true) return "/store/pending-approval";
+  if (entry.store.isApproved !== true) return "/pending-approval";
 
   if (entry.access.role === "staff") {
     return entry.access.permissions.orders
-      ? "/store/store-orders"
-      : "/store/products";
+      ? "/store-orders"
+      : "/products";
   }
 
-  return "/store/dashboard";
+  return "/dashboard";
 }

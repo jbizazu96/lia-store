@@ -190,7 +190,7 @@ export default function StoreOrdersPage() {
     }
 
     if (needsStoreSetup) {
-      router.replace("/store/onboarding/owner");
+      router.replace("/onboarding/owner");
     }
   }, [
     loading,

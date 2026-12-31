@@ -86,7 +86,7 @@ export default function OptionGroupsPage() {
   return <div className="space-y-6">
     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div>
-        <Link href="/store/products" className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-orange-600"><ArrowLeft className="h-4 w-4" />Back to {wording.catalog.toLowerCase()}</Link>
+        <Link href="/products" className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-orange-600"><ArrowLeft className="h-4 w-4" />Back to {wording.catalog.toLowerCase()}</Link>
         <h1 className="text-2xl font-bold text-gray-800">Option groups</h1>
         <p className="text-sm text-gray-500">Lists of proteins, sides, and extras to add to menu items. Each item picks its own choices and sets its own prices.</p>
       </div>

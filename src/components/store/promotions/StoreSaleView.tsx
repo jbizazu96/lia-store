@@ -19,7 +19,7 @@ import {storeSaleStatus} from "@/types/storeSale";
 import {formatProductName} from "@/utils/productDisplay";
 import {saleDatesText, saleNewsText, saleOfferText, startsLater, type SaleInput} from "@/utils/storeSales";
 
-const LIST_HREF = "/store/promotions";
+const LIST_HREF = "/promotions";
 
 /** Null makes a new sale. */
 export function StoreSaleView({saleId}: {saleId: string | null}) {

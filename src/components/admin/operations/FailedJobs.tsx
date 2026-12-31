@@ -6,7 +6,7 @@ import {CheckCircle, CircleDollarSign, LoaderCircle, Mail, RotateCcw, UserX, typ
 import {StoreDialog} from "@/components/store/StoreDialog";
 import {focusRing} from "@/components/store/StoreFormFields";
 import {StorePagination} from "@/components/store/StorePagination";
-import {withoutAdminPrefix} from "@/config/adminSite";
+import {withoutSitePrefix} from "@/config/sites";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import type {AdminOperationsOverview} from "@/types/adminWorkspace";
 import {listPage} from "@/utils/listPage";
@@ -80,7 +80,7 @@ export function FailedJobs({jobs, writable, onRetried}: FailedJobsProps) {
                     </p>
                   </div>
                   {job.type === "deletion" ? (
-                    <Link href={withoutAdminPrefix(job.href)} className={smallButton}>Review</Link>
+                    <Link href={withoutSitePrefix(job.href)} className={smallButton}>Review</Link>
                   ) : retried.includes(job.id) ? (
                     <p className="flex h-10 items-center gap-1.5 text-sm font-medium text-green-700"><CheckCircle aria-hidden="true" className="h-4 w-4" /> Will be retried</p>
                   ) : writable && type?.retry && (

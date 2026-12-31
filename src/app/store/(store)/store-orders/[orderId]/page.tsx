@@ -80,7 +80,7 @@ export default function OrderDetailsPage({params}: OrderDetailsPageProps) {
         <AlertCircle aria-hidden="true" className="mx-auto h-12 w-12 text-slate-300" />
         <p className="mt-4 text-slate-600">{error || "Order not found"}</p>
         <Link
-          href="/store/store-orders"
+          href="/store-orders"
           className="mt-5 inline-block rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white outline-none transition-colors hover:bg-orange-700 focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2"
         >
           Back to orders

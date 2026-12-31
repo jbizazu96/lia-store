@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, Suspense } from "react";
+import {openSignIn} from "@/services/auth/signInSite";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { CheckCircle, XCircle, Loader2 } from "lucide-react";
@@ -39,7 +40,7 @@ function ResetPasswordContent() {
       setLoading(true);
       await confirmPasswordReset(auth, oobCode!, newPassword);
       setSuccess(true);
-      setTimeout(() => router.push("/login"), 3000);
+      setTimeout(() => openSignIn(router), 3000);
     } catch (resetError) {
       const code = typeof resetError === "object" && resetError !== null && "code" in resetError
         ? String(resetError.code)
@@ -59,7 +60,7 @@ function ResetPasswordContent() {
         <h2 className="text-2xl font-bold">Invalid Reset Link</h2>
         <p className="text-gray-500 mt-2">The password reset link is invalid.</p>
         <button
-          onClick={() => router.push("/login")}
+          onClick={() => openSignIn(router)}
           className="mt-4 px-6 py-2 bg-green-600 text-white rounded-xl"
         >
           Back to Login

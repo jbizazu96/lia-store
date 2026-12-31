@@ -51,7 +51,7 @@ export function StoreEarningsView({earnings, wording, onExport}: StoreEarningsVi
               <p className="mt-0.5 text-sm text-amber-900">{stripe.requiresAction ? "Payouts can’t continue until you add it." : `Your ${wording.business} can’t receive payouts until this is done.`}</p>
             </div>
           </div>
-          <Link href="/store/settings?section=payment" className={`inline-flex h-11 items-center justify-center rounded-xl bg-orange-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-orange-700 ${focusRing}`}>Open payment settings</Link>
+          <Link href="/settings?section=payment" className={`inline-flex h-11 items-center justify-center rounded-xl bg-orange-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-orange-700 ${focusRing}`}>Open payment settings</Link>
         </section>
       )}
 
@@ -92,7 +92,7 @@ export function StoreEarningsView({earnings, wording, onExport}: StoreEarningsVi
           {stripeReady && (
             <div className="mt-5 flex items-center justify-between gap-3 border-t border-slate-100 pt-4 text-sm">
               <p className="flex items-center gap-1.5 text-slate-600"><CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0 text-green-600" /> Stripe is connected</p>
-              <Link href="/store/settings?section=payment" className={`rounded font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>Manage</Link>
+              <Link href="/settings?section=payment" className={`rounded font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>Manage</Link>
             </div>
           )}
         </section>
@@ -103,7 +103,7 @@ export function StoreEarningsView({earnings, wording, onExport}: StoreEarningsVi
           <div className="flex items-center justify-between px-3 pb-2 pt-2">
             <h3 className="text-base font-semibold text-slate-900">Recent payouts</h3>
             {earnings.payouts.length > 0 && (
-              <Link href="/store/earnings/payouts" className={`inline-flex items-center gap-1 rounded text-sm font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>View all <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
+              <Link href="/earnings/payouts" className={`inline-flex items-center gap-1 rounded text-sm font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>View all <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
             )}
           </div>
           <PayoutList payouts={earnings.payouts.slice(0, 10)} />

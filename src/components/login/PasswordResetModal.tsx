@@ -10,6 +10,7 @@ import {AuthError, AuthField, AuthSubmitButton} from "@/components/auth/AuthFiel
 import {StoreDialog} from "@/components/store/StoreDialog";
 import {focusRing} from "@/components/store/StoreFormFields";
 import {authEmailService} from "@/services/auth/authEmailService";
+import {rememberSignInSite} from "@/services/auth/signInSite";
 
 interface PasswordResetModalProps {
   /** What was already typed on the sign-in form. */
@@ -32,6 +33,7 @@ export function PasswordResetModal({initialEmail, onClose}: PasswordResetModalPr
       setLoading(true);
       setError("");
       await authEmailService.requestPasswordReset(address);
+      rememberSignInSite();
       setSentTo(address);
     } catch (err: unknown) {
       console.error("Reset error:", err);

@@ -27,10 +27,8 @@ import {AuthPage} from "@/components/auth/AuthPage";
 import {LoginForm} from "@/components/login/LoginForm";
 import {PasswordResetModal} from "@/components/login/PasswordResetModal";
 import {AddressModal} from "@/components/login/AddressModal";
-import {StoreStatusModal} from "@/components/login/StoreStatusModal";
 import { useConfirmation } from "@/context/ConfirmationContext";
 import { userService } from "@/services/user/userService";
-import { storeWorkspaceClientService } from "@/services/store/storeWorkspaceClientService";
 import { customerProfileClientService } from "@/services/user/customerProfileClientService";
 import {
   currentAccountClientService,
@@ -42,8 +40,7 @@ import {reportClientIssue} from "@/services/monitoring/clientErrorReporter";
 import {authEmailService} from "@/services/auth/authEmailService";
 import {registrationService, type SocialCustomerProfileInput} from "@/services/user/registrationService";
 import {SocialCustomerOnboardingModal} from "@/components/login/SocialCustomerOnboardingModal";
-import {adminSiteUrl} from "@/config/adminSite";
-import {getStoreEntryDestination} from "@/services/store/storeEntryNavigation";
+import {siteUrl} from "@/config/sites";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -72,16 +69,11 @@ export default function LoginPage() {
   */
   const [showResetModal, setShowResetModal] = useState(false);
   const [showAddressModal, setShowAddressModal] = useState(false);
-  const [showStoreStatusModal, setShowStoreStatusModal] = useState(false);
   const [socialSetup, setSocialSetup] = useState<{
     providerName: "Google" | "Apple";
     initialName: string;
   } | null>(null);
   const [socialSetupError, setSocialSetupError] = useState("");
-  const [storeStatusData, setStoreStatusData] = useState<{
-    status: "approved" | "pending" | "none";
-    storeName?: string;
-  }>({status: "none"});
 
   /*
     Address state.
@@ -115,10 +107,10 @@ export default function LoginPage() {
       throw accountError;
     }
 
-    if (accountType === "admin") {
-      /* The admin has its own address, with its own sign-in. */
+    /* These have their own address, with their own sign-in. */
+    if (accountType !== "customer" && accountType !== "driver") {
       await signOut(auth);
-      window.location.replace(adminSiteUrl(window.location, "/login"));
+      window.location.replace(siteUrl(accountType === "admin" ? "admin" : "store", window.location, "/login?moved"));
       return;
     }
 
@@ -128,53 +120,6 @@ export default function LoginPage() {
       Administrators are provisioned under admins/{uid}, not users/{uid}.
     */
     await httpsCallable(functions, "syncEmailVerification")();
-
-    /*
-      Store Owner Flow - Redirect to Premium Dashboard.
-    */
-    if (accountType === "store_owner" || accountType === "store_staff") {
-      /*
-       * Store applications are private. The callable derives the owned
-       * store from the verified Firebase session rather than exposing a
-       * browser query against stores/{storeId}.
-       */
-      const entry = await storeWorkspaceClientService.getEntry();
-
-      if (entry.hasStore && entry.store) {
-        if (entry.store.onboardingCompleted !== true) {
-          router.replace(getStoreEntryDestination(entry));
-          return;
-        }
-
-        const isApproved = entry.store.isApproved;
-        const storeName = entry.store.name || "Your Store";
-
-        if (isApproved) {
-          if (entry.access.role === "staff") {
-            router.replace(entry.access.permissions.orders ? "/store/store-orders" : "/store/products");
-            return;
-          }
-          // ✅ Redirect to the premium dashboard - use /store/dashboard NOT /(store)/dashboard
-          router.replace("/store/dashboard");
-          return;
-        } else {
-          // Only a completed application can be pending, rejected, or suspended.
-          setStoreStatusData({
-            status: "pending",
-            storeName: storeName,
-          });
-          setShowStoreStatusModal(true);
-          return;
-        }
-      } else {
-        // No store exists - show welcome message
-        setStoreStatusData({
-          status: "none",
-        });
-        setShowStoreStatusModal(true);
-        return;
-      }
-    }
 
     /*
       Driver Flow - The driver workspace is intentionally a placeholder
@@ -441,7 +386,7 @@ export default function LoginPage() {
 
   return (
     <>
-      <AuthPage title="Welcome back" subtitle="Sign in to your LIA account" tagline="One sign-in for shoppers, stores and drivers.">
+      <AuthPage title="Welcome back" subtitle="Sign in to your LIA account" tagline="For shoppers and drivers.">
         <LoginForm
           email={email}
           setEmail={setEmail}
@@ -482,16 +427,6 @@ export default function LoginPage() {
         onCancel={() => void cancelSocialCustomerSetup()}
         onSubmit={(input) => void handleSocialCustomerSetup(input)}
       /> : null}
-
-      {/* Store Status Modal */}
-      <StoreStatusModal
-        isOpen={showStoreStatusModal}
-        status={storeStatusData.status}
-        storeName={storeStatusData.storeName}
-        onClose={() => setShowStoreStatusModal(false)}
-        onCreateStore={() => router.push("/store/onboarding/owner")}
-        onGoToDashboard={() => router.push("/store/dashboard")}
-      />
     </>
   );
 }

@@ -75,7 +75,7 @@ export default function DashboardPage() {
 
     if (needsStoreSetup) {
       router.replace(
-        "/store/onboarding/owner"
+        "/onboarding/owner"
       );
     }
   }, [

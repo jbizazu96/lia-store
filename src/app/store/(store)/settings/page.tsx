@@ -113,7 +113,7 @@ export default function SettingsPage() {
     if (isDirty && section !== active.id && !await discard("Leave without saving?")) return;
     setShowErrors(false);
     setSaveError("");
-    window.history.pushState(null, "", section ? `/store/settings?section=${section}` : "/store/settings");
+    window.history.pushState(null, "", section ? `/settings?section=${section}` : "/settings");
     window.scrollTo({top: 0});
   };
 

@@ -24,7 +24,7 @@ export default function StorePayoutHistoryPage() {
   return (
     <div ref={topRef} className="mx-auto max-w-4xl scroll-mt-20 md:scroll-mt-8 space-y-5">
       <header>
-        <Link href="/store/earnings" className="inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 outline-none transition-colors hover:text-orange-700 focus-visible:ring-2 focus-visible:ring-orange-500">
+        <Link href="/earnings" className="inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 outline-none transition-colors hover:text-orange-700 focus-visible:ring-2 focus-visible:ring-orange-500">
           <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Earnings
         </Link>
         <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">Payouts</h1>

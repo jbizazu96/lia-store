@@ -9,7 +9,7 @@ const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-orange-5
 export function OrderDetailHeader({order}: {order: Order}) {
   return (
     <header>
-      <Link href="/store/store-orders" className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 print:hidden ${focusRing}`}>
+      <Link href="/store-orders" className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 print:hidden ${focusRing}`}>
         <ArrowLeft aria-hidden="true" className="h-4 w-4" /> All orders
       </Link>
       <div className="mt-3 flex items-start justify-between gap-4">

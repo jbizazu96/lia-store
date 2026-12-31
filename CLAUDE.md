@@ -108,15 +108,16 @@ The database is Firestore **Enterprise**. It makes no indexes by itself and does
 - This matters most for the timers (`functions/src/scheduler`, `claid/pollClaidImageJobs.ts`, `email/resendEmailDelivery.ts`). Publish indexes with `--only firestore:indexes`.
 - Orders from checkouts that were never paid stay `pending`. Ask for `checkoutStatus == "confirmed"` in the query, not after it.
 
-## Admin address
+## Admin and store addresses
 
-The admin has its own address, `admin.liamarketplace.com`; on this computer `http://admin.localhost:3000`. It is the same project and the same Vercel release as the website.
+The admin is at `admin.liamarketplace.com` and stores are at `store.liamarketplace.com`; on this computer `http://admin.localhost:3000` and `http://store.localhost:3000`. They are the same project and the same Vercel release as the website. Drivers come next, the same way.
 
-- The pages stay in `src/app/admin`. `src/proxy.ts` shows them without `/admin` in the address and sends old `/admin/...` links there.
-- Links between admin pages have no `/admin`: write `/orders`, not `/admin/orders`. Server functions, emails and saved notifications still use `/admin/...`; pass such a link through `withoutAdminPrefix`.
-- A new public page that the admin links to must be added to `WEBSITE_PAGE` in `src/proxy.ts`.
-- Signing in on the website doesn't sign in to the admin, and the other way round. The admin's sign-in page is `src/app/admin-login`.
-- The address must also be allowed in Vercel, Cloudflare (DNS), Firebase sign-in, the Google Maps key and the App Check key.
+- The pages stay in `src/app/admin` and `src/app/store`. `src/proxy.ts` shows them without `/admin` or `/store` in the address and sends old links there. The names are in `src/config/sites.ts`.
+- **A new page for store owners must be added to `STORE_WORKSPACE_PAGES`** in `src/config/sites.ts`. Any other `/store/<id>` is a store seen by customers, on the website.
+- Links between pages of one site have no `/admin` or `/store`: write `/products`, not `/store/products`. Server functions, emails, Stripe and saved notifications still use `/admin/...` and `/store/...`; pass such a link through `withoutSitePrefix`.
+- A new public page that these sites link to must be added to `WEBSITE_PAGE` in `src/proxy.ts`.
+- Each site has its own sign-in (`src/app/admin-login`, `src/app/store-login`). Signing in on one doesn't sign in on another. The admin accepts only an email and password, no Google or Apple (the owner's choice). Stores create their account at `/register` on their own site; the website's `/register` is for customers, and for drivers with `?as=driver` (`src/components/auth/CreateAccount.tsx`). Email verification and password reset stay on the website, which then sends the person back (`src/services/auth/signInSite.ts`).
+- Each address must also be allowed in Vercel, Cloudflare (DNS) and Firebase sign-in, and in the Google keys if they are ever limited to websites.
 
 ## Admin lists
 
@@ -130,7 +131,7 @@ Admin pages read only what the administrator asks for, 15 rows at a time.
 
 ## Store sales
 
-A store puts its own products on sale at `/store/promotions` and pays for the discount. It needs no approval (the owner's choice); every administrator gets a notification and can turn a sale off at `/promotions/stores` in the admin.
+A store puts its own products on sale at `/promotions` on the store site and pays for the discount. It needs no approval (the owner's choice); every administrator gets a notification and can turn a sale off at `/promotions/stores` in the admin.
 - A sale is one `storeSales/{id}` document (`functions/src/callable/storeSales.ts`, `services/storeSales.ts`). Its products carry a copy as `promotion`, so prices follow the dates by themselves. A product is in one sale at a time. Never write `promotion` anywhere else; `mutateStoreProduct` ignores it.
 - Two kinds: a discount, or "Buy 1, get 1 free" (`bogo`): every second one of a cart line is free, a restaurant's extras are paid on each. Stores can't offer free delivery, because checkout never gave it.
 - Add up a cart line with `shared/product/lineTotal.ts` and an ordered one with `orderLineTotal`, never with price times quantity. Checkout counts in `payment/pricing/productSale.ts`; a test compares both.

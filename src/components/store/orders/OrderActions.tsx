@@ -218,7 +218,7 @@ export function OrderActions({
       {needsSupportToStop && (
         <p className="mt-5 border-t border-slate-100 pt-4 text-sm leading-6 text-slate-600">
           Need to stop this order? The {business} can’t cancel or refund it after accepting.{" "}
-          <Link href="/store/settings?section=support" className={`rounded font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>Contact LIA Support</Link>
+          <Link href="/settings?section=support" className={`rounded font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>Contact LIA Support</Link>
         </p>
       )}
 

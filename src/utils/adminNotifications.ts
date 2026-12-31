@@ -1,4 +1,4 @@
-import {isAdminPath, withoutAdminPrefix} from "@/config/adminSite";
+import {workspaceLink} from "@/config/sites";
 import {requiredAdminPermission} from "@/services/admin/adminAccessRoutes";
 import {toSafeLiaPath} from "@/services/notification/notificationDeepLink";
 import type {AdminPermission} from "@/types/adminAccess";
@@ -18,8 +18,9 @@ export function adminNotificationPath(
 ): string | null {
   /* Saved links start with /admin, from when the admin was part of the website. */
   const saved = toSafeLiaPath(deepLink);
-  if (saved && !isAdminPath(saved)) return null;
-  const path = (saved && withoutAdminPrefix(saved)) ??
+  const link = saved ? workspaceLink(saved) : null;
+  if (saved && link?.site !== "admin") return null;
+  const path = link?.path ??
     (subject.type && subject.id ? SUBJECT_PATHS[subject.type]?.(encodeURIComponent(subject.id)) : undefined);
   if (!path) return null;
   const permission = requiredAdminPermission(path.split(/[?#]/)[0]);

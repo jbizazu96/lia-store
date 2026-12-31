@@ -1,3 +1,5 @@
+import {STORE_WORKSPACE_PAGES} from "@/config/sites";
+
 /*
  * The pages a customer's notification may open. The website also has the
  * store, driver and admin workspaces, which it must not lead to.
@@ -21,18 +23,6 @@ const exactCustomerPaths = new Set([
   "/search",
   "/taxes",
   "/verify-email",
-]);
-
-const reservedStoreWorkspaceSegments = new Set([
-  "analytics",
-  "dashboard",
-  "earnings",
-  "notifications",
-  "onboarding",
-  "pending-approval",
-  "products",
-  "settings",
-  "store-orders",
 ]);
 
 function cleanPathname(pathname: string): string | null {
@@ -67,7 +57,7 @@ export function isCustomerPath(pathname: string): boolean {
   const storeMatch = clean.match(/^\/store\/([^/]+)(?:\/(info|search|category\/[^/]+))?$/);
   if (!storeMatch) return false;
 
-  return !reservedStoreWorkspaceSegments.has(storeMatch[1].toLowerCase());
+  return !STORE_WORKSPACE_PAGES.has(storeMatch[1].toLowerCase());
 }
 
 export function customerDestination(

@@ -42,7 +42,7 @@ export function OrderCard({order, wording, hideFinancials = false, canManage = t
 
   return (
     <Link
-      href={`/store/store-orders/${order.id}`}
+      href={`/store-orders/${order.id}`}
       aria-label={`View details for order ${displayOrderNumber(order.orderNumber)}`}
       className={`group block px-4 py-4 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500 sm:px-5 ${
         needsAcceptance ? "bg-orange-50/60 hover:bg-orange-50" : "hover:bg-slate-50"

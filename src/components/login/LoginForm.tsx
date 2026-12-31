@@ -20,11 +20,16 @@ interface LoginFormProps {
   loading: boolean;
   error: string;
   onLogin: (e: React.FormEvent) => void;
-  onGoogleLogin: () => void;
-  onAppleLogin: () => void;
+  /** Left out where only an email and password are accepted. */
+  onGoogleLogin?: () => void;
+  onAppleLogin?: () => void;
   onForgotPassword: () => void;
-  /** Administrators can't register themselves and have no customer terms. */
-  adminOnly?: boolean;
+  /** False on the admin and store sites, which have no customer terms. */
+  customers?: boolean;
+  /** The words of the link to create an account there, if one can be created. */
+  registerLabel?: string;
+  /** Something to know before signing in that isn't an error. */
+  note?: string;
 }
 
 export function LoginForm({
@@ -38,11 +43,14 @@ export function LoginForm({
   onGoogleLogin,
   onAppleLogin,
   onForgotPassword,
-  adminOnly = false,
+  customers = true,
+  registerLabel,
+  note,
 }: LoginFormProps) {
   const [reviewingLegalDocument, setReviewingLegalDocument] = useState<"customer_terms" | "customer_privacy" | null>(null);
   return (
     <>
+      {note && !error && <p role="status" className="mb-5 rounded-xl bg-orange-50 px-4 py-3 text-sm leading-6 text-slate-700">{note}</p>}
       {error && <div className="mb-5"><AuthError message={error} /></div>}
 
       <form onSubmit={onLogin} className="space-y-5">
@@ -78,6 +86,7 @@ export function LoginForm({
         </AuthSubmitButton>
       </form>
 
+      {onGoogleLogin && onAppleLogin ? <>
       {/* Divider */}
       <div className="relative my-6">
         <div className="absolute inset-0 flex items-center">
@@ -130,8 +139,9 @@ export function LoginForm({
         Apple
         </button>
       </div>
+      </> : null}
 
-      {adminOnly ? null : <>
+      {customers ? <>
       <p className="mt-6 text-center text-sm text-slate-600">
         Don&apos;t have an account?{" "}
         <a
@@ -141,8 +151,17 @@ export function LoginForm({
           Create one
         </a>
       </p>
+      <p className="mt-2 text-center text-sm text-slate-600">
+        Do you run a store?{" "}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- another site, which Link can't open */}
+        <a href="/store" className="font-semibold text-orange-700 hover:underline">Sign in here</a>
+      </p>
       <p className="mt-3 text-center text-xs leading-5 text-slate-500">Customer accounts must agree to the <button type="button" onClick={() => setReviewingLegalDocument("customer_terms")} className="font-semibold text-orange-700 underline underline-offset-2">Customer Terms</button> and acknowledge the <button type="button" onClick={() => setReviewingLegalDocument("customer_privacy")} className="font-semibold text-orange-700 underline underline-offset-2">Privacy Policy</button> once per required version.</p>
-      </>}
+      </> : registerLabel ? (
+        <p className="mt-6 text-center text-sm text-slate-600">
+          New here? <a href="/register" className="font-semibold text-orange-700 hover:underline">{registerLabel}</a>
+        </p>
+      ) : null}
       {reviewingLegalDocument ? <LegalReviewModal documents={[{key: "customer_terms", title: "Customer Terms", path: "/legal/customer-terms"}, {key: "customer_privacy", title: "Privacy Policy", path: "/legal/privacy"}]} initialKey={reviewingLegalDocument} decisionRequired={false} onClose={() => setReviewingLegalDocument(null)}/> : null}
     </>
   );

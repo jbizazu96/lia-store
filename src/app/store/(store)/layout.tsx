@@ -74,6 +74,7 @@ function StoreLayoutContent({ children }: { children: React.ReactNode }) {
     return notificationService.listenForRecentUnread(
       user.uid,
       (notifications) => {
+        /* Saved links start with /store. */
         if (notifications.some((notification) => notification.deepLink?.startsWith("/store/store-orders"))) {
           void refreshWorkspace();
         }
@@ -106,20 +107,20 @@ function StoreLayoutContent({ children }: { children: React.ReactNode }) {
 
   // Navigation items with dynamic badge
   const allNavItems: WorkspaceSidebarItem[] = [
-    { name: "Dashboard", icon: LayoutDashboard, href: "/store/dashboard", section: "Manage" },
-    { name: "Orders", icon: ShoppingBag, href: "/store/store-orders", section: "Manage", badgeCount: pendingOrdersCount, badgeLabel: "active" },
-    { name: wording.catalog, icon: Package, href: "/store/products", section: "Manage" },
-    { name: "Promotions", icon: Tag, href: "/store/promotions", section: "Manage" },
-    { name: "Notifications", icon: Bell, href: "/store/notifications", section: "Manage", badgeCount: unreadNotificationCount, badgeLabel: "unread" },
-    { name: "Earnings", icon: DollarSign, href: "/store/earnings", section: "Performance" },
-    { name: "Analytics", icon: BarChart3, href: "/store/analytics", section: "Performance" },
-    { name: "Settings", icon: Settings, href: "/store/settings", section: "Account" },
+    { name: "Dashboard", icon: LayoutDashboard, href: "/dashboard", section: "Manage" },
+    { name: "Orders", icon: ShoppingBag, href: "/store-orders", section: "Manage", badgeCount: pendingOrdersCount, badgeLabel: "active" },
+    { name: wording.catalog, icon: Package, href: "/products", section: "Manage" },
+    { name: "Promotions", icon: Tag, href: "/promotions", section: "Manage" },
+    { name: "Notifications", icon: Bell, href: "/notifications", section: "Manage", badgeCount: unreadNotificationCount, badgeLabel: "unread" },
+    { name: "Earnings", icon: DollarSign, href: "/earnings", section: "Performance" },
+    { name: "Analytics", icon: BarChart3, href: "/analytics", section: "Performance" },
+    { name: "Settings", icon: Settings, href: "/settings", section: "Account" },
   ];
   const navItems = entry?.access.role === "staff"
     ? allNavItems.filter((item) =>
-      item.href === "/store/notifications" ||
-      (item.href === "/store/store-orders" && Boolean(entry.access.permissions.orders)) ||
-      (["/store/products", "/store/promotions"].includes(item.href) && Boolean(entry.access.permissions.products)),
+      item.href === "/notifications" ||
+      (item.href === "/store-orders" && Boolean(entry.access.permissions.orders)) ||
+      (["/products", "/promotions"].includes(item.href) && Boolean(entry.access.permissions.products)),
     )
     : allNavItems;
   const homeHref = navItems[0].href;
@@ -128,20 +129,20 @@ function StoreLayoutContent({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (workspaceLoading) return;
     if (!user) { router.replace("/login"); return; }
-    if (!entry?.hasStore || !entry.store) { router.replace("/store/onboarding/owner"); return; }
+    if (!entry?.hasStore || !entry.store) { router.replace("/onboarding/owner"); return; }
     const data = entry.store;
-    if (!data.onboardingCompleted) { router.replace(`/store/onboarding/${data.onboardingStep || "owner"}`); return; }
-    if (!data.isApproved) { router.replace("/store/pending-approval"); return; }
+    if (!data.onboardingCompleted) { router.replace(`/onboarding/${data.onboardingStep || "owner"}`); return; }
+    if (!data.isApproved) { router.replace("/pending-approval"); return; }
     if (entry.access.role === "staff") {
-      const allowed = pathname.startsWith("/store/notifications") ||
-        (pathname.startsWith("/store/store-orders") && Boolean(entry.access.permissions.orders)) ||
-        (/^\/store\/(products|promotions)(\/|$)/.test(pathname) && Boolean(entry.access.permissions.products));
+      const allowed = pathname.startsWith("/notifications") ||
+        (pathname.startsWith("/store-orders") && Boolean(entry.access.permissions.orders)) ||
+        (/^\/(products|promotions)(\/|$)/.test(pathname) && Boolean(entry.access.permissions.products));
       if (!allowed) {
-        router.replace(entry.access.permissions.orders ? "/store/store-orders" : "/store/products");
+        router.replace(entry.access.permissions.orders ? "/store-orders" : "/products");
         return;
       }
-      if (entry.access.permissions.products === "read" && /^\/store\/products\/(add|[^/]+)$/.test(pathname)) {
-        router.replace("/store/products");
+      if (entry.access.permissions.products === "read" && /^\/products\/(add|[^/]+)$/.test(pathname)) {
+        router.replace("/products");
         return;
       }
     }

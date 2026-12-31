@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, Suspense } from "react";
+import {openSignIn} from "@/services/auth/signInSite";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { motion } from "framer-motion";
@@ -93,7 +94,7 @@ function VerifyEmailContent() {
 
         // Redirect to login after 3 seconds
         setTimeout(() => {
-          router.push("/login");
+          openSignIn(router);
         }, 3000);
       } catch (err) {
         console.warn("Verification link could not be used:", errorCode(err) || err);
@@ -109,7 +110,7 @@ function VerifyEmailContent() {
           if (auth.currentUser?.emailVerified) {
             setSuccess(true);
             setVerifying(false);
-            setTimeout(() => router.push("/login"), 3000);
+            setTimeout(() => openSignIn(router), 3000);
             return;
           }
         }
@@ -179,7 +180,7 @@ function VerifyEmailContent() {
 
           <button
             type="button"
-            onClick={() => router.push("/login")}
+            onClick={() => openSignIn(router)}
             className="mt-4 w-full px-6 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 transition"
           >
             Back to Login

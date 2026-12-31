@@ -863,7 +863,7 @@ export function ProductForm({
             : hasUnsavedChanges ? "You have unsaved changes" : ""}
         </p>
         <div className="flex gap-3">
-          <Link href="/store/products" className={`inline-flex h-12 flex-1 items-center justify-center rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:h-11 sm:flex-none ${focusRing}`}>Cancel</Link>
+          <Link href="/products" className={`inline-flex h-12 flex-1 items-center justify-center rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:h-11 sm:flex-none ${focusRing}`}>Cancel</Link>
           <button type="submit" disabled={loading} className={`inline-flex h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-orange-600 px-6 text-sm font-semibold text-white transition-colors hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60 sm:h-11 sm:flex-none ${focusRing}`}>
             {loading && <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />}
             {loading ? "Saving…" : submitLabel}

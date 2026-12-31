@@ -77,12 +77,12 @@ export function PaymentSection({store, onChange}: Omit<EditableSectionProps, "er
             {connecting ? "Opening Stripe…" : status.button}
           </button>
         ) : (
-          <Link href="/store/onboarding/stripe" className={buttonClass}>Set up Stripe</Link>
+          <Link href="/onboarding/stripe" className={buttonClass}>Set up Stripe</Link>
         )}
       </FormCard>
 
       <FormCard title="Payouts" description="Change your bank account and payout schedule in Stripe.">
-        <Link href="/store/earnings/payouts" className={`rounded text-sm font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>See your payouts</Link>
+        <Link href="/earnings/payouts" className={`rounded text-sm font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>See your payouts</Link>
       </FormCard>
     </div>
   );

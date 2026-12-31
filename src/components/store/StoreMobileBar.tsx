@@ -12,7 +12,7 @@ export function StoreMobileBar({storeName, logoUrl, ...bar}: StoreMobileBarProps
       {...bar}
       title={storeName}
       logo={<StoreLogo logoUrl={logoUrl} className="h-9 w-9 rounded-lg" />}
-      notificationsHref="/store/notifications"
+      notificationsHref="/notifications"
       menuId="store-sidebar"
     />
   );

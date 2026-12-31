@@ -18,3 +18,9 @@ test("an unauthenticated admin route does not expose the workspace", async ({pag
   await expect(page.getByRole("heading", {name: "LIA Admin"})).toBeVisible();
   await expect(page.getByText(/platform overview/i)).not.toBeVisible();
 });
+
+test("an unauthenticated store route asks to sign in on the store site", async ({page}) => {
+  await page.goto("/store/dashboard");
+  await expect(page).toHaveURL(/\/\/store\.localhost:\d+\/login$/, {timeout: 15_000});
+  await expect(page.getByRole("heading", {name: "LIA Store"})).toBeVisible();
+});

@@ -13,7 +13,7 @@ export function ProductSaleNote({productId, promotion}: {productId: string; prom
   const on = promotionService.isActive(promotion);
   const date = (value: string) => formatOrderDate(new Date(value));
   return (
-    <Link href={over || old ? `/store/promotions/new?product=${productId}` : `/store/promotions/${promotion.id}`} className={`group flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 transition-colors hover:border-orange-300 hover:bg-orange-50/60 ${focusRing}`}>
+    <Link href={over || old ? `/promotions/new?product=${productId}` : `/promotions/${promotion.id}`} className={`group flex items-center gap-3 rounded-xl border border-slate-200 p-3.5 transition-colors hover:border-orange-300 hover:bg-orange-50/60 ${focusRing}`}>
       <Tag aria-hidden="true" className="h-5 w-5 shrink-0 text-orange-600" />
       <span className="min-w-0 flex-1 text-sm">
         <span className="block font-medium text-slate-900">{over ? "Put it on sale" : `${promotion.title || "Sale"}: ${promotionService.getLabel(promotion)}`}</span>

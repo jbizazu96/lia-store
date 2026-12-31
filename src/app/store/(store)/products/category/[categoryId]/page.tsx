@@ -51,7 +51,7 @@ export default function StoreCategoryProductsPage({params}: StoreCategoryProduct
   useEffect(() => {
     if (loading) return;
     if (!isAuthenticated) router.replace("/login");
-    else if (needsStoreSetup) router.replace("/store/onboarding/owner");
+    else if (needsStoreSetup) router.replace("/onboarding/owner");
   }, [isAuthenticated, loading, needsStoreSetup, router]);
 
   const category = categories.find((item) => item.id === categoryId);
@@ -100,7 +100,7 @@ export default function StoreCategoryProductsPage({params}: StoreCategoryProduct
   return (
     <div className="mx-auto max-w-7xl space-y-5">
       <header>
-        <Link href="/store/products" className="inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 outline-none transition-colors hover:text-orange-700 focus-visible:ring-2 focus-visible:ring-orange-500">
+        <Link href="/products" className="inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 outline-none transition-colors hover:text-orange-700 focus-visible:ring-2 focus-visible:ring-orange-500">
           <ArrowLeft aria-hidden="true" className="h-4 w-4" /> All {wording.items}
         </Link>
         <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">{categoryName}</h1>

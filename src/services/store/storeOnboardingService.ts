@@ -259,6 +259,6 @@ export const storeOnboardingService = {
   },
 
   pathFor(step: StoreOnboardingStep) {
-    return `/store/onboarding/${step}`;
+    return `/onboarding/${step}`;
   },
 };

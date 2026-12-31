@@ -238,7 +238,7 @@ function StoreOnboardingStepContent({step}: {step: StoreOnboardingStep}) {
     setMessage(null);
     try {
       await storeOnboardingService.complete(user.uid);
-      router.replace("/store/pending-approval");
+      router.replace("/pending-approval");
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : "Unable to submit the store application.");
       setBusy(false);

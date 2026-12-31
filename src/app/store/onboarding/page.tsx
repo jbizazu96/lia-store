@@ -7,5 +7,5 @@ import { redirect } from "next/navigation";
   document, so every new onboarding session starts there.
 */
 export default function StoreOnboardingIndexPage() {
-  redirect("/store/onboarding/owner");
+  redirect("/onboarding/owner");
 }

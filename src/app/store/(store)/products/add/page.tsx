@@ -136,7 +136,7 @@ export default function AddProductPage() {
 
             if (!resolvedStoreId) {
               router.replace(
-                "/store/onboarding/owner"
+                "/onboarding/owner"
               );
 
               return;
@@ -479,7 +479,7 @@ async ({
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <header>
-        <Link href="/store/products" className="inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 outline-none transition-colors hover:text-orange-700 focus-visible:ring-2 focus-visible:ring-orange-500">
+        <Link href="/products" className="inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 outline-none transition-colors hover:text-orange-700 focus-visible:ring-2 focus-visible:ring-orange-500">
           <ArrowLeft aria-hidden="true" className="h-4 w-4" /> All {wording.items}
         </Link>
         <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">Add a {wording.item}</h1>
@@ -491,7 +491,7 @@ async ({
           <p className="flex min-w-0 flex-1 items-start gap-2 font-medium">
             <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" /> {success} Add another below.
           </p>
-          <Link href="/store/products" className="shrink-0 rounded-lg font-semibold text-orange-700 outline-none hover:text-orange-800 focus-visible:ring-2 focus-visible:ring-orange-500">View {wording.items}</Link>
+          <Link href="/products" className="shrink-0 rounded-lg font-semibold text-orange-700 outline-none hover:text-orange-800 focus-visible:ring-2 focus-visible:ring-orange-500">View {wording.items}</Link>
         </div>
       )}
 

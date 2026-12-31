@@ -64,15 +64,15 @@ function PendingApprovalContent() {
     try {
       const entry = await storeWorkspaceClientService.getEntry(true);
       if (!entry.hasStore || !entry.store) {
-        router.replace("/store/onboarding/owner");
+        router.replace("/onboarding/owner");
         return;
       }
       if (!entry.store.onboardingCompleted && entry.store.status !== "rejected") {
-        router.replace(`/store/onboarding/${entry.store.onboardingStep || "owner"}`);
+        router.replace(`/onboarding/${entry.store.onboardingStep || "owner"}`);
         return;
       }
       if (entry.store.isApproved) {
-        router.replace("/store/dashboard");
+        router.replace("/dashboard");
         return;
       }
       setStore(entry.store);
@@ -97,11 +97,11 @@ function PendingApprovalContent() {
       const lifecycleStatus = ["draft", "pending_review", "approved", "rejected", "suspended"]
         .includes(status.status) ? status.status as StoreLifecycle["status"] : null;
       if (status.isApproved === true) {
-        router.replace("/store/dashboard");
+        router.replace("/dashboard");
         return;
       }
       if (status.onboardingCompleted !== true && status.status !== "rejected") {
-        router.replace(`/store/onboarding/${typeof status.onboardingStep === "string" ? status.onboardingStep : "owner"}`);
+        router.replace(`/onboarding/${typeof status.onboardingStep === "string" ? status.onboardingStep : "owner"}`);
         return;
       }
       setStore((current) => current ? {
@@ -171,7 +171,7 @@ function PendingApprovalContent() {
     setError("");
     try {
       const result = await storeWorkspaceClientService.reopenRejectedApplication();
-      router.replace(`/store/onboarding/${result.onboardingStep || "owner"}`);
+      router.replace(`/onboarding/${result.onboardingStep || "owner"}`);
     } catch (reopenError) {
       console.error("Unable to reopen rejected store application:", reopenError);
       setError(reopenError instanceof Error ? reopenError.message : "The application could not be reopened.");

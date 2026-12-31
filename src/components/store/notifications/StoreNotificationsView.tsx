@@ -12,6 +12,7 @@ import {useSuccessToast} from "@/context/SuccessToastContext";
 import {STORE_NOTIFICATIONS_PAGE_SIZE, useStoreNotifications, type NotificationFilter} from "@/hooks/useStoreNotifications";
 import {useStoreWorkspace} from "@/context/StoreWorkspaceContext";
 import {useStoreWording} from "@/hooks/useStoreWording";
+import {withoutSitePrefix} from "@/config/sites";
 import {toSafeLiaPath} from "@/services/notification/notificationDeepLink";
 import {notificationService} from "@/services/notification/notificationService";
 import type {Notification} from "@/services/notification/notificationTypes";
@@ -65,7 +66,7 @@ export function StoreNotificationsView({uid}: {uid: string}) {
       }
     }
     const path = toSafeLiaPath(notification.deepLink);
-    if (path) router.push(path);
+    if (path) router.push(withoutSitePrefix(path));
   };
 
   const remove = async (notification: Notification) => {
@@ -96,7 +97,7 @@ export function StoreNotificationsView({uid}: {uid: string}) {
           <button type="button" disabled={busy} onClick={() => void clearAll()} className={`${actionButton} flex-1 whitespace-nowrap hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:flex-none`}><Trash2 aria-hidden="true" className="h-4 w-4" /> Clear all</button>
         </div>}
         {/* Staff cannot open settings. */}
-        {entry?.access.role !== "staff" && <Link href="/store/settings?section=notifications" aria-label="Notification settings" title="Notification settings" className={`${actionButton} w-11 shrink-0 !px-0 hover:bg-slate-50`}><Settings aria-hidden="true" className="h-4 w-4" /></Link>}
+        {entry?.access.role !== "staff" && <Link href="/settings?section=notifications" aria-label="Notification settings" title="Notification settings" className={`${actionButton} w-11 shrink-0 !px-0 hover:bg-slate-50`}><Settings aria-hidden="true" className="h-4 w-4" /></Link>}
       </header>
 
       <div role="group" aria-label="Filter notifications" className="flex gap-2">

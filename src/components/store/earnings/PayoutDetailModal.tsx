@@ -43,7 +43,7 @@ export function PayoutDetailModal({payout, onClose}: PayoutDetailModalProps) {
       actions={
         <>
           <button type="button" onClick={onClose} className={`${buttonClass} border border-slate-200 text-slate-700 hover:bg-slate-50`}>Close</button>
-          {payout.orderId && <Link href={`/store/store-orders/${payout.orderId}`} className={`${buttonClass} bg-orange-600 text-white hover:bg-orange-700`}>View order</Link>}
+          {payout.orderId && <Link href={`/store-orders/${payout.orderId}`} className={`${buttonClass} bg-orange-600 text-white hover:bg-orange-700`}>View order</Link>}
         </>
       }
     >

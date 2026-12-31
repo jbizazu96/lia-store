@@ -49,7 +49,7 @@ export function ProductCard({
   useDismissOnOutsideInteraction(menuRef, showMenu, () => setShowMenu(false));
 
   const name = formatProductName(product.name);
-  const editHref = `/store/products/${product.id}`;
+  const editHref = `/products/${product.id}`;
   const salePrice = promotionService.getDiscountedPrice(product.price, product.promotion);
   const isOnSale = salePrice < product.price;
   const offer = promotionService.getOffer(product);

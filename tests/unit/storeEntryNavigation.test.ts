@@ -32,19 +32,19 @@ function entry(overrides: Partial<NonNullable<StoreWorkspaceEntry["store"]>> = {
 
 describe("store entry navigation", () => {
   it("keeps a newly created upload draft in onboarding", () => {
-    expect(getStoreEntryDestination(entry())).toBe("/store/onboarding/owner");
+    expect(getStoreEntryDestination(entry())).toBe("/onboarding/owner");
   });
 
   it("resumes the last saved onboarding step", () => {
     expect(getStoreEntryDestination(entry({onboardingStep: "agreement"})))
-      .toBe("/store/onboarding/agreement");
+      .toBe("/onboarding/agreement");
   });
 
   it("resumes steps saved by the old six-page flow on the page that holds them now", () => {
     expect(getStoreEntryDestination(entry({onboardingStep: "business-information"})))
-      .toBe("/store/onboarding/owner");
+      .toBe("/onboarding/owner");
     expect(getStoreEntryDestination(entry({onboardingStep: "schedule"})))
-      .toBe("/store/onboarding/store-information");
+      .toBe("/onboarding/store-information");
   });
 
   it("shows approval status only after final submission", () => {
@@ -52,7 +52,7 @@ describe("store entry navigation", () => {
       onboardingCompleted: true,
       onboardingStep: "stripe",
       status: "pending_review",
-    }))).toBe("/store/pending-approval");
+    }))).toBe("/pending-approval");
   });
 
   it("opens an approved owner workspace", () => {
@@ -60,11 +60,11 @@ describe("store entry navigation", () => {
       onboardingCompleted: true,
       isApproved: true,
       status: "approved",
-    }))).toBe("/store/dashboard");
+    }))).toBe("/dashboard");
   });
 
   it("falls back safely when an invalid draft step is stored", () => {
     expect(getStoreEntryDestination(entry({onboardingStep: "unknown"})))
-      .toBe("/store/onboarding/owner");
+      .toBe("/onboarding/owner");
   });
 });

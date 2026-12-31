@@ -9,6 +9,7 @@ import {PublicFooter} from "@/components/public/PublicFooter";
 import {PublicHeader} from "@/components/public/PublicHeader";
 import {PublicSupportButton} from "@/components/public/PublicSupportButton";
 import {outlineButton, primaryButton, textLink, whiteButton} from "@/components/public/publicStyles";
+import {OPEN_STORE_LINK} from "@/config/sites";
 import {focusRing} from "@/components/store/StoreFormFields";
 
 export const metadata: Metadata = {
@@ -106,7 +107,7 @@ export default function HomePage() {
             <p className="mt-5 max-w-lg text-lg leading-8 text-orange-50 sm:text-xl">Shop groceries, meals and specialty products from independent local and international stores.</p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link href="/register?as=customer" className={whiteButton}>Start shopping <ArrowRight aria-hidden="true" className="h-5 w-5" /></Link>
-              <Link href="/register?as=store" className={`${outlineButton} bg-orange-700`}>Open your store</Link>
+              <a href={OPEN_STORE_LINK} className={`${outlineButton} bg-orange-700`}>Open your store</a>
             </div>
           </div>
         </div>
@@ -155,7 +156,7 @@ export default function HomePage() {
                 </div>
               ))}
             </dl>
-            <Link href="/register?as=store" className={`${primaryButton} mt-10 w-full sm:w-auto`}>Open your store <ArrowRight aria-hidden="true" className="h-5 w-5" /></Link>
+            <a href={OPEN_STORE_LINK} className={`${primaryButton} mt-10 w-full sm:w-auto`}>Open your store <ArrowRight aria-hidden="true" className="h-5 w-5" /></a>
           </div>
           <div className="mt-14 lg:order-1 lg:mt-0"><NewOrderExample /></div>
         </div>

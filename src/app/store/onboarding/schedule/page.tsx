@@ -5,5 +5,5 @@ import { redirect } from "next/navigation";
   six pages to four. Saved progress and old links land on the new page.
 */
 export default function LegacyOnboardingStepPage() {
-  redirect("/store/onboarding/store-information");
+  redirect("/onboarding/store-information");
 }

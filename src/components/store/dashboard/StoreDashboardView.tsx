@@ -43,7 +43,7 @@ function RecentOrderRow({order, wording}: {order: DashboardRecentOrder; wording:
   return (
     <li>
       <Link
-        href={`/store/store-orders/${order.id}`}
+        href={`/store-orders/${order.id}`}
         className={`group flex items-center gap-3 rounded-xl px-3 py-3.5 transition-colors hover:bg-slate-50 ${focusRing}`}
       >
         <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full bg-orange-50 text-sm font-semibold uppercase text-orange-700 sm:flex">
@@ -81,10 +81,10 @@ export function StoreDashboardView({data, wording}: StoreDashboardViewProps) {
   ];
 
   const shortcuts = [
-    {label: wording.catalog, note: "Add items and update stock", href: "/store/products", icon: Package},
-    {label: "Earnings", note: "Balances and payouts", href: "/store/earnings", icon: Wallet},
-    {label: "Analytics", note: "Sales trends and top sellers", href: "/store/analytics", icon: BarChart3},
-    {label: "Settings", note: "Hours, pickup and profile", href: "/store/settings", icon: Settings},
+    {label: wording.catalog, note: "Add items and update stock", href: "/products", icon: Package},
+    {label: "Earnings", note: "Balances and payouts", href: "/earnings", icon: Wallet},
+    {label: "Analytics", note: "Sales trends and top sellers", href: "/analytics", icon: BarChart3},
+    {label: "Settings", note: "Hours, pickup and profile", href: "/settings", icon: Settings},
   ];
 
   return (
@@ -118,7 +118,7 @@ export function StoreDashboardView({data, wording}: StoreDashboardViewProps) {
                 </div>
               )}
             </dl>
-            <Link href="/store/earnings" className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-orange-700 outline-none transition-colors hover:bg-orange-50 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-orange-700">
+            <Link href="/earnings" className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-orange-700 outline-none transition-colors hover:bg-orange-50 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-orange-700">
               View earnings <ArrowRight aria-hidden="true" className="h-4 w-4" />
             </Link>
           </div>
@@ -149,7 +149,7 @@ export function StoreDashboardView({data, wording}: StoreDashboardViewProps) {
               Paid orders today <span className="font-semibold tabular-nums text-slate-900">{count.format(stats.todayOrders)}</span>
             </p>
             <Link
-              href={hasPending ? "/store/store-orders?status=pending" : "/store/store-orders"}
+              href={hasPending ? "/store-orders?status=pending" : "/store-orders"}
               className={`mt-4 flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${focusRing} ${
                 hasPending ? "bg-orange-600 text-white hover:bg-orange-700" : "bg-slate-100 text-slate-800 hover:bg-slate-200"
               }`}
@@ -181,7 +181,7 @@ export function StoreDashboardView({data, wording}: StoreDashboardViewProps) {
         <section className={`${cardClass} min-w-0 p-3 sm:p-4 lg:col-span-2`}>
           <div className="flex items-center justify-between px-3 pb-2 pt-2">
             <h3 className="text-base font-semibold text-slate-900">Recent orders</h3>
-            <Link href="/store/store-orders" className={`rounded-md text-sm font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>View all</Link>
+            <Link href="/store-orders" className={`rounded-md text-sm font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>View all</Link>
           </div>
           {recentOrders.length === 0 ? (
             <div className="px-4 py-12 text-center">

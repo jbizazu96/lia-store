@@ -37,8 +37,9 @@ test("customer account can enter the customer workspace", async ({page}) => {
 
 test("store account can enter only a store flow", async ({page}) => {
   test.skip(!store.email || !store.password, "Set dedicated E2E store credentials.");
+  await page.goto("/store");
   await signIn(page, store as Required<RoleCredentials>);
-  await expect(page).toHaveURL(/\/store\/(dashboard|onboarding|pending-approval)(?:\?|$)/);
+  await expect(page).toHaveURL(/\/\/store\.localhost:\d+\/(dashboard|onboarding|pending-approval|store-orders|products)/);
 });
 
 test("driver account can enter only a driver flow", async ({page}) => {

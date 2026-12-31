@@ -164,7 +164,7 @@ export default function ProductsPage() {
     }
 
     if (needsStoreSetup) {
-      router.replace("/store/onboarding/owner");
+      router.replace("/onboarding/owner");
     }
   }, [
     loading,
@@ -221,7 +221,7 @@ export default function ProductsPage() {
           </p>
           {showsList
             ? <button type="button" onClick={clearFilters} className={`mt-5 ${secondaryButton}`}>Clear filters</button>
-            : !readOnly && <Link href="/store/products/add" className={`mt-5 ${primaryButton}`}><Plus aria-hidden="true" className="h-4 w-4" /> Add your first {wording.item}</Link>}
+            : !readOnly && <Link href="/products/add" className={`mt-5 ${primaryButton}`}><Plus aria-hidden="true" className="h-4 w-4" /> Add your first {wording.item}</Link>}
         </section>
       );
     }
@@ -252,7 +252,7 @@ export default function ProductsPage() {
                 <h3 className="text-base font-semibold text-slate-900">{category.name}</h3>
                 <p className="text-sm text-slate-500">{category.count} {category.count === 1 ? wording.item : wording.items}</p>
               </div>
-              <Link href={`/store/products/category/${encodeURIComponent(category.id)}`} aria-label={`View all ${category.name}`} className={`inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg text-sm font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>
+              <Link href={`/products/category/${encodeURIComponent(category.id)}`} aria-label={`View all ${category.name}`} className={`inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg text-sm font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>
                 View all <ArrowRight aria-hidden="true" className="h-4 w-4" />
               </Link>
             </div>
@@ -294,8 +294,8 @@ export default function ProductsPage() {
               </button>
             </>
           )}
-          {wording.kind === "restaurant" && <Link href="/store/products/options" className={secondaryButton}><ListChecks aria-hidden="true" className="h-4 w-4" /> Option groups</Link>}
-          {!readOnly && <Link href="/store/products/add" className={`${primaryButton} w-full whitespace-nowrap sm:w-auto`}><Plus aria-hidden="true" className="h-4 w-4" /> Add {wording.item}</Link>}
+          {wording.kind === "restaurant" && <Link href="/products/options" className={secondaryButton}><ListChecks aria-hidden="true" className="h-4 w-4" /> Option groups</Link>}
+          {!readOnly && <Link href="/products/add" className={`${primaryButton} w-full whitespace-nowrap sm:w-auto`}><Plus aria-hidden="true" className="h-4 w-4" /> Add {wording.item}</Link>}
         </div>
       </header>
 

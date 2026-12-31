@@ -237,7 +237,7 @@ export function MenuItemOptionsField({menuOptions, onMenuOptionsChange, legacyGr
         <h3 className="text-base font-semibold text-slate-900">Options</h3>
         <p className="mt-1 text-sm text-gray-500">Proteins, sides, and extras customers choose for this item. Tap a group to set this item&apos;s choices and prices.</p>
       </div>
-      <Link href="/store/products/options" className="text-sm font-semibold text-orange-600 hover:text-orange-700">Manage option groups</Link>
+      <Link href="/products/options" className="text-sm font-semibold text-orange-600 hover:text-orange-700">Manage option groups</Link>
     </div>
 
     {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}{menuOptions === undefined ? " This item's options can't be changed until the page loads them. Reload to try again." : ""}</p>}

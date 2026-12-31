@@ -38,7 +38,7 @@ import {
 import {customerStartupClientService} from "@/services/user/customerStartupClientService";
 import {startCustomerPerformanceTrace} from "@/services/performance/customerPerformanceService";
 import {customerLogoutService} from "@/services/auth/customerLogoutService";
-import {adminSiteUrl} from "@/config/adminSite";
+import {siteOfHost, siteUrl, websiteUrl} from "@/config/sites";
 
 export type AccountType =
   | "customer"
@@ -52,20 +52,14 @@ interface RoleGuardProps {
   children: React.ReactNode;
 }
 
+/** A full address when the account's pages are on another LIA site. */
 function getAccountHome(
   accountType: AccountType
 ): string {
-  switch (accountType) {
-    case "store_owner":
-    case "store_staff":
-      return "/store/dashboard";
-    case "admin":
-      return adminSiteUrl(window.location);
-    case "driver":
-      return "/driver";
-    default:
-      return "/home";
-  }
+  if (accountType === "admin") return siteUrl("admin", window.location);
+  if (accountType === "store_owner" || accountType === "store_staff") return siteUrl("store", window.location);
+  const path = accountType === "driver" ? "/driver" : "/home";
+  return siteOfHost(window.location.host) ? websiteUrl(window.location, path) : path;
 }
 
 export function RoleGuard({
@@ -158,9 +152,9 @@ export function RoleGuard({
         ) {
           accessTrace.stop({status: "redirected", account_type: accountType});
           const home = getAccountHome(accountType);
-          /* The admin has its own address, which the router can't open. */
-          if (accountType === "admin") window.location.replace(home);
-          else router.replace(home);
+          /* The router can't open another site. */
+          if (home.startsWith("/")) router.replace(home);
+          else window.location.replace(home);
           return;
         }
 

@@ -7,7 +7,7 @@ import {AppProblems} from "@/components/admin/operations/AppProblems";
 import {FailedJobs} from "@/components/admin/operations/FailedJobs";
 import {WorkspaceSearch} from "@/components/admin/operations/WorkspaceSearch";
 import {focusRing} from "@/components/store/StoreFormFields";
-import {withoutAdminPrefix} from "@/config/adminSite";
+import {withoutSitePrefix} from "@/config/sites";
 import {useAdminAccess} from "@/context/AdminAccessContext";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import type {AdminPermission} from "@/types/adminAccess";
@@ -144,7 +144,7 @@ export function AdminOperationsView() {
                       return (
                         <li key={item.type}>
                           {!known || can(known.permission)
-                            ? <Link href={withoutAdminPrefix(item.href)} className={`flex items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-slate-50 ${focusRing}`}>{row}<ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-300" /></Link>
+                            ? <Link href={withoutSitePrefix(item.href)} className={`flex items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-slate-50 ${focusRing}`}>{row}<ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-300" /></Link>
                             : <div className="flex items-center gap-3 px-2 py-3">{row}</div>}
                         </li>
                       );

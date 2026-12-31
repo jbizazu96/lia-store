@@ -172,7 +172,7 @@ export default function EditProductPage({
 
             if (!storeId) {
               router.replace(
-                "/store/onboarding/owner"
+                "/onboarding/owner"
               );
 
               return;
@@ -556,7 +556,7 @@ async ({
     );
 
     router.push(
-      "/store/products"
+      "/products"
     );
   } catch (submitError) {
     console.error(
@@ -611,7 +611,7 @@ async ({
         showSuccess(`${wording.Item} archived.`);
 
         router.push(
-          "/store/products"
+          "/products"
         );
       } catch (deleteError) {
         console.error(
@@ -633,7 +633,7 @@ async ({
     return (
       <div className="mx-auto max-w-6xl rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center">
         <p className="text-slate-600">{error ?? `${wording.Item} not found.`}</p>
-        <Link href="/store/products" className="mt-5 inline-block rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white outline-none hover:bg-orange-700 focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2">
+        <Link href="/products" className="mt-5 inline-block rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white outline-none hover:bg-orange-700 focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2">
           Back to {wording.catalog.toLowerCase()}
         </Link>
       </div>
@@ -643,7 +643,7 @@ async ({
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <header>
-        <Link href="/store/products" className="inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 outline-none transition-colors hover:text-orange-700 focus-visible:ring-2 focus-visible:ring-orange-500">
+        <Link href="/products" className="inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 outline-none transition-colors hover:text-orange-700 focus-visible:ring-2 focus-visible:ring-orange-500">
           <ArrowLeft aria-hidden="true" className="h-4 w-4" /> All {wording.items}
         </Link>
         <div className="mt-3 flex items-start justify-between gap-4">
