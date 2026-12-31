@@ -1,15 +1,18 @@
 import {useEffect, useRef, type ComponentRef} from "react";
 import {Pressable, ScrollView, StyleSheet, View} from "react-native";
+import {Icon} from "@/components/Icon";
 import {Text} from "@/components/Text";
 import {colors, GUTTER} from "@/theme";
 
 export const SECTION_TABS = 46;
 
-/* The parts of a page, with a line under the one in view. */
-export function SectionTabs({titles, active, onPress}: {
+/* The parts of a page, with a line under the chosen one. */
+export function SectionTabs({titles, active, onPress, saleIndex}: {
   titles: string[];
   active: number;
   onPress: (index: number) => void;
+  /* The tab with what is on sale, which has a small picture. */
+  saleIndex?: number;
 }) {
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
   const places = useRef<number[]>([]);
@@ -37,7 +40,10 @@ export function SectionTabs({titles, active, onPress}: {
             onPress={() => onPress(index)}
             style={styles.tab}
           >
-            <Text style={[styles.title, chosen && styles.chosen]}>{title}</Text>
+            <View style={styles.words}>
+              {index === saleIndex ? <Icon name="tag" size={17} color={colors.primary}/> : null}
+              <Text style={[styles.title, (chosen || index === saleIndex) && styles.chosen]}>{title}</Text>
+            </View>
             <View style={[styles.line, chosen && styles.shown]}/>
           </Pressable>
         );
@@ -56,6 +62,7 @@ const styles = StyleSheet.create({
   },
   list: {gap: 22, paddingHorizontal: GUTTER},
   tab: {height: SECTION_TABS - 1, justifyContent: "center"},
+  words: {flexDirection: "row", alignItems: "center", gap: 5},
   title: {fontSize: 16, fontWeight: "600", color: colors.muted},
   chosen: {color: colors.primary},
   line: {

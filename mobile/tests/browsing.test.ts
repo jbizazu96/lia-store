@@ -320,9 +320,4 @@ describe("sales near the customer", () => {
     expect(card(onSale("1", "a", free)).offer).toBe("Buy 1, get 1 free");
     expect(card(onSale("1", "a", free), onSale("2", "a")).offer).toBe("On sale");
   });
-
-  it("come first on a restaurant's menu", () => {
-    expect(menuSections([], [onSale("a1", "a")])).toMatchObject([{title: "On sale", rail: true}]);
-    expect(menuSections([], [])).toEqual([]);
-  });
 });

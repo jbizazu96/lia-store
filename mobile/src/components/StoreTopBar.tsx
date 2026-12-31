@@ -18,18 +18,23 @@ interface StoreTopBarProps {
   solid: boolean;
   /* Adds search: a round button, then a field in place of the name. */
   search?: boolean;
-  /* Appears under the white bar. */
+  /* Appears under the white bar, with it or once `below` is true. */
   children?: ReactNode;
+  below?: boolean;
 }
 
 /* Back and save, floating over a store's banner. */
-export function StoreTopBar({storeId, storeName, solid, search, children}: StoreTopBarProps) {
+export function StoreTopBar({storeId, storeName, solid, search, children, below = solid}: StoreTopBarProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [shown] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.timing(shown, {toValue: solid ? 1 : 0, duration: 180, useNativeDriver: true}).start();
   }, [shown, solid]);
+  const [belowShown] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(belowShown, {toValue: below ? 1 : 0, duration: 180, useNativeDriver: true}).start();
+  }, [belowShown, below]);
   const openSearch = () => router.push({pathname: "/store/[storeId]/search", params: {storeId}});
   const bar = (
     <View pointerEvents="box-none" style={[styles.bar, {height: insets.top + STORE_BAR, paddingTop: insets.top}]}>
@@ -83,10 +88,10 @@ export function StoreTopBar({storeId, storeName, solid, search, children}: Store
     <>
       {bar}
       <Animated.View
-        pointerEvents={solid ? "auto" : "none"}
-        accessibilityElementsHidden={!solid}
-        importantForAccessibility={solid ? "auto" : "no-hide-descendants"}
-        style={[styles.below, {top: insets.top + STORE_BAR, opacity: shown}]}
+        pointerEvents={below ? "auto" : "none"}
+        accessibilityElementsHidden={!below}
+        importantForAccessibility={below ? "auto" : "no-hide-descendants"}
+        style={[styles.below, {top: insets.top + STORE_BAR, opacity: belowShown}]}
       >
         {children}
       </Animated.View>

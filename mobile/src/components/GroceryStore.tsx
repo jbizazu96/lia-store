@@ -3,13 +3,16 @@ import type {Product} from "@shared/types/product";
 import type {Store} from "@shared/types/store";
 import {useRouter} from "expo-router";
 import {useMemo, useState, type ReactElement} from "react";
-import {StyleSheet, View, type RefreshControlProps} from "react-native";
+import {StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type RefreshControlProps} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
-import {CategoryTiles} from "@/components/CategoryTiles";
+import {CATEGORY_PICTURE, CategoryTiles} from "@/components/CategoryTiles";
 import {ProductRail} from "@/components/ProductRail";
+import {SectionTabs} from "@/components/SectionTabs";
 import {StoreBanner, STORE_NAME_END} from "@/components/StoreBanner";
+import {StoreFilter} from "@/components/StoreFilter";
+import {StoreOrderType} from "@/components/StoreOrderType";
 import {StoreSearchBar} from "@/components/StoreSearchBar";
-import {StoreTopBar} from "@/components/StoreTopBar";
+import {STORE_BAR, StoreTopBar} from "@/components/StoreTopBar";
 import type {StoreCategory} from "@/services/catalog";
 import {colors} from "@/theme";
 import {homeCategories} from "@/utils/home";
@@ -23,15 +26,46 @@ interface GroceryStoreProps {
   refreshControl: ReactElement<RefreshControlProps>;
 }
 
-/* A grocery store: its banner on top, then its categories, and search floating below. */
+/*
+ * A grocery store: its banner on top, then its categories, and search floating
+ * below. Once the category icons have scrolled away, a line of tabs takes their
+ * place, which shows only one category without leaving the page.
+ */
 export function GroceryStore({store, categories, onSale, empty, refreshControl}: GroceryStoreProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [solid, setSolid] = useState(false);
+  const bottom = insets.bottom + 90;
+  /* Where the category pictures end. The line of tabs then covers their names. */
+  const [tilesEnd, setTilesEnd] = useState(Infinity);
+  const [tabs, setTabs] = useState(false);
+
+  const filters: {title: string; categoryId?: string}[] = [
+    {title: "All"},
+    ...(onSale.length ? [{title: "On sale"}] : []),
+    ...categories.map(({id, name}) => ({title: name, categoryId: id})),
+  ];
+  /* 0 is everything. */
+  const [chosen, setChosen] = useState(0);
+  const filter = chosen ? filters[chosen] : undefined;
+
+  function follow({nativeEvent}: NativeSyntheticEvent<NativeScrollEvent>) {
+    const {y} = nativeEvent.contentOffset;
+    setSolid(y > STORE_NAME_END);
+    setTabs(y + insets.top + STORE_BAR > tilesEnd);
+  }
+
   const tiles = useMemo(() => homeCategories([{store, categories}]), [store, categories]);
   return (
     <View style={styles.screen}>
-      <StoreTopBar storeId={store.id} storeName={store.name} solid={solid}/>
+      <StoreTopBar storeId={store.id} storeName={store.name} solid={solid} below={tabs}>
+        <SectionTabs
+          titles={filters.map(({title}) => title)}
+          active={chosen}
+          onPress={setChosen}
+          saleIndex={onSale.length ? 1 : undefined}
+        />
+      </StoreTopBar>
       <FlashList
         data={categories}
         keyExtractor={({id}) => id}
@@ -48,22 +82,27 @@ export function GroceryStore({store, categories, onSale, empty, refreshControl}:
             />
           </View>
         )}
-        contentContainerStyle={{paddingBottom: insets.bottom + 90}}
+        contentContainerStyle={{paddingBottom: bottom}}
         ListHeaderComponent={(
           <>
             <StoreBanner store={store}/>
+            <StoreOrderType store={store} small/>
             {tiles.length || onSale.length ? (
-              <View style={styles.tiles}>
+              <View
+                onLayout={({nativeEvent: {layout}}) => setTilesEnd(layout.y + CATEGORY_PICTURE)}
+                style={styles.tiles}
+              >
                 <CategoryTiles categories={tiles} saleStoreId={onSale.length ? store.id : undefined} icons/>
               </View>
             ) : null}
           </>
         )}
         ListEmptyComponent={empty}
-        onScroll={({nativeEvent}) => setSolid(nativeEvent.contentOffset.y > STORE_NAME_END)}
+        onScroll={follow}
         scrollEventThrottle={16}
         refreshControl={refreshControl}
       />
+      {filter ? <StoreFilter storeId={store.id} categoryId={filter.categoryId} bottom={bottom}/> : null}
       <StoreSearchBar storeId={store.id}/>
     </View>
   );

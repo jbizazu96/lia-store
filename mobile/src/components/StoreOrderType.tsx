@@ -10,8 +10,12 @@ import {colors, GUTTER} from "@/theme";
 
 const NO_PICKUP = "Not offered";
 
-/* Delivery or pickup from a restaurant, each with its time. The cart keeps the choice. */
-export function StoreOrderType({store}: {store: Store}) {
+/* Delivery or pickup from a store, each with its time. The cart keeps the choice. */
+export function StoreOrderType({store, small}: {
+  store: Store;
+  /* One line instead of two, for grocery stores. */
+  small?: boolean;
+}) {
   const {profile} = useAuth();
   const {setFulfillmentType} = useCart();
   const delivery = useMarketplace().deliveries.get(store.id);
@@ -27,7 +31,7 @@ export function StoreOrderType({store}: {store: Store}) {
     {
       value: "pickup",
       title: "Pickup",
-      time: store.pickupPreparationMinutes ? `${store.pickupPreparationMinutes} min` : "At the restaurant",
+      time: store.pickupPreparationMinutes ? `${store.pickupPreparationMinutes} min` : small ? "At the store" : "At the restaurant",
       problem: store.pickupEnabled ? problems.pickup : NO_PICKUP,
     },
   ];
@@ -48,12 +52,12 @@ export function StoreOrderType({store}: {store: Store}) {
               accessibilityState={{checked: chosen, disabled: Boolean(way.problem)}}
               disabled={Boolean(way.problem)}
               onPress={() => setFulfillmentType(way.value)}
-              style={[styles.option, chosen && styles.chosen]}
+              style={[styles.option, small && styles.smallOption, chosen && styles.chosen]}
             >
-              <Text style={[styles.title, chosen && styles.chosenTitle, way.problem ? styles.off : null]}>
+              <Text style={[styles.title, small && styles.smallTitle, chosen && styles.chosenTitle, way.problem ? styles.off : null]}>
                 {way.title}
               </Text>
-              <Text style={[styles.time, way.problem ? styles.off : null]} numberOfLines={1}>{detail}</Text>
+              <Text style={[styles.time, small && styles.smallTime, way.problem ? styles.off : null]} numberOfLines={1}>{detail}</Text>
             </Pressable>
           );
         })}
@@ -76,6 +80,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "transparent",
   },
+  smallOption: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 8,
+  },
+  smallTitle: {fontSize: 15, lineHeight: 20},
+  smallTime: {flexShrink: 1, fontSize: 13, lineHeight: 18},
   chosen: {backgroundColor: colors.surface, borderColor: colors.border},
   title: {fontSize: 16, lineHeight: 21, fontWeight: "700", color: colors.text},
   chosenTitle: {color: colors.primary},

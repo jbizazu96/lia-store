@@ -16,14 +16,16 @@ interface ProductGridProps {
   /* Only what is on sale today. */
   onSale?: boolean;
   emptyMessage: string;
+  /* Space for what floats at the bottom, if it isn't CartBar. */
+  bottom?: number;
 }
 
 /*
  * All products of a store that match, loading more while scrolling. Give it
  * a `key` that changes with the search, so each search starts fresh.
  */
-export function ProductGrid({storeId, categoryId, searchTerm, onSale, emptyMessage}: ProductGridProps) {
-  const space = useCartBarSpace();
+export function ProductGrid({storeId, categoryId, searchTerm, onSale, emptyMessage, bottom}: ProductGridProps) {
+  const cartBarSpace = useCartBarSpace();
   const [products, setProducts] = useState<Product[] | null>(null);
   const [failed, setFailed] = useState(false);
   const cursor = useRef<ProductCursor | null>(null);
@@ -70,7 +72,7 @@ export function ProductGrid({storeId, categoryId, searchTerm, onSale, emptyMessa
           {item.storeKind === "restaurant" ? <DishCard product={item}/> : <ProductCard product={item}/>}
         </View>
       )}
-      contentContainerStyle={{paddingHorizontal: 12, paddingTop: 10, paddingBottom: space}}
+      contentContainerStyle={{paddingHorizontal: 12, paddingTop: 10, paddingBottom: bottom ?? cartBarSpace}}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       onEndReached={() => { if (hasMore && !failed) void loadMore(); }}

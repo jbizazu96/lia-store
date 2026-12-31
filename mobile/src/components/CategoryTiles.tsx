@@ -8,6 +8,9 @@ import type {HomeCategory} from "@/utils/home";
 
 const TINTS = ["#e6f3dc", "#fdeccb", "#fbe3dd", "#fce0c8", "#dfe9f7"];
 
+/* The size of the pictures chosen in admin. */
+export const CATEGORY_PICTURE = 64;
+
 /* What people can shop for, across all stores or in one. */
 export function CategoryTiles({categories, saleStoreId, wrap, icons}: {
   categories: HomeCategory[];
@@ -69,7 +72,7 @@ const styles = StyleSheet.create({
   item: {width: 78, alignItems: "center", gap: 8},
   pressed: {opacity: 0.6},
   tile: {width: 78, height: 78, padding: 8, borderRadius: 24, overflow: "hidden"},
-  icon: {width: 64, height: 64},
+  icon: {width: CATEGORY_PICTURE, height: CATEGORY_PICTURE},
   sale: {alignItems: "center", justifyContent: "center", borderRadius: 32, backgroundColor: colors.bright},
   image: {flex: 1, mixBlendMode: "multiply"},
   name: {fontSize: 13, lineHeight: 16, fontWeight: "600", color: colors.text, textAlign: "center"},

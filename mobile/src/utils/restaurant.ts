@@ -14,11 +14,10 @@ export interface MenuSection {
 }
 
 /*
- * A restaurant's menu: what is on sale, what it features, what is ordered most, then its
- * categories. We only get a sample of a large category, and can't say what is
+ * A restaurant's menu: what it features, what is ordered most, then its categories. We only get a sample of a large category, and can't say what is
  * ordered most without seeing every dish, so that part is then left out.
  */
-export function menuSections(categories: StoreCategory[], onSale: Product[] = []): MenuSection[] {
+export function menuSections(categories: StoreCategory[]): MenuSection[] {
   const dishes = [...new Map(categories.flatMap(({products}) =>
     products.map((product) => [product.id, product] as const))).values()];
   const complete = categories.every(({products, productCount}) => products.length >= productCount);
@@ -28,7 +27,6 @@ export function menuSections(categories: StoreCategory[], onSale: Product[] = []
     .slice(0, MOST_ORDERED);
   const featured = dishes.filter((dish) => dish.featured);
   return [
-    ...(onSale.length ? [{id: "on-sale", title: "On sale", products: onSale, rail: true}] : []),
     ...(featured.length ? [{id: "featured", title: "Featured", products: featured}] : []),
     ...(complete && ordered.length > 1
       ? [{id: "most-ordered", title: "Most ordered", products: ordered, rail: true}]
