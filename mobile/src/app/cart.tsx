@@ -35,7 +35,8 @@ export default function CartScreen() {
   const check = useLoad(`cart check ${status}`, refresh);
   const checking = !check.data && !check.failed;
   const changes = check.data?.join("\n") ?? "";
-  const filled = status === "ready" && !checking && items.length > 0;
+  const open = status === "ready" || status === "signedOut";
+  const filled = open && !checking && items.length > 0;
   const askToClear = () => Alert.alert("Empty your cart?", undefined, [
     {text: "Cancel", style: "cancel"},
     {text: "Empty cart", style: "destructive", onPress: clear},
@@ -56,7 +57,7 @@ export default function CartScreen() {
           </Pressable>
         ) : null}
       />
-      {status !== "ready"
+      {!open
         ? <SignInPrompt message="Sign in to see your cart."/>
         : checking
           ? <PageState/>
@@ -67,6 +68,8 @@ export default function CartScreen() {
 
 function CartDetails({changes}: {changes: string}) {
   const router = useRouter();
+  /* Fees depend on the address, so a guest sees them at checkout. */
+  const guest = useAuth().status !== "ready";
   const {items, setQuantity} = useCart();
   const {store, storeGone, type, problems, subtotal, prices, quote, failed, reload} = useOrder();
   const delivery = type === "delivery";
@@ -80,7 +83,7 @@ function CartDetails({changes}: {changes: string}) {
         <>
           <Message text={storeGone ? "This store isn't available right now." : ""}/>
           <Button
-            title={missing ? `Add ${formatMoney(missing / 100)} to check out`
+            title={guest ? "Sign in to check out" : missing ? `Add ${formatMoney(missing / 100)} to check out`
               : total === null ? "Checkout" : `Checkout · ${formatMoney(total / 100)}`}
             disabled={storeGone || missing > 0}
             onPress={() => router.push("/checkout")}
@@ -132,6 +135,7 @@ function CartDetails({changes}: {changes: string}) {
         subtotal={subtotal}
         prices={prices}
         quote={quote}
+        guest={guest}
         failed={failed}
         reload={reload}
       />

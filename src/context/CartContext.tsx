@@ -2,7 +2,8 @@
 
 /*
   Cart context for managing cart state across the app.
-  ✅ Persistent cart stored in Firestore with 48-hour expiry.
+  Saved in the account for 48 hours. Before sign-in it stays in this browser
+  (services/cart/guestCart.ts) and joins the account's cart at sign-in.
 */
 
 import {lineTotal} from "@/services/product/lineTotal";
@@ -15,9 +16,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {useRouter} from "next/navigation";
 import {auth} from "@/lib/firebase";
-import {signInLink} from "@/services/auth/nextPage";
 import {
   onAuthStateChanged,
   type User,
@@ -28,6 +27,8 @@ import {
   repeatCompletedOrderInCart,
   type CartItem,
 } from "@/services/cart/cartService";
+import {forgetGuestCart, readGuestCart, saveGuestCart} from "@/services/cart/guestCart";
+import {joinCarts, replacedCartNotice} from "../../shared/cart/guestCart";
 import {customerStartupClientService} from "@/services/user/customerStartupClientService";
 import type {FulfillmentType} from "@/types/fulfillment";
 import {cartLineKey} from "@/types/cart";
@@ -73,7 +74,6 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({children}: {children: ReactNode}) {
-  const router = useRouter();
   const [items, setItems] = useState<CartItem[]>([]);
   const [fulfillmentType, setFulfillmentType] =
     useState<FulfillmentType>("delivery");
@@ -143,11 +143,14 @@ export function CartProvider({children}: {children: ReactNode}) {
             return;
           }
 
-          if (savedCart.items) {
-            setItems(savedCart.items);
-            setFulfillmentType(savedCart.fulfillmentType ?? "delivery");
-          } else {
-            setItems([]);
+          const cart = joinCarts(readGuestCart(), {
+            items: savedCart.items ?? [],
+            fulfillmentType: savedCart.fulfillmentType ?? "delivery",
+          });
+          setItems(cart.items);
+          setFulfillmentType(cart.fulfillmentType);
+          if (cart.replacedStore) {
+            showCartNotice(replacedCartNotice(cart.replacedStore, cart.items[0].storeName));
           }
 
           setIsCustomerCartSession(true);
@@ -179,7 +182,9 @@ export function CartProvider({children}: {children: ReactNode}) {
          * We do not delete the Firestore document. The same customer
          * can recover it after logging back in within 48 hours.
          */
-        setItems([]);
+        const guestCart = readGuestCart();
+        setItems(guestCart.items);
+        setFulfillmentType(guestCart.fulfillmentType);
         setIsLoading(false);
       }
       
@@ -189,7 +194,11 @@ export function CartProvider({children}: {children: ReactNode}) {
       active = false;
       unsubscribe();
     };
-  }, []);
+  }, [showCartNotice]);
+
+    useEffect(() => {
+      if (!currentUser && !isLoading) saveGuestCart({items, fulfillmentType});
+    }, [items, fulfillmentType, currentUser, isLoading]);
 
     useEffect(() => {
       /**
@@ -212,7 +221,7 @@ export function CartProvider({children}: {children: ReactNode}) {
           currentUser.uid,
           items,
           fulfillmentType,
-        ).catch((error: unknown) => {
+        ).then(forgetGuestCart).catch((error: unknown) => {
           console.error(
             "Unable to save cart:",
             error
@@ -222,7 +231,7 @@ export function CartProvider({children}: {children: ReactNode}) {
         // If cart is empty, clear it from Firestore
         void clearCartFromFirestore(
           currentUser.uid
-        ).catch((error: unknown) => {
+        ).then(forgetGuestCart).catch((error: unknown) => {
           console.error(
             "Unable to clear cart:",
             error
@@ -249,12 +258,6 @@ const addItem = async (
   added: boolean;
   existingStoreName?: string;
 }> => {
-  /* Looking around is open to everyone; a cart belongs to an account. */
-  if (!auth.currentUser) {
-    router.push(signInLink());
-    return {added: false};
-  }
-
   const existingStoreId =
     items[0]?.storeId ?? null;
 

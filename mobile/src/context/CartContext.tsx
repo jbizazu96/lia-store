@@ -1,15 +1,18 @@
+import {joinCarts, replacedCartNotice} from "@shared/cart/guestCart";
 import type {CartItem} from "@shared/types/cart";
 import type {FulfillmentType} from "@shared/types/fulfillment";
 import {createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from "react";
-import {AppState} from "react-native";
+import {Alert, AppState} from "react-native";
 import {useAuth} from "@/context/AuthContext";
 import {flushCart, saveCartSoon, type SavedCart} from "@/services/cart";
 import {getProduct} from "@/services/catalog";
+import {readGuestCart, saveGuestCart} from "@/services/guestCart";
 import {addLine, refreshCart, setLineQuantity, type NewCartLine} from "@/utils/cart";
 
 /*
- * The signed-in customer's cart. Changes show at once and are saved to the
- * server just after, so the cart survives closing the app.
+ * The customer's cart. Changes show at once and are saved to the account just
+ * after, so the cart survives closing the app. Before sign-in it is kept on
+ * the phone, and at sign-in it joins the account's cart.
  */
 interface Cart extends SavedCart {
   /* Replaces the cart if it holds another store's products. Ask first. */
@@ -24,22 +27,29 @@ interface Cart extends SavedCart {
 }
 
 interface State extends SavedCart {
+  /* Empty for a guest. */
   owner: string;
   /* False while it is exactly what the server gave us. */
   changed: boolean;
+  /* The store whose items made room for the ones added before signing in. */
+  replacedStore?: string;
 }
 
 const NO_ITEMS: CartItem[] = [];
 const CartContext = createContext<Cart | null>(null);
 
 export function CartProvider({children}: {children: ReactNode}) {
-  const {user, savedCart} = useAuth();
+  const {status, user, savedCart} = useAuth();
   const owner = user?.uid ?? "";
   const [state, setState] = useState<State | null>(null);
 
   /* Take the server's cart once per sign-in; after that ours is newer. */
   if (state && state.owner !== owner) setState(null);
-  else if (!state && owner && savedCart) setState({...savedCart, owner, changed: false});
+  else if (!state && status === "signedOut") setState({...readGuestCart(), owner, changed: false});
+  else if (!state && owner && savedCart) {
+    const guest = readGuestCart();
+    setState({...joinCarts(guest, savedCart), owner, changed: guest.items.length > 0});
+  }
 
   const items = state?.items ?? NO_ITEMS;
   const fulfillmentType = state?.fulfillmentType ?? "delivery";
@@ -47,8 +57,17 @@ export function CartProvider({children}: {children: ReactNode}) {
   useEffect(() => { latestItems.current = items; }, [items]);
 
   useEffect(() => {
-    if (state?.changed) saveCartSoon({items: state.items, fulfillmentType: state.fulfillmentType});
+    if (!state?.changed) return;
+    const cart = {items: state.items, fulfillmentType: state.fulfillmentType};
+    if (state.owner) saveCartSoon(cart);
+    else saveGuestCart(cart);
   }, [state]);
+
+  const replacedStore = state?.replacedStore;
+  useEffect(() => {
+    const storeName = latestItems.current[0]?.storeName;
+    if (replacedStore && storeName) Alert.alert("Your cart changed", replacedCartNotice(replacedStore, storeName));
+  }, [replacedStore]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", () => void flushCart());

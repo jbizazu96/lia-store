@@ -3,7 +3,8 @@ import type {CartItem} from "@shared/types/cart";
 import type {Product} from "@shared/types/product";
 import type {Store} from "@shared/types/store";
 
-const {callFunction} = vi.hoisted(() => ({callFunction: vi.fn()}));
+const {callFunction, forgetGuestCart} = vi.hoisted(() => ({callFunction: vi.fn(), forgetGuestCart: vi.fn()}));
+vi.mock("@/services/guestCart", () => ({forgetGuestCart}));
 vi.mock("@/lib/firebase", () => ({callFunction, db: {}}));
 vi.mock("@react-native-firebase/firestore", () => ({doc: vi.fn(), onSnapshot: vi.fn()}));
 
@@ -140,8 +141,12 @@ describe("saving a cart", () => {
   it("tries again after a failure, but not after sign-out", async () => {
     callFunction.mockRejectedValueOnce(new Error("offline"));
     saveCartSoon(cart(1));
+    forgetGuestCart.mockClear();
     await flushCart();
+    /* The phone keeps a guest's cart until the account has it. */
+    expect(forgetGuestCart).not.toHaveBeenCalled();
     await flushCart();
+    expect(forgetGuestCart).toHaveBeenCalledOnce();
     expect(callFunction).toHaveBeenCalledTimes(2);
     saveCartSoon(cart(3));
     dropUnsavedCart();

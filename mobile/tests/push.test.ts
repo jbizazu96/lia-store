@@ -19,6 +19,7 @@ vi.mock("@react-native-firebase/messaging", () => ({
   getMessaging: () => ({}),
 }));
 vi.mock("@react-native-firebase/auth", () => ({}));
+vi.mock("@/services/guestCart", () => ({forgetGuestCart: vi.fn()}));
 vi.mock("@/lib/firebase", () => ({
   auth: {},
   callFunction,

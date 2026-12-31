@@ -14,12 +14,14 @@ import {cartTotalCents, itemCount, savingsCents} from "@/utils/cart";
 const money = (cents: number) => formatMoney(cents / 100);
 
 /* What the order costs, line by line, in the cart and at checkout. Tap a fee to read what it is for. */
-export function CartSummary({items, type, subtotal, prices, quote, failed, reload, checkout}: {
+export function CartSummary({items, type, subtotal, prices, quote, guest, failed, reload, checkout}: {
   items: CartItem[];
   type: FulfillmentType;
   subtotal: number;
   prices: OrderPricing | null | undefined;
   quote: OrderQuote | null;
+  /* Not signed in: the fees aren't known yet. */
+  guest?: boolean;
   failed: boolean;
   reload: () => unknown;
   /* At checkout the tax and the tip are known too. */
@@ -72,6 +74,8 @@ export function CartSummary({items, type, subtotal, prices, quote, failed, reloa
             strong
           />
         </>
+      ) : guest ? (
+        <Text style={styles.text}>You will see the fees and the total before you pay.</Text>
       ) : failed ? (
         <TextLink title="We couldn't load the fees. Try again" onPress={() => void reload()}/>
       ) : <Text style={styles.text}>Loading the fees…</Text>}

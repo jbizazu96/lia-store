@@ -6,7 +6,7 @@ import {useCart} from "@/context/CartContext";
 import type {NewCartLine} from "@/utils/cart";
 
 /*
- * Puts something in the cart. Asks guests to sign in, and asks before
+ * Puts something in the cart. Guests can too: they sign in at checkout. Asks before
  * replacing a cart that holds another store's products.
  */
 export function useAddToCart() {
@@ -14,7 +14,8 @@ export function useAddToCart() {
   const {status} = useAuth();
   const cart = useCart();
   return (store: Pick<Store, "id">, line: NewCartLine, quantity: number, onAdded?: () => void) => {
-    if (status !== "ready") {
+    /* Signed in, but the account still needs something before it has a cart. */
+    if (status !== "ready" && status !== "signedOut") {
       router.push("/sign-in");
       return;
     }

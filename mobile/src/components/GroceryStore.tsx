@@ -52,8 +52,11 @@ export function GroceryStore({store, categories, onSale, empty, refreshControl}:
         ListHeaderComponent={(
           <>
             <StoreBanner store={store}/>
-            {tiles.length ? <View style={styles.tiles}><CategoryTiles categories={tiles} icons/></View> : null}
-            {onSale.length ? <View style={styles.category}><ProductRail title="On sale" products={onSale}/></View> : null}
+            {tiles.length || onSale.length ? (
+              <View style={styles.tiles}>
+                <CategoryTiles categories={tiles} saleStoreId={onSale.length ? store.id : undefined} icons/>
+              </View>
+            ) : null}
           </>
         )}
         ListEmptyComponent={empty}

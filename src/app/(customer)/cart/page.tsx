@@ -34,6 +34,8 @@ import {
   Info,
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
+import { useAuth } from "@/context/AuthContext";
+import { signInLink } from "@/services/auth/nextPage";
 import { cartLineKey } from "@/types/cart";
 import { CartLineChoices } from "@/components/customer/cart/CartLineChoices";
 import {
@@ -56,6 +58,8 @@ const FeeInfoSheet = dynamic(
 
 export default function CartPage() {
   const router = useRouter();
+  /* Fees depend on the address, so a guest sees them after signing in. */
+  const guest = !useAuth().user;
   const {
     items,
     itemCount,
@@ -105,10 +109,11 @@ export default function CartPage() {
       fulfillmentType,
     });
   const pickupZoneAllowed = applicablePricing?.pickupDecision?.allowed === true;
-  const pickupAvailabilityResolved =
+  const pickupAvailabilityResolved = !guest && (
     pickupZoneAllowed ||
     distanceMiles !== null ||
-    (applicablePricing !== null && deliveryError !== null);
+    (applicablePricing !== null && deliveryError !== null)
+  );
   const pickupLocationAllowed = isPickupLocationAllowed(
     defaultMarketplacePolicy,
     pickupZoneAllowed,
@@ -133,7 +138,7 @@ export default function CartPage() {
     )
   );
   const pickupOnly =
-    pickupAvailable && deliveryAvailabilityResolved && !deliveryLocationAllowed;
+    !guest && pickupAvailable && deliveryAvailabilityResolved && !deliveryLocationAllowed;
 
   /*
    * This is an early customer-facing check. The checkout callable repeats
@@ -190,7 +195,7 @@ export default function CartPage() {
       return;
     }
 
-    router.push("/checkout");
+    router.push(guest ? signInLink("/checkout") : "/checkout");
   };
 
   // Confirm remove item
@@ -506,6 +511,12 @@ export default function CartPage() {
               <span className="text-gray-500">Subtotal</span>
               <span className="text-gray-800">${subtotal.toFixed(2)}</span>
             </div>
+            {guest ? (
+              <p className="pb-2 text-sm text-gray-500">
+                Sign in or create an account to order. You will see the fees and the total before you pay.
+              </p>
+            ) : (
+            <>
             <div className="flex items-center justify-between gap-4 text-sm">
               {fulfillmentType === "pickup" ? (
                 <span className="text-gray-500">Pickup fee</span>
@@ -566,6 +577,8 @@ export default function CartPage() {
                 <span className="text-orange-600">${total.toFixed(2)}</span>
               </div>
             </div>
+            </>
+            )}
           </div>
 
           {storeError && (
@@ -576,7 +589,7 @@ export default function CartPage() {
             </div>
           )}
 
-          {deliveryError && (
+          {!guest && deliveryError && (
             <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-center text-sm text-amber-800">
               {deliveryError}
             </div>
@@ -596,8 +609,7 @@ export default function CartPage() {
             disabled={
               !isStoreOpen ||
               Boolean(storeError) ||
-              Boolean(deliveryError) ||
-              !meetsMinimumOrder
+              (!guest && (Boolean(deliveryError) || !meetsMinimumOrder))
             }
             className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-orange-500 to-orange-600 py-3 font-semibold text-white transition hover:from-orange-600 hover:to-orange-700 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
           >
@@ -607,6 +619,8 @@ export default function CartPage() {
               ? "Store Closed"
               : storeError
                 ? "Store Unavailable"
+                : guest
+                  ? "Sign in to check out"
                 : deliveryError
                   ? fulfillmentType === "pickup" ? "Pickup Unavailable" : "Delivery Unavailable"
                   : !meetsMinimumOrder
@@ -614,12 +628,12 @@ export default function CartPage() {
                     : "Proceed to Checkout"}
           </button>
 
-         {fulfillmentType === "delivery" && hasFreeDelivery && (
+         {!guest && fulfillmentType === "delivery" && hasFreeDelivery && (
             <p className="text-xs text-green-600 text-center mt-2">
               🎉 Free delivery applied!
             </p>
           )}
-          {fulfillmentType === "delivery" && !hasFreeDelivery &&
+          {!guest && fulfillmentType === "delivery" && !hasFreeDelivery &&
              amountUntilFreeDelivery > 0 && (
           <p className="text-xs text-gray-400 text-center mt-2">
             Add $

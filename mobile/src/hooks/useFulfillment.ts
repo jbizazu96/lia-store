@@ -23,7 +23,8 @@ export function useFulfillment(store: Store | undefined) {
   const prices = pricing.data;
   const problems: Record<FulfillmentType, string> = {
     delivery: prices ? fulfillmentProblem("delivery", prices) : "",
-    pickup: prices ? fulfillmentProblem("pickup", prices) : "",
+    pickup: prices ? fulfillmentProblem("pickup", prices)
+      : !user && store && !store.pickupEnabled ? "This store doesn't offer pickup." : "",
   };
   /* Use the only way that works, unless neither does. */
   const other = fulfillmentType === "delivery" ? "pickup" : "delivery";

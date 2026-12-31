@@ -1,6 +1,7 @@
 import type {CartItem} from "@shared/types/cart";
 import type {FulfillmentType} from "@shared/types/fulfillment";
 import {callFunction} from "@/lib/firebase";
+import {forgetGuestCart} from "@/services/guestCart";
 
 export interface SavedCart {
   items: CartItem[];
@@ -30,6 +31,7 @@ export function flushCart(): Promise<void> {
     try {
       if (cart.items.length) await callFunction("saveCustomerCart", cart);
       else await callFunction("clearCustomerCart");
+      forgetGuestCart();
     } catch (error) {
       console.warn("Unable to save the cart", error);
       /* Tried again on the next change or when the app is left or reopened. */

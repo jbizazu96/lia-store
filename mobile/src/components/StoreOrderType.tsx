@@ -1,6 +1,5 @@
 import type {FulfillmentType} from "@shared/types/fulfillment";
 import type {Store} from "@shared/types/store";
-import {useRouter} from "expo-router";
 import {Pressable, StyleSheet, View} from "react-native";
 import {Text} from "@/components/Text";
 import {useAuth} from "@/context/AuthContext";
@@ -13,8 +12,7 @@ const NO_PICKUP = "Not offered";
 
 /* Delivery or pickup from a restaurant, each with its time. The cart keeps the choice. */
 export function StoreOrderType({store}: {store: Store}) {
-  const router = useRouter();
-  const {status, profile} = useAuth();
+  const {profile} = useAuth();
   const {setFulfillmentType} = useCart();
   const delivery = useMarketplace().deliveries.get(store.id);
   /* With an address, wait for the store list's distance: asking Google again costs money. */
@@ -36,12 +34,6 @@ export function StoreOrderType({store}: {store: Store}) {
   /* "Not offered" already says it all. */
   const problem = ways.find((way) => way.problem && way.problem !== NO_PICKUP)?.problem;
 
-  function choose(value: FulfillmentType) {
-    /* Guests have no cart to keep the choice in. */
-    if (status === "ready") setFulfillmentType(value);
-    else router.push("/sign-in");
-  }
-
   return (
     <View style={styles.box}>
       <View accessibilityRole="radiogroup" style={styles.row}>
@@ -55,7 +47,7 @@ export function StoreOrderType({store}: {store: Store}) {
               accessibilityLabel={`${way.title}, ${detail}`}
               accessibilityState={{checked: chosen, disabled: Boolean(way.problem)}}
               disabled={Boolean(way.problem)}
-              onPress={() => choose(way.value)}
+              onPress={() => setFulfillmentType(way.value)}
               style={[styles.option, chosen && styles.chosen]}
             >
               <Text style={[styles.title, chosen && styles.chosenTitle, way.problem ? styles.off : null]}>

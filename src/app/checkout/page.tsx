@@ -207,6 +207,7 @@ export default function CheckoutPage() {
     clearCart,
     fulfillmentType,
     setFulfillmentType,
+    isLoading: cartLoading,
   } = useCart();
 
   const storeId =
@@ -590,6 +591,7 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (
+      !cartLoading &&
       items.length === 0 &&
       checkoutStep === "review"
     ) {
@@ -598,6 +600,7 @@ export default function CheckoutPage() {
       );
     }
   }, [
+    cartLoading,
     checkoutStep,
     items.length,
     router,
@@ -1101,7 +1104,7 @@ const handleViewOrder =
     return null;
   }
 
-  if (checkoutLoading || addressLoading) {
+  if (checkoutLoading || addressLoading || cartLoading) {
     return <BrandedLoader message="Preparing checkout" />;
   }
 

@@ -12,6 +12,7 @@ const {callFunction, authApi} = vi.hoisted(() => ({
 
 vi.mock("@react-native-firebase/auth", () => authApi);
 vi.mock("@/services/push", () => ({deactivatePush: vi.fn()}));
+vi.mock("@/services/guestCart", () => ({forgetGuestCart: vi.fn()}));
 vi.mock("@/lib/firebase", () => ({
   auth: {},
   callFunction,

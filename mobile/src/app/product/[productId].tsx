@@ -29,7 +29,6 @@ import {QuantityStepper} from "@/components/QuantityStepper";
 import {StoreRow} from "@/components/StoreRow";
 import {Text} from "@/components/Text";
 import {TopBar} from "@/components/TopBar";
-import {useAuth} from "@/context/AuthContext";
 import {useMarketplace} from "@/context/MarketplaceContext";
 import {useAddToCart} from "@/hooks/useAddToCart";
 import {useLoad} from "@/hooks/useLoad";
@@ -63,7 +62,6 @@ function stockLabel(product: Product, soldOut: boolean): string {
 
 function ProductDetails({product, store}: {product: Product; store: Store}) {
   const router = useRouter();
-  const {status} = useAuth();
   const delivery = useMarketplace().deliveries.get(store.id);
   const add = useAddToCart();
   const groups = product.storeKind === "restaurant" ? product.optionGroups ?? [] : [];
@@ -115,7 +113,7 @@ function ProductDetails({product, store}: {product: Product; store: Store}) {
                   ? stock
                   : missing.length
                     ? `Choose: ${missing[0].name}`
-                    : status === "ready" ? `Add · ${formatMoney(lineTotal(line))}` : "Sign in to order"}
+                    : `Add · ${formatMoney(lineTotal(line))}`}
                 onPress={addToCart}
               />
             </View>

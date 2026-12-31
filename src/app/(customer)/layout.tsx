@@ -13,8 +13,8 @@ import {CustomerPushPermissionPrompt} from "@/components/customer/CustomerPushPe
 import {CustomerTermsGate} from "@/components/customer/legal/CustomerTermsGate";
 import {BrandedLoader} from "@/components/ui/BrandedLoader";
 
-/* Anyone can look at these. Ordering, and every other page here, needs an account. */
-const OPEN_PAGES = /^\/(home|search|store|product)(\/|$)/;
+/* Anyone can look at these and fill a cart. Checkout, and every other page here, needs an account. */
+const OPEN_PAGES = /^\/(home|search|store|product|cart)(\/|$)/;
 
 export default function CustomerLayout({
   children,
