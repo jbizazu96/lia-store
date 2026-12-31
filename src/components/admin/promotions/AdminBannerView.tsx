@@ -17,7 +17,7 @@ import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClient
 import {formatCents} from "@/utils/adminPrices";
 import {bannerStatus, type BannerDraft} from "@/utils/homeBanners";
 
-const LIST_HREF = "/promotions";
+const LIST_HREF = "/promotions/cards";
 const SAVED_MESSAGE = {
   live: "Saved. Customers see it in the app now.",
   scheduled: "Saved. It will show on its start date, without a notification.",
@@ -78,7 +78,7 @@ export function AdminBannerView({bannerId}: {bannerId: string | null}) {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <Link href={LIST_HREF} className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 ${focusRing}`}>
-        <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Home promotions
+        <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Promotion cards
       </Link>
       {ready && (
         <>

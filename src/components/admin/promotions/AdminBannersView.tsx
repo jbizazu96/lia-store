@@ -3,7 +3,7 @@
 import {useRef, useState} from "react";
 import Link from "next/link";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
-import {ArrowDown, ArrowUp, ChevronRight, Megaphone, Percent, Plus, Store} from "lucide-react";
+import {ArrowDown, ArrowLeft, ArrowUp, ChevronRight, Megaphone, Plus} from "lucide-react";
 import {BANNER_STATUS, bannerBackground, BannerPicture, BannerStatusBadge} from "@/components/admin/promotions/BannerParts";
 import {PromotionLayoutCard} from "@/components/admin/promotions/PromotionLayoutCard";
 import {focusRing} from "@/components/store/StoreFormFields";
@@ -52,36 +52,16 @@ export function AdminBannersView() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
+      <Link href="/promotions" className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 ${focusRing}`}>
+        <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Home promotions
+      </Link>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Home promotions</h1>
-          <p className="mt-1 text-sm text-slate-500">What customers see on the app’s Home page</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Promotion cards</h1>
+          <p className="mt-1 text-sm text-slate-500">Colorful cards on Home, in this order. They start below “Stores near you”.</p>
         </div>
-        {writable && <Link href={`${pathname}/new`} className={`inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-700 ${focusRing}`}><Plus aria-hidden="true" className="h-4 w-4" /> Add promotion</Link>}
+        {writable && <Link href="/promotions/new" className={`inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-700 ${focusRing}`}><Plus aria-hidden="true" className="h-4 w-4" /> Add promotion</Link>}
       </header>
-
-      <Link href={`${pathname}/top-card`} className={`group flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 transition-colors hover:bg-slate-50 sm:gap-4 sm:p-5 ${focusRing}`}>
-        <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><Store className="h-5 w-5" /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-slate-900">Stores on the top card</span>
-          <span className="mt-0.5 block text-sm text-slate-600">Choose the stores, their dates and the speed of the big orange card</span>
-        </span>
-        <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-300 group-hover:text-slate-500" />
-      </Link>
-
-      <Link href={`${pathname}/stores`} className={`group flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 transition-colors hover:bg-slate-50 sm:gap-4 sm:p-5 ${focusRing}`}>
-        <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><Percent className="h-5 w-5" /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-slate-900">Store sales</span>
-          <span className="mt-0.5 block text-sm text-slate-600">See what stores put on sale, and turn one off</span>
-        </span>
-        <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-300 group-hover:text-slate-500" />
-      </Link>
-
-      <div>
-        <h2 className="text-lg font-semibold text-slate-900">Promotions</h2>
-        <p className="mt-0.5 text-sm text-slate-500">Colorful cards on Home, in this order. They start below “Stores near you”.</p>
-      </div>
 
       {loaded && (
         <PromotionLayoutCard
@@ -122,7 +102,7 @@ export function AdminBannersView() {
               const status = statusOf(banner);
               return (
                 <li key={banner.id} className="flex items-center">
-                  <Link href={`${pathname}/${banner.id}`} className="group flex min-w-0 flex-1 items-center gap-3 py-4 pl-4 pr-3 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500 sm:gap-4 sm:pl-5">
+                  <Link href={`/promotions/${banner.id}`} className="group flex min-w-0 flex-1 items-center gap-3 py-4 pl-4 pr-3 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500 sm:gap-4 sm:pl-5">
                     <span aria-hidden="true" style={bannerBackground(banner.theme)} className="flex h-11 w-11 shrink-0 items-center justify-center self-start rounded-xl"><BannerPicture picture={banner.picture} className="h-8 w-8" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
