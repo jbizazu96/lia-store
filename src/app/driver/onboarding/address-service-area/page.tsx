@@ -1,6 +1,5 @@
-import { DriverOnboardingStep } from "@/components/driver/onboarding/DriverOnboardingStep";
+import {AddressStep} from "@/components/driver/onboarding/AddressStep";
 
-/* Driver onboarding step two: verified home address and service area. */
-export default function DriverAddressServiceAreaPage() {
-  return <DriverOnboardingStep step="address-service-area" />;
+export default function DriverAddressStepPage() {
+  return <AddressStep />;
 }

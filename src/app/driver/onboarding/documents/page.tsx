@@ -1,6 +1,5 @@
-import { DriverOnboardingStep } from "@/components/driver/onboarding/DriverOnboardingStep";
+import {DocumentsStep} from "@/components/driver/onboarding/DocumentsStep";
 
-/* Driver onboarding step four: license, insurance, and registration. */
-export default function DriverDocumentsPage() {
-  return <DriverOnboardingStep step="documents" />;
+export default function DriverDocumentsStepPage() {
+  return <DocumentsStep />;
 }

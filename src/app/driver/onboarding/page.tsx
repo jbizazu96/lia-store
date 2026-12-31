@@ -1,11 +1,5 @@
-import { redirect } from "next/navigation";
+import {ApplicationChecklist} from "@/components/driver/onboarding/ApplicationChecklist";
 
-/*
-  Driver Onboarding Entry Page.
-
-  The first usable driver onboarding route is personal information. Keeping
-  this redirect makes /driver/onboarding a safe route for future links.
-*/
-export default function DriverOnboardingPage() {
-  redirect("/onboarding/personal-information");
+export default function DriverApplicationPage() {
+  return <ApplicationChecklist />;
 }

@@ -130,6 +130,9 @@ export interface DriverOnboardingDraft {
   status: DriverApplicationStatus;
   availabilityStatus: DriverAvailabilityStatus;
   submittedAt: Timestamp | null;
+  /** Why LIA sent the application back. */
+  reviewReason: string | null;
+  suspensionReason: string | null;
   firstName: string;
   middleName: string;
   lastName: string;

@@ -17,12 +17,16 @@ export function startDriverPage(pathname: string): void {
   const [, page, step] = pathname.split("/");
   if (page === "onboarding") {
     quietly([driverOnboardingService.getDraft()]);
-    if (step === "agreement" || step === "stripe") wakeFunction("getDriverStripeAccountStatus", AWAKE_MS);
+    if (step === "stripe") wakeFunction("getDriverStripeAccountStatus", AWAKE_MS);
     return;
   }
   const requests: Promise<unknown>[] = [];
-  if (!page || page === "pending-approval") requests.push(workspace.getEntry());
-  if (page !== "pending-approval") requests.push(workspace.getSummary());
+  if (page === "pending-approval") {
+    quietly([driverOnboardingService.getDraft()]);
+    return;
+  }
+  if (!page) requests.push(workspace.getEntry());
+  requests.push(workspace.getSummary());
   if (page === "dashboard") requests.push(workspace.getPayments());
   if (page === "payments") requests.push(workspace.getEarnings());
   quietly(requests);
@@ -34,6 +38,8 @@ const NEXT_ON_PAGE: Record<string, string[]> = {
   "/settings/bank": ["getDriverStripeAccountStatus"],
   "/settings/details": ["prepareDriverImageUpload"],
   "/documents": ["prepareDriverImageUpload"],
+  "/onboarding/agreement": ["getDriverStripeAccountStatus"],
+  "/onboarding/stripe": ["getDriverStripeAccountStatus"],
 };
 
 /** Runs on every page a driver opens: wakes what they may use next on it. */

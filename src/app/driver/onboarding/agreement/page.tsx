@@ -1,6 +1,5 @@
-import { DriverOnboardingStep } from "@/components/driver/onboarding/DriverOnboardingStep";
+import {AgreementStep} from "@/components/driver/onboarding/AgreementStep";
 
-/* Driver onboarding step five: earnings explanation and agreements. */
 export default function DriverAgreementPage() {
-  return <DriverOnboardingStep step="agreement" />;
+  return <AgreementStep />;
 }

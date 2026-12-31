@@ -34,7 +34,7 @@ function DriverPageContent() {
     driverWorkspaceClientService.getEntry()
       .then((entry) => {
         if (!entry.hasApplication || !entry.onboardingCompleted) {
-          router.replace(`/onboarding/${entry.onboardingStep}`);
+          router.replace("/onboarding");
         } else if (!entry.isApproved) {
           router.replace("/pending-approval");
         } else {

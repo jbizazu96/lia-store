@@ -2,40 +2,14 @@
 
 import {useRef, useState, type FormEvent, type ReactNode} from "react";
 import {Camera} from "lucide-react";
+import {StateField, TextField} from "@/components/driver/DriverFields";
 import {FormCard, FormField, focusRing, inputClass} from "@/components/store/StoreFormFields";
-import {UsStateSelect} from "@/components/ui/UsStateSelect";
 import {useSuccessToast} from "@/context/SuccessToastContext";
 import {useSaveDriverProfile} from "@/hooks/useSaveDriverProfile";
 import {auth} from "@/lib/firebase";
 import {driverImageService} from "@/services/driver/driverImageService";
 import type {DriverProfile} from "@/types/driverWorkspace";
 import {formatPhoneNumber} from "@/utils/phone";
-
-interface TextFieldProps {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  optional?: boolean;
-  hint?: string;
-  input?: React.InputHTMLAttributes<HTMLInputElement>;
-}
-
-function TextField({id, label, value, onChange, optional, hint, input}: TextFieldProps) {
-  return (
-    <FormField id={id} label={label} optional={optional} hint={hint}>
-      {(control) => <input {...control} {...input} required={!optional} value={value} onChange={(event) => onChange(event.target.value)} className={inputClass} />}
-    </FormField>
-  );
-}
-
-function StateField({id, label, value, onChange}: {id: string; label: string; value: string; onChange: (value: string) => void}) {
-  return (
-    <FormField id={id} label={label}>
-      {(control) => <UsStateSelect {...control} required value={value} onChange={onChange} className={inputClass} />}
-    </FormField>
-  );
-}
 
 function SaveForm({saving, error, onSave, children}: {saving: boolean; error: string; onSave: () => void; children: ReactNode}) {
   const submit = (event: FormEvent) => {

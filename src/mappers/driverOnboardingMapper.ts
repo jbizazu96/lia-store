@@ -106,6 +106,8 @@ export function mapDriverOnboardingDraft(
       ? availabilityStatus
       : "offline",
     submittedAt: data?.submittedAt ?? null,
+    reviewReason: data?.applicationReview?.reason || null,
+    suspensionReason: data?.suspension?.reason || null,
     firstName: data?.firstName ?? "",
     middleName: data?.middleName ?? "",
     lastName: data?.lastName ?? "",

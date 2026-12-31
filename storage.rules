@@ -57,11 +57,13 @@ service firebase.storage {
         request.auth.token.storeUploadStoreId == storeId;
     }
 
+    /*
+     * A driver's record has the same id as their account. No Firestore
+     * lookup: LIA's database is not the "(default)" one, the only one
+     * Storage rules can read.
+     */
     function ownsDriver(driverId) {
-      return signedIn() &&
-        firestore.get(
-          /databases/(default)/documents/drivers/$(driverId)
-        ).data.ownerUid == request.auth.uid;
+      return signedIn() && request.auth.uid == driverId;
     }
 
     function isSupportedDriverImage() {
@@ -220,8 +222,16 @@ service firebase.storage {
     match /drivers/{driverId}/images/originals/{imageField}/{fileName} {
       allow read: if ownsDriver(driverId);
 
-      /* Browser validation is not a security boundary. */
-      allow write: if ownsDriver(driverId) && isSupportedDriverImage();
+      /*
+       * prepareDriverImageUpload checks the account, and processDriverImage
+       * uses a photo only when its path is the one reserved for that driver.
+       */
+      allow create: if ownsDriver(driverId) && isSupportedDriverImage() &&
+        request.resource.metadata.driverId == driverId &&
+        request.resource.metadata.imageField == imageField &&
+        request.resource.metadata.processingType == "driver-image-original" &&
+        fileName.matches(request.resource.metadata.uploadId + "\\.(jpg|jpeg|png|webp|avif|heic|heif)");
+      allow update, delete: if false;
     }
 
     match /drivers/{driverId}/images/optimized/{imageField}/{fileName} {

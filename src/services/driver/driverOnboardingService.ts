@@ -16,7 +16,7 @@ import { functions } from "@/lib/firebase";
 import {loadStoreData} from "@/services/store/storeData";
 import { mapDriverOnboardingDraft } from "@/mappers/driverOnboardingMapper";
 import { driverImageService, type DriverImageField } from "./driverImageService";
-import type { DeliveryMethod, DriverAddress, DriverOnboardingDraft, DriverOnboardingStep, DriverVehicle } from "@/types/driverOnboarding";
+import type { DeliveryMethod, DriverAddress, DriverOnboardingDraft, DriverVehicle } from "@/types/driverOnboarding";
 
 async function callDraft(name: string, data?: unknown): Promise<DriverOnboardingDraft> {
   const result = await httpsCallable<unknown, Record<string, unknown>>(functions, name)(data);
@@ -44,13 +44,12 @@ export const driverOnboardingService = {
     return callDraft("saveDriverVehicleInformation", { deliveryMethod, vehicle });
   },
 
-  async saveDocuments(_driverId: string, input: { issuingState: string; licenseExpirationDate: string; insuranceProvider: string; insuranceExpirationDate: string; registrationExpirationDate: string; files: Partial<Record<DriverImageField, File | null>> }) {
-    const draft = await this.getDraft();
+  async saveDocuments(driverId: string, input: { issuingState: string; licenseExpirationDate: string; insuranceProvider: string; insuranceExpirationDate: string; registrationExpirationDate: string; files: Partial<Record<DriverImageField, File | null>> }) {
     const uploaded = (await Promise.all(
       (Object.entries(input.files) as [DriverImageField, File | null][])
         .filter(([, file]) => file)
         .map(async ([field, file]) => {
-          await driverImageService.uploadOriginalImage({ driverId: draft.driverId, field, file: file as File });
+          await driverImageService.uploadOriginalImage({ driverId, field, file: file as File });
           return field;
         })
     )).reduce<Record<string, boolean>>((result, field) => ({ ...result, [field]: true }), {});
@@ -61,10 +60,7 @@ export const driverOnboardingService = {
     return callDraft("saveDriverAgreement", input);
   },
 
-  async complete(driverId: string) {
-    void driverId;
+  async complete() {
     await httpsCallable(functions, "completeDriverOnboarding")();
   },
-
-  pathFor(step: DriverOnboardingStep) { return `/onboarding/${step}`; },
 };

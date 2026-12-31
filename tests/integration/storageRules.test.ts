@@ -266,3 +266,28 @@ describe("customer refund evidence rules", () => {
     await assertFails(photo.delete());
   });
 });
+
+describe("driver photo rules", () => {
+  const path = (driverId = "driver-1", field = "drivers-license-front") => `drivers/${driverId}/images/originals/${field}/upload-1.jpg`;
+  const metadata = (overrides: Record<string, string> = {}) => ({
+    contentType: "image/jpeg",
+    customMetadata: {driverId: "driver-1", imageId: "upload-1", uploadId: "upload-1", imageField: "drivers-license-front", processingType: "driver-image-original", ...overrides},
+  });
+  const storageOf = (uid: string) => testEnv.authenticatedContext(uid).storage();
+
+  it("accepts a driver's own photo without looking in Firestore", async () => {
+    await assertSucceeds(storageOf("driver-1").ref(path()).put(SMALL_IMAGE, metadata()));
+  });
+
+  it("refuses other accounts, other names, other files and a second try over the first", async () => {
+    await assertFails(testEnv.unauthenticatedContext().storage().ref(path()).put(SMALL_IMAGE, metadata()));
+    await assertFails(storageOf("driver-2").ref(path()).put(SMALL_IMAGE, metadata()));
+    await assertFails(storageOf("driver-1").ref(path("driver-1", "vehicle-insurance")).put(SMALL_IMAGE, metadata()));
+    await assertFails(storageOf("driver-1").ref(path()).put(SMALL_IMAGE, metadata({uploadId: "upload-2"})));
+    await assertFails(storageOf("driver-1").ref(path()).put(SMALL_IMAGE, {...metadata(), contentType: "application/pdf"}));
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.storage().ref("drivers/driver-1/images/optimized/drivers-license-front/photo.webp").put(SMALL_IMAGE);
+    });
+    await assertFails(storageOf("driver-2").ref("drivers/driver-1/images/optimized/drivers-license-front/photo.webp").getDownloadURL());
+  });
+});

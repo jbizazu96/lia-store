@@ -1,6 +1,5 @@
-import { DriverOnboardingStep } from "@/components/driver/onboarding/DriverOnboardingStep";
+import {BankStep} from "@/components/driver/onboarding/BankStep";
 
-/* Driver onboarding step six: Stripe-hosted payout onboarding. */
-export default function DriverStripeOnboardingPage() {
-  return <DriverOnboardingStep step="stripe" />;
+export default function DriverBankStepPage() {
+  return <BankStep />;
 }

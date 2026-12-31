@@ -24,7 +24,7 @@ it.each([
   ["/", ["getDriverWorkspaceEntry", "getDriverWorkspaceSummary"]],
   ["/dashboard", ["getDriverWorkspaceSummary", "getDriverWorkspacePayments"]],
   ["/payments", ["getDriverWorkspaceSummary", "getDriverWorkspaceEarnings"]],
-  ["/pending-approval", ["getDriverWorkspaceEntry"]],
+  ["/pending-approval", ["getDriverOnboardingDraft"]],
   ["/onboarding/documents", ["getDriverOnboardingDraft"]],
 ])("asks early for what %s shows", async (pathname, expected) => {
   startDriverPage(pathname);

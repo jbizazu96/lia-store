@@ -1,6 +1,5 @@
-import { DriverOnboardingStep } from "@/components/driver/onboarding/DriverOnboardingStep";
+import {PersonalStep} from "@/components/driver/onboarding/PersonalStep";
 
-/* Driver onboarding step one: personal identity and contact information. */
-export default function DriverPersonalInformationPage() {
-  return <DriverOnboardingStep step="personal-information" />;
+export default function DriverPersonalPage() {
+  return <PersonalStep />;
 }

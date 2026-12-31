@@ -1,6 +1,5 @@
-import { DriverOnboardingStep } from "@/components/driver/onboarding/DriverOnboardingStep";
+import {VehicleStep} from "@/components/driver/onboarding/VehicleStep";
 
-/* Driver onboarding step three: delivery method and vehicle information. */
-export default function DriverVehicleInformationPage() {
-  return <DriverOnboardingStep step="vehicle-information" />;
+export default function DriverVehiclePage() {
+  return <VehicleStep />;
 }
