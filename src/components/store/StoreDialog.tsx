@@ -1,6 +1,7 @@
 "use client";
 
-import {useEffect, useId, useRef, type ReactNode} from "react";
+import {useId, useRef, type ReactNode} from "react";
+import {useDialogKeys} from "@/hooks/useDialogKeys";
 
 interface StoreDialogProps {
   title: string;
@@ -16,24 +17,7 @@ interface StoreDialogProps {
 export function StoreDialog({title, icon, children, actions, onClose, closeOnOutsideTap = true}: StoreDialogProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-  const close = useRef(onClose);
-
-  useEffect(() => {
-    close.current = onClose;
-  }, [onClose]);
-
-  useEffect(() => {
-    const previous = document.activeElement;
-    if (!panelRef.current?.contains(previous)) panelRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close.current();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      if (previous instanceof HTMLElement) previous.focus();
-    };
-  }, []);
+  useDialogKeys(panelRef, onClose);
 
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4 print:hidden" onClick={closeOnOutsideTap ? onClose : undefined}>

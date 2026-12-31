@@ -17,6 +17,7 @@ function Detail({icon: Icon, label, children}: {icon: LucideIcon; label: string;
 export function CustomerInfo({order, business}: {order: Order; business: string}) {
   const {customer} = order;
   const isPickup = order.fulfillmentType === "pickup";
+  const driver = order.delivery?.driverName || order.shipday?.driverName;
   const note = isPickup ? order.pickup?.customerInstructions : order.delivery?.instructions;
 
   return (
@@ -38,7 +39,7 @@ export function CustomerInfo({order, business}: {order: Order; business: string}
           ? <Detail icon={ShoppingBag} label="Pickup">Customer collects at the {business}</Detail>
           : customer.address && <Detail icon={MapPin} label="Delivery address">{customer.address}</Detail>}
         {note && <Detail icon={MessageSquareText} label={isPickup ? "Customer note" : "Delivery instructions"}>{note}</Detail>}
-        {!isPickup && order.shipday?.driverName && <Detail icon={Truck} label="Driver">{order.shipday.driverName}</Detail>}
+        {!isPickup && driver && <Detail icon={Truck} label="Driver">{driver}</Detail>}
       </dl>
     </section>
   );

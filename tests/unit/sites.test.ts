@@ -120,6 +120,7 @@ describe("the page after signing in", () => {
     expect(after("?next=%2Fstore%2Fabc%3Fdistance%3D2")).toBe("/store/abc?distance=2");
     expect(signInLink("/store/abc?distance=2")).toBe("/login?next=%2Fstore%2Fabc%3Fdistance%3D2");
     expect(after("")).toBe("/home");
+    expect(pageAfterSignIn({origin: STORE, search: ""}, "/")).toBe("/");
   });
 
   it("is never on another website", () => {

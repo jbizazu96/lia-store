@@ -147,6 +147,15 @@ A store puts its own products on sale at `/promotions` on the store site and pay
 - Home shows one card per store (`SaleCard`), which opens `/store/[storeId]/sale`. The preview's `onSale` stops at 20 products; `getCustomerStoreProducts` with `onSale: true` gives all of them in pages.
 - Product promotions with an id like "promotion-…" are from before; a new sale takes their place.
 
+## Order ticket
+
+"Print ticket" on a store's order prints the paper for the bag (`OrderTicket`, `PrintTicketDialog` in `src/components/store/orders`; the design is the owner's mockup): 80 mm, 58 mm or Letter, remembered on the device.
+- Never put prices, the address, a phone number or the full last name on it. Black and white only, because receipt printers have no gray.
+- While the print window is open, only `[data-print-ticket]` prints. A receipt is one page as long as the ticket, measured on the screen.
+- Its QR code is for the customer (the owner's choice, 2026-12-31). It opens `/o/<order id>` on the customer site, which says nothing about the order and leads to `/orders/<id>`, where they sign in. Printed tickets keep that address, so it must always work. It is set in `src/config/customerApp.ts` and moves to liaeats.app once the owner has it.
+- At release (step 9): fill in the two download links in that file, and let `/o/<id>` open the installed app (the association files on the website, the links in `mobile/app.config.ts` and an `o/[orderId]` page in the app).
+- The driver's name is `delivery.driverName`. `shipday.driverName` is almost always empty.
+
 ## Delivery updates
 
 An order goes to Shipday when the store starts preparing it, and is marked ready there (green) when the store taps "Ready for driver" (the owner's choice; `functions/src/orders/shipdayFulfillmentService.ts`). When Shipday can't be reached, `syncShipday` tries again every minute for 2 hours, and first looks whether Shipday already has the order.
@@ -159,6 +168,7 @@ At delivery, `functions/src/delivery/deliveryProof.ts` copies the signature and 
 
 - The Firestore database is named `default`, not Firebase's usual `(default)`. In mobile, import `db` from `@/lib/firebase`.
 - There is one Firebase project, `lia-store`, and it is live. Local apps read and write real data. Stripe is in test mode locally.
+- If new styles are missing after `npm run build`, delete `.next` and build again: an old cache can leave them out.
 - Pushing to `main` releases the website. It does not deploy Firebase Functions; those are deployed by name.
 - `shared/` must not import React, Next.js, Firebase or anything outside itself; a test checks this. Some `src/` files are one-line pointers to it, so edit the `shared/` file. Mobile imports it as `@shared/...`.
 - More than one Claude session may be working in this folder. Check `git status` first, and leave files you did not change alone.

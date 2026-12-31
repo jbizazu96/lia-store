@@ -125,7 +125,9 @@ export function RoleGuard({
     }
 
     if (!user) {
-      router.replace(allowedAccountTypesSignature === "customer" ? signInLink() : "/login");
+      /* A link to an order, such as in a store's email, opens it after signing in too. */
+      const returns = allowedAccountTypesSignature === "customer" || window.location.pathname.startsWith("/store-orders/");
+      router.replace(returns ? signInLink() : "/login");
       return;
     }
 

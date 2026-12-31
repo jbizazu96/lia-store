@@ -12,6 +12,7 @@ export default function robots(): MetadataRoute.Robots {
         "/cart",
         "/home",
         "/notifications",
+        "/o/",
         "/orders",
         "/profile",
         "/search",

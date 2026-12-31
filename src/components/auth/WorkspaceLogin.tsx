@@ -11,6 +11,7 @@ import {auth} from "@/lib/firebase";
 import {appleAuthenticationService} from "@/services/auth/appleAuthenticationService";
 import {authEmailService} from "@/services/auth/authEmailService";
 import {googleAuthenticationService} from "@/services/auth/googleAuthenticationService";
+import {pageAfterSignIn} from "@/services/auth/nextPage";
 import {reportClientIssue} from "@/services/monitoring/clientErrorReporter";
 import {currentAccountClientService, CurrentAccountClientError} from "@/services/user/currentAccountClientService";
 
@@ -87,7 +88,7 @@ export function WorkspaceLogin({title, subtitle, tagline, accountTypes, refusal,
       const problem = await problemWith((await signIn()).user);
       if (!problem) {
         await onSignedIn?.();
-        router.replace("/");
+        router.replace(pageAfterSignIn(window.location, "/"));
         return;
       }
       await signOut(auth);

@@ -185,6 +185,9 @@ export interface DeliveryInfo {
   distanceMiles: number;
 
   estimatedMinutes?: number;
+
+  /* Set once a driver takes the order. */
+  driverName?: string;
 }
 
 export interface PickupInfo {

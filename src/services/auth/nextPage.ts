@@ -6,10 +6,10 @@ export function signInLink(page = window.location.pathname + window.location.sea
   return page === "/home" ? "/login" : `/login?next=${encodeURIComponent(page)}`;
 }
 
-/** The page to open after signing in: the one asked for, or Home. */
-export function pageAfterSignIn({origin, search}: {origin: string; search: string} = window.location): string {
+/** The page to open after signing in: the one asked for, or the site's first page. */
+export function pageAfterSignIn({origin, search}: {origin: string; search: string} = window.location, first = "/home"): string {
   const next = new URLSearchParams(search).get("next") ?? "";
-  if (!next.startsWith("/") || !URL.canParse(next, origin)) return "/home";
+  if (!next.startsWith("/") || !URL.canParse(next, origin)) return first;
   const page = new URL(next, origin);
-  return page.origin === origin && page.pathname !== "/login" ? page.pathname + page.search : "/home";
+  return page.origin === origin && page.pathname !== "/login" ? page.pathname + page.search : first;
 }
