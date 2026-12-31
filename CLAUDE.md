@@ -147,6 +147,14 @@ A store puts its own products on sale at `/promotions` on the store site and pay
 - Home shows one card per store (`SaleCard`), which opens `/store/[storeId]/sale`. The preview's `onSale` stops at 20 products; `getCustomerStoreProducts` with `onSale: true` gives all of them in pages.
 - Product promotions with an id like "promotion-…" are from before; a new sale takes their place.
 
+## Speed of the store site
+
+LIA's server functions sleep after about 15 minutes without use and take 3 to 6 seconds to wake up (measured 2026-12-31); awake they answer in 0.1 to 0.4. So the store site never waits for them one after another.
+- `StoreHeadStart` asks for the page's data while `RoleGuard` still checks the account. Once the store is open, `wakeStorePages` loads the main pages in the background. Add a new main page to both (`services/store/storeHeadStart.ts`).
+- `services/store/storeData.ts` keeps what each page showed last, in memory and per account. A page shows it at once and always loads it again. Everything is forgotten after any call whose name starts with a word such as save, update or delete (`CHANGES` in `src/lib/serverFunctions.ts`): name a new call that changes something that way.
+- Settings doesn't show an older copy, because a refresh would replace what is being typed.
+- Still to do: one function for the store's main pages and for order status, loading only its own code; then keeping it awake when real stores join (a monthly cost).
+
 ## Order ticket
 
 "Print ticket" on a store's order prints the paper for the bag (`OrderTicket`, `PrintTicketDialog` in `src/components/store/orders`; the design is the owner's mockup): 80 mm, 58 mm or Letter, remembered on the device.

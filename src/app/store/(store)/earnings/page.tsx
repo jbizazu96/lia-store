@@ -6,7 +6,7 @@ import {StoreEarningsView} from "@/components/store/earnings/StoreEarningsView";
 import {PageContentSkeleton} from "@/components/ui/PageContentSkeleton";
 import {useStoreWording} from "@/hooks/useStoreWording";
 import {startStorePerformanceTrace} from "@/services/performance/storePerformanceService";
-import {storeWorkspaceClientService, type StoreEarnings} from "@/services/store/storeWorkspaceClientService";
+import {lastStorePage, storeWorkspaceClientService, type StoreEarnings} from "@/services/store/storeWorkspaceClientService";
 import {unsettledOrderAmount} from "@/utils/storeEarnings";
 
 export default function EarningsPage() {
@@ -21,9 +21,12 @@ export default function EarningsPage() {
       const trace = startStorePerformanceTrace("store_financials_ready");
       let result = "complete";
       try {
-        setLoading(true);
+        /* The amounts from last time stay on the page while newer ones load. */
+        const last = lastStorePage.earnings();
+        if (last) setEarnings(last.earnings);
+        setLoading(!last);
         setError(null);
-        const financials = await storeWorkspaceClientService.getFinancials();
+        const financials = await storeWorkspaceClientService.getFinancials(reloadKey > 0);
         setEarnings(financials.earnings);
       } catch (loadError) {
         result = "error";

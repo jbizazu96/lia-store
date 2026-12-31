@@ -14,6 +14,7 @@ import {auth} from "@/lib/firebase";
 import {
   storeWorkspaceClientService,
 } from "@/services/store/storeWorkspaceClientService";
+import {StoreHeadStart} from "@/components/store/StoreHeadStart";
 import { BrandedLoader } from "@/components/ui/BrandedLoader";
 import {
   RoleGuard,
@@ -39,7 +40,7 @@ function StorePageContent() {
 
       try {
         const entry =
-          await storeWorkspaceClientService.getEntry(true);
+          await storeWorkspaceClientService.getEntry();
 
         router.replace(getStoreEntryDestination(entry));
       } catch (error) {
@@ -68,13 +69,15 @@ function StorePageContent() {
 
 export default function StorePage() {
   return (
-    <RoleGuard
-      allowedAccountTypes={[
-        "store_owner",
-        "store_staff",
-      ]}
-    >
-      <StorePageContent />
-    </RoleGuard>
+    <StoreHeadStart>
+      <RoleGuard
+        allowedAccountTypes={[
+          "store_owner",
+          "store_staff",
+        ]}
+      >
+        <StorePageContent />
+      </RoleGuard>
+    </StoreHeadStart>
   );
 }

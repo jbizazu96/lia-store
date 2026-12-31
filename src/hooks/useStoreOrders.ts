@@ -4,12 +4,14 @@ import {useCallback, useEffect, useRef, useState} from "react";
 import {collection, limit, onSnapshot, orderBy, query, where} from "firebase/firestore";
 import {auth, db} from "@/lib/firebase";
 import {mapFirestoreOrder, mapOrderData} from "@/mappers/orderMapper";
-import {storeWorkspaceClientService} from "@/services/store/storeWorkspaceClientService";
+import {lastStorePage, storeWorkspaceClientService} from "@/services/store/storeWorkspaceClientService";
 import {useStoreWorkspace} from "@/context/StoreWorkspaceContext";
 import type {Order} from "@/types/order";
 import {applyLiveOrders} from "@/utils/storeOrderPage";
 
 export const STORE_ORDERS_PAGE_SIZE = 15;
+/* What the page asks for when it opens. One extra order reveals whether another page exists. */
+export const STORE_ORDERS_FIRST_PAGE = {pageSize: STORE_ORDERS_PAGE_SIZE + 1, status: "all", search: ""};
 const EXPORT_PAGE_SIZE = 50;
 const MAX_EXPORT_REQUESTS = 40;
 
@@ -51,25 +53,12 @@ export function useStoreOrders(options: {status?: string; search?: string; from?
   const workspaceStoreId = entry?.store?.id ?? null;
   const hasStore = entry?.hasStore === true;
 
-  const loadPage = useCallback(async (targetPage: number, showLoading = false) => {
+  const loadPage = useCallback(async (targetPage: number, {opening = false, fresh = false} = {}) => {
     const id = ++requestId.current;
     if (targetPage === 1) pageCursors.current = [undefined];
     const cursor = pageCursors.current[targetPage - 1];
-    if (showLoading) setLoading(true);
-    else setRefreshing(true);
-    try {
-      /* One extra order reveals whether another page exists. */
-      const options = {pageSize: STORE_ORDERS_PAGE_SIZE + 1, status, search, ...(from ? {from} : {}), ...(to ? {to} : {}), ...(cursor ? {cursor} : {})};
-      let result;
-      try {
-        result = await storeWorkspaceClientService.getOrders(options);
-      } catch (firstError) {
-        if (!isTransientDeadline(firstError) || id !== requestId.current) throw firstError;
-        await wait(750);
-        if (id !== requestId.current) return;
-        result = await storeWorkspaceClientService.getOrders(options);
-      }
-      if (id !== requestId.current) return;
+    const options = {...STORE_ORDERS_FIRST_PAGE, status, search, ...(from ? {from} : {}), ...(to ? {to} : {}), ...(cursor ? {cursor} : {})};
+    const show = (result: Awaited<ReturnType<typeof storeWorkspaceClientService.getOrders>>) => {
       const pageOrders = result.orders.slice(0, STORE_ORDERS_PAGE_SIZE);
       const more = result.orders.length > STORE_ORDERS_PAGE_SIZE;
       if (more) pageCursors.current[targetPage] = pageOrders[pageOrders.length - 1].id;
@@ -79,6 +68,26 @@ export function useStoreOrders(options: {status?: string; search?: string; from?
       setHasNext(more);
       setError(null);
       hasLoadedOnce.current = true;
+    };
+    /* The orders from last time stay on the page while newer ones load. */
+    const last = opening ? lastStorePage.orders(options) : null;
+    if (last) {
+      show(last);
+      setLoading(false);
+    }
+    if (opening && !last) setLoading(true);
+    else setRefreshing(true);
+    try {
+      let result;
+      try {
+        result = await storeWorkspaceClientService.getOrders(options, fresh);
+      } catch (firstError) {
+        if (!isTransientDeadline(firstError) || id !== requestId.current) throw firstError;
+        await wait(750);
+        if (id !== requestId.current) return;
+        result = await storeWorkspaceClientService.getOrders(options, true);
+      }
+      if (id === requestId.current) show(result);
     } catch (loadError) {
       if (id !== requestId.current) return;
       console.error("Error loading store order history:", loadError);
@@ -118,7 +127,7 @@ export function useStoreOrders(options: {status?: string; search?: string; from?
       setStoreId(workspaceStoreId);
       setNeedsStoreSetup(false);
     });
-    queueMicrotask(() => void loadPage(1, !hasLoadedOnce.current));
+    queueMicrotask(() => void loadPage(1, {opening: !hasLoadedOnce.current}));
     const activeQuery = query(
           collection(db, "orders"),
           where("store.id", "==", workspaceStoreId),
@@ -153,7 +162,7 @@ export function useStoreOrders(options: {status?: string; search?: string; from?
   useEffect(() => {
     if (loading || refreshing || error || !newestArrivalId || reloadedForOrder.current === newestArrivalId) return;
     reloadedForOrder.current = newestArrivalId;
-    queueMicrotask(() => void loadPage(1));
+    queueMicrotask(() => void loadPage(1, {fresh: true}));
   }, [error, loadPage, loading, newestArrivalId, refreshing]);
 
   /** Every order matching the current filters, for export. */
@@ -189,6 +198,6 @@ export function useStoreOrders(options: {status?: string; search?: string; from?
       if (page > 1 && !refreshing) void loadPage(page - 1);
     },
     loadAllOrders,
-    refreshOrders: () => loadPage(page),
+    refreshOrders: () => loadPage(page, {fresh: true}),
   };
 }

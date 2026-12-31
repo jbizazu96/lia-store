@@ -24,6 +24,7 @@ import {
   auth,
 } from "@/lib/firebase";
 import {
+  lastStorePage,
   storeWorkspaceClientService,
 } from "@/services/store/storeWorkspaceClientService";
 import type {
@@ -48,7 +49,16 @@ export function useStoreDashboard(): UseStoreDashboardResult {
   const [needsStoreSetup, setNeedsStoreSetup] = useState(false);
   const lastRefreshAt = useRef(0);
 
-  const loadDashboard = useCallback(async (showLoading = true): Promise<void> => {
+  const loadDashboard = useCallback(async (opening = true): Promise<void> => {
+    /* The numbers from last time stay on the page while newer ones load. */
+    const last = opening ? lastStorePage.dashboard() : null;
+    if (last) {
+      setData(last);
+      setNeedsStoreSetup(false);
+      setError(null);
+      setLoading(false);
+    }
+    const showLoading = opening && !last;
     const trace = startStorePerformanceTrace("store_dashboard_ready");
     let traceResult = "complete";
     if (showLoading) setLoading(true);
@@ -57,7 +67,7 @@ export function useStoreDashboard(): UseStoreDashboardResult {
       /* Both callables independently verify the owner, so start them together. */
       const [entryResult, dashboardResult] = await Promise.allSettled([
         storeWorkspaceClientService.getEntry(),
-        storeWorkspaceClientService.getDashboard(!showLoading),
+        storeWorkspaceClientService.getDashboard(!opening),
       ]);
 
       if (entryResult.status === "rejected") {

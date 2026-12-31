@@ -32,10 +32,10 @@ export function StoreWorkspaceProvider({children}: {children: React.ReactNode}) 
   const [error, setError] = useState<string | null>(null);
   const lastRefreshAt = useRef(0);
 
-  const refresh = useCallback(async () => {
+  const load = useCallback(async (fresh: boolean) => {
     if (!user) return;
     try {
-      const next = await storeWorkspaceClientService.getEntry(true);
+      const next = await storeWorkspaceClientService.getEntry(fresh);
       // A foreground refresh should not invalidate every workspace consumer
       // when the server returned the same data. Keeping the existing object
       // prevents product and order pages from replaying their entrance/loading
@@ -50,6 +50,7 @@ export function StoreWorkspaceProvider({children}: {children: React.ReactNode}) 
       setLoading(false);
     }
   }, [user]);
+  const refresh = useCallback(() => load(true), [load]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -59,8 +60,9 @@ export function StoreWorkspaceProvider({children}: {children: React.ReactNode}) 
       return;
     }
     setLoading(true);
-    void refresh();
-  }, [authLoading, refresh, user]);
+    /* It may already be on its way (startStorePage). */
+    void load(false);
+  }, [authLoading, load, user]);
 
   useEffect(() => {
     if (!user || !entry?.store) return;

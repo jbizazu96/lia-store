@@ -4,6 +4,7 @@ import {useCallback, useEffect, useRef, useState} from "react";
 import {auth} from "@/lib/firebase";
 import {useStoreWorkspace} from "@/context/StoreWorkspaceContext";
 import {productService} from "@/services/product/productService";
+import {lastStoreData, loadStoreData} from "@/services/store/storeData";
 import type {Product} from "@/types/product";
 
 export interface StoreProductCategoryRow {
@@ -37,6 +38,18 @@ interface UseStoreProductsOptions {
   status?: ProductStatusFilter;
   search?: string;
   sort?: ProductSort;
+}
+
+type StoreProductsView = NonNullable<Parameters<typeof productService.getOwnedStoreProducts>[0]>;
+type StoreProductsAnswer = Awaited<ReturnType<typeof productService.getOwnedStoreProducts>>;
+
+/* What the page asks for when it opens. */
+export const STORE_PRODUCTS_OVERVIEW: StoreProductsView = {mode: "overview", category: "all", status: "all", search: "", pageSize: STORE_PRODUCTS_PAGE_SIZE, sort: "name"};
+
+const viewKey = (view: StoreProductsView) => `products:${JSON.stringify(view)}`;
+
+export function loadStoreProducts(view: StoreProductsView, fresh = false): Promise<StoreProductsAnswer> {
+  return loadStoreData(viewKey(view), () => productService.getOwnedStoreProducts(view), fresh);
 }
 
 const emptyStats: StoreProductStats = {
@@ -82,27 +95,17 @@ export function useStoreProducts(options: UseStoreProductsOptions = {}) {
   const hasLoadedOnce = useRef(false);
   const lastVisibleRefreshAt = useRef(0);
 
-  const load = useCallback(async (requestedPage: number, showLoading = true) => {
+  const load = useCallback(async (requestedPage: number, opening = true) => {
     const currentRequest = ++requestId.current;
     /* Another search, filter or sort starts again at page 1. */
     const sameView = loadedKey.current === queryKey;
     let targetPage = sameView ? requestedPage : 1;
     if (targetPage === 1) pageCursors.current = [undefined];
-    if (showLoading) setLoading(true);
-    setPageError(false);
-    try {
-      setError(null);
-      const fetchPage = (pageNumber: number) => {
-        const cursor = pageCursors.current[pageNumber - 1];
-        return productService.getOwnedStoreProducts({mode, category, status, search, pageSize: STORE_PRODUCTS_PAGE_SIZE, sort, ...(cursor ? {cursor} : {})});
-      };
-      let inventory = await fetchPage(targetPage);
-      /* Deleting the last product on a page leaves it empty, so step back. */
-      while (inventory.products.length === 0 && targetPage > 1 && currentRequest === requestId.current) {
-        targetPage -= 1;
-        inventory = await fetchPage(targetPage);
-      }
-      if (currentRequest !== requestId.current) return;
+    const viewOf = (pageNumber: number): StoreProductsView => {
+      const cursor = pageCursors.current[pageNumber - 1];
+      return {...STORE_PRODUCTS_OVERVIEW, mode, category, status, search, sort, ...(cursor ? {cursor} : {})};
+    };
+    const show = (inventory: StoreProductsAnswer) => {
       setStoreId(inventory.storeId);
       setProducts(inventory.products);
       setCategories(inventory.categories);
@@ -116,6 +119,27 @@ export function useStoreProducts(options: UseStoreProductsOptions = {}) {
       setNeedsStoreSetup(false);
       loadedKey.current = queryKey;
       hasLoadedOnce.current = true;
+    };
+    /* The products from last time stay on the page while newer ones load. */
+    const last = opening ? lastStoreData<StoreProductsAnswer>(viewKey(viewOf(targetPage))) : null;
+    if (last) {
+      show(last);
+      setSettledKey(queryKey);
+      setLoading(false);
+    }
+    const showLoading = opening && !last;
+    if (showLoading) setLoading(true);
+    setPageError(false);
+    try {
+      setError(null);
+      const fetchPage = (pageNumber: number) => loadStoreProducts(viewOf(pageNumber), !opening);
+      let inventory = await fetchPage(targetPage);
+      /* Deleting the last product on a page leaves it empty, so step back. */
+      while (inventory.products.length === 0 && targetPage > 1 && currentRequest === requestId.current) {
+        targetPage -= 1;
+        inventory = await fetchPage(targetPage);
+      }
+      if (currentRequest === requestId.current) show(inventory);
     } catch (loadError) {
       if (currentRequest !== requestId.current) return;
       console.error("Error loading store products:", loadError);

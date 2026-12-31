@@ -6,7 +6,7 @@ import {StoreAnalyticsView} from "@/components/store/analytics/StoreAnalyticsVie
 import {PageContentSkeleton} from "@/components/ui/PageContentSkeleton";
 import {useStoreWording} from "@/hooks/useStoreWording";
 import {startStorePerformanceTrace} from "@/services/performance/storePerformanceService";
-import {storeWorkspaceClientService, type StoreAnalytics, type StoreAnalyticsPeriod} from "@/services/store/storeWorkspaceClientService";
+import {lastStorePage, storeWorkspaceClientService, type StoreAnalytics, type StoreAnalyticsPeriod} from "@/services/store/storeWorkspaceClientService";
 import {formatPeriodRange} from "@/utils/storeAnalyticsChart";
 import {unsettledOrderAmount} from "@/utils/storeEarnings";
 
@@ -33,9 +33,12 @@ export default function AnalyticsPage() {
       const trace = startStorePerformanceTrace("store_analytics_ready");
       let result = "complete";
       try {
-        setLoading(true);
+        /* The report from last time stays on the page while a newer one loads. */
+        const last = lastStorePage.analytics(period);
+        if (last) setReport(last);
+        setLoading(!last);
         setError(null);
-        const response = await storeWorkspaceClientService.getAnalytics(period);
+        const response = await storeWorkspaceClientService.getAnalytics(period, reloadKey > 0);
         if (currentRequest !== requestId.current) return;
         setReport(response);
       } catch (loadError) {

@@ -20,6 +20,7 @@ import {
   loadCached,
   writeCached,
 } from "@/services/cache/clientDataCache";
+import {lastStoreData, loadStoreData} from "@/services/store/storeData";
 import type {StoreContractWorkspace} from "@/types/storeContract";
 import type {DashboardData} from "@/types/dashboard";
 
@@ -222,38 +223,54 @@ async function call<T>(
   return result.data;
 }
 
-const pendingCalls = new Map<string, Promise<unknown>>();
-
-async function callOnce<T>(name: string, data: unknown, key: string): Promise<T> {
-  const existing = pendingCalls.get(key) as Promise<T> | undefined;
-  if (existing) return existing;
-  const pending = call<T>(name, data).finally(() => pendingCalls.delete(key));
-  pendingCalls.set(key, pending);
-  return pending;
+interface StoreOrdersOptions {
+  pageSize?: number;
+  cursor?: string;
+  status?: string;
+  search?: string;
+  from?: string;
+  to?: string;
 }
+
+interface StoreOrdersResponse {
+  orders: Array<Record<string, unknown> & { id: string }>;
+  stats: {
+    total: number;
+    pending: number;
+    accepted: number;
+    preparing: number;
+    readyForPickup: number;
+    outForDelivery: number;
+    completed: number;
+    cancelled: number;
+  };
+  nextCursor: string | null;
+}
+
+const ordersKey = (options: StoreOrdersOptions) => `orders:${JSON.stringify(options)}`;
+
+/**
+ * What a page showed last, to open at once. Then load it again: the functions
+ * below use an answer that is on its way, or a few seconds old, unless `fresh`.
+ */
+export const lastStorePage = {
+  dashboard: () => lastStoreData<DashboardData>("dashboard"),
+  earnings: () => lastStoreData<{earnings: StoreEarnings}>("earnings"),
+  analytics: (period: StoreAnalyticsPeriod) => lastStoreData<StoreAnalytics>(`analytics:${period}`),
+  orders: (options: StoreOrdersOptions) => lastStoreData<StoreOrdersResponse>(ordersKey(options)),
+  order: (orderId: string) => lastStoreData<{order: Record<string, unknown> & {id: string}}>(`order:${orderId}`),
+};
 
 export const storeWorkspaceClientService = {
   reopenRejectedApplication: () => call<{success: boolean; onboardingStep: string}>(
     "reopenRejectedStoreApplication",
   ),
-  getEntry: async (forceRefresh = false) => {
-    if (forceRefresh) {
-      return writeCached(
-        "store-workspace-entry",
-        await call<StoreWorkspaceEntry>("getStoreWorkspaceEntry"),
-        {ttlMs: 15_000},
-      );
-    }
-    return loadCached(
-      "store-workspace-entry",
-      () => call<StoreWorkspaceEntry>("getStoreWorkspaceEntry"),
-      {ttlMs: 15_000},
-    );
-  },
+  getEntry: (fresh = false) => loadStoreData("entry", () => call<StoreWorkspaceEntry>("getStoreWorkspaceEntry"), fresh),
 
-  getFinancials: () => call<{earnings: StoreEarnings}>("getStoreWorkspaceFinancials"),
+  getFinancials: (fresh = false) => loadStoreData("earnings", () => call<{earnings: StoreEarnings}>("getStoreWorkspaceFinancials"), fresh),
 
-  getAnalytics: (period: StoreAnalyticsPeriod) => call<StoreAnalytics>("getStoreWorkspaceAnalytics", {period}),
+  getAnalytics: (period: StoreAnalyticsPeriod, fresh = false) =>
+    loadStoreData(`analytics:${period}`, () => call<StoreAnalytics>("getStoreWorkspaceAnalytics", {period}), fresh),
 
   getPayouts: (
     pageSize = 25,
@@ -266,48 +283,14 @@ export const storeWorkspaceClientService = {
     ...(cursor ? { cursor } : {}),
   }),
 
-  getOrders: (options: {
-    pageSize?: number;
-    cursor?: string;
-    status?: string;
-    search?: string;
-    from?: string;
-    to?: string;
-  } = {}) => callOnce<{
-    orders: Array<Record<string, unknown> & { id: string }>;
-    stats: {
-      total: number;
-      pending: number;
-      accepted: number;
-      preparing: number;
-      readyForPickup: number;
-      outForDelivery: number;
-      completed: number;
-      cancelled: number;
-    };
-    nextCursor: string | null;
-  }>("getStoreWorkspaceOrders", options, `store-orders:${JSON.stringify(options)}`),
+  getOrders: (options: StoreOrdersOptions = {}, fresh = false) =>
+    loadStoreData(ordersKey(options), () => call<StoreOrdersResponse>("getStoreWorkspaceOrders", options), fresh),
 
-  getOrder: (
-    orderId: string
-  ) => call<{
+  getOrder: (orderId: string, fresh = false) => loadStoreData(`order:${orderId}`, () => call<{
     order: Record<string, unknown> & { id: string };
-  }>("getStoreWorkspaceOrder", { orderId }),
+  }>("getStoreWorkspaceOrder", { orderId }), fresh),
 
-  getDashboard: async (forceRefresh = false) => {
-    if (forceRefresh) {
-      return writeCached(
-        "store-workspace-dashboard",
-        await call<DashboardData>("getStoreWorkspaceDashboard"),
-        {ttlMs: 30_000},
-      );
-    }
-    return loadCached(
-      "store-workspace-dashboard",
-      () => call<DashboardData>("getStoreWorkspaceDashboard"),
-      {ttlMs: 30_000},
-    );
-  },
+  getDashboard: (fresh = false) => loadStoreData("dashboard", () => call<DashboardData>("getStoreWorkspaceDashboard"), fresh),
 
   getSettings: async (forceRefresh = false) => {
     if (forceRefresh) {
@@ -336,11 +319,7 @@ export const storeWorkspaceClientService = {
   ) => call<SettingsResponse>(
     "saveStoreWorkspaceSettings",
     {store, user, section}
-  ).then((workspace) => {
-    invalidateCached("store-workspace-entry");
-    invalidateCached("store-workspace-dashboard");
-    return writeCached("store-workspace-settings", workspace, { ttlMs: 30_000 });
-  }),
+  ).then((workspace) => writeCached("store-workspace-settings", workspace, { ttlMs: 30_000 })),
 
   saveSchedule: (
     schedule: StoreWorkspaceStore["schedule"]

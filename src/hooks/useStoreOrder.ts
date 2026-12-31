@@ -23,7 +23,8 @@ import {auth} from "@/lib/firebase";
 import {
   mapOrderData,
 } from "@/mappers/orderMapper";
-import {storeWorkspaceClientService} from "@/services/store/storeWorkspaceClientService";
+import {STORE_ORDERS_FIRST_PAGE} from "@/hooks/useStoreOrders";
+import {lastStorePage, storeWorkspaceClientService} from "@/services/store/storeWorkspaceClientService";
 import type {
   Order,
 } from "@/types/order";
@@ -50,7 +51,7 @@ export function useStoreOrder({ orderId }: UseStoreOrderParams): UseStoreOrderRe
     if (!auth.currentUser || !orderId.trim()) return;
 
     try {
-      const response = await storeWorkspaceClientService.getOrder(orderId);
+      const response = await storeWorkspaceClientService.getOrder(orderId, preserveCurrentOnError);
       setOrder(mapOrderData(response.order.id, response.order));
       setError(null);
     } catch (loadError) {
@@ -85,7 +86,14 @@ export function useStoreOrder({ orderId }: UseStoreOrderParams): UseStoreOrderRe
         return;
       }
 
-      setLoading(true);
+      /* The order as it was last time, or as the list just showed it, while the newest loads. */
+      const last = lastStorePage.order(orderId)?.order
+        ?? lastStorePage.orders(STORE_ORDERS_FIRST_PAGE)?.orders.find(({id}) => id === orderId);
+      if (last) {
+        setOrder(mapOrderData(last.id, last));
+        setError(null);
+      }
+      setLoading(!last);
       void loadOrder(false).finally(() => setLoading(false));
     });
 

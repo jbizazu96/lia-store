@@ -35,10 +35,12 @@ import {
 import {customerLogoutService} from "@/services/auth/customerLogoutService";
 import {auth} from "@/lib/firebase";
 import {useStoreWording} from "@/hooks/useStoreWording";
+import {StoreHeadStart} from "@/components/store/StoreHeadStart";
 import {StoreMobileBar} from "@/components/store/StoreMobileBar";
 import {StoreSidebar} from "@/components/store/StoreSidebar";
 import type {WorkspaceSidebarItem} from "@/components/workspace/WorkspaceSidebar";
 import {useCollapsedSidebar} from "@/hooks/useCollapsedSidebar";
+import {wakeStorePages} from "@/services/store/storeHeadStart";
 
 interface StoreData {
   id: string;
@@ -149,6 +151,18 @@ function StoreLayoutContent({ children }: { children: React.ReactNode }) {
     setStoreData({id: data.id, name: data.name, logoUrl: data.logoUrl, isApproved: true, isActive: data.isActive});
     setLoading(false);
   }, [entry, pathname, router, user, workspaceLoading]);
+
+  /* Get the other pages ready, and again when someone comes back after a while. */
+  const access = entry?.access;
+  useEffect(() => {
+    if (loading || !access) return;
+    const wake = () => {
+      if (document.visibilityState === "visible") wakeStorePages(access);
+    };
+    wake();
+    document.addEventListener("visibilitychange", wake);
+    return () => document.removeEventListener("visibilitychange", wake);
+  }, [access, loading]);
 
   // Handle logout
   const handleLogout = async () => {
@@ -299,17 +313,19 @@ export default function StoreLayout({
   children: React.ReactNode;
 }) {
   return (
-    <RoleGuard
-      allowedAccountTypes={[
-        "store_owner",
-        "store_staff",
-      ]}
-    >
-      <StoreWorkspaceProvider>
-        <StoreLayoutContent>
-          {children}
-        </StoreLayoutContent>
-      </StoreWorkspaceProvider>
-    </RoleGuard>
+    <StoreHeadStart>
+      <RoleGuard
+        allowedAccountTypes={[
+          "store_owner",
+          "store_staff",
+        ]}
+      >
+        <StoreWorkspaceProvider>
+          <StoreLayoutContent>
+            {children}
+          </StoreLayoutContent>
+        </StoreWorkspaceProvider>
+      </RoleGuard>
+    </StoreHeadStart>
   );
 }
