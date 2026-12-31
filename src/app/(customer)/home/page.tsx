@@ -37,6 +37,7 @@ import { PromoCarousel } from "@/components/customer/home/PromoCarousel";
 import { StoreCard } from "@/components/customer/home/StoreCard";
 import { FloatingCart } from "@/components/customer/home/FloatingCart";
 import { CustomerBottomNavigation } from "@/components/customer/navigation/CustomerBottomNavigation";
+import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { CustomerPageState } from "@/components/customer/ui/CustomerPageState";
 import { CustomerPageSkeleton } from "@/components/customer/ui/CustomerPageSkeleton";
@@ -59,6 +60,7 @@ const AddressesModal = dynamic(
 
 export default function CustomerHomePage() {
   const router = useRouter();
+  const { user } = useAuth();
   const { itemCount, totalPrice, setFulfillmentType } = useCart();
   const [userName, setUserName] = useState("Customer");
   const [deliveryAddress, setDeliveryAddress] =
@@ -169,7 +171,7 @@ export default function CustomerHomePage() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (!user) {
-        router.push("/login");
+        setLocationReady(true);
         return;
       }
 
@@ -203,7 +205,7 @@ export default function CustomerHomePage() {
     });
 
     return () => unsubscribe();
-  }, [router]);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -526,7 +528,11 @@ export default function CustomerHomePage() {
     );
   };
 
-  if (loading) {
+  /* Guests, and customers without an address, see every store, without distances and fees. */
+  const withoutAddress = locationReady && !userLocation;
+  const showProvisional = deliveryDetailsLoading || withoutAddress;
+
+  if (loading || (withoutAddress && !catalogReady)) {
     return <CustomerPageSkeleton variant="home" />;
   }
 
@@ -535,7 +541,7 @@ export default function CustomerHomePage() {
       {/* Top Navigation */}
       <TopNavigation
         deliveryAddress={deliveryAddress?.street}
-        onDeliveryAddressClick={() => setShowAddresses(true)}
+        onDeliveryAddressClick={() => user ? setShowAddresses(true) : router.push("/login")}
       />
 
       <section className="mx-auto max-w-2xl px-4 pb-3 pt-4">
@@ -547,13 +553,13 @@ export default function CustomerHomePage() {
             <div className="min-w-0 flex-1">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-orange-700 shadow-sm">
                 <Sparkles className="h-3 w-3" />
-                Welcome back
+                {user ? "Welcome back" : "Welcome to LIA"}
               </span>
-              <h1 className="mt-2 truncate text-xl font-extrabold tracking-tight text-slate-950">
-                {userName}
+              <h1 className="mt-2 text-balance text-xl font-extrabold tracking-tight text-slate-950">
+                {user ? userName : "Local stores, brought to your door"}
               </h1>
               <p className="mt-1 text-sm font-medium text-slate-600">
-                Your neighborhood favorites are ready.
+                {user ? "Your neighborhood favorites are ready." : "Look around. Sign in when you’re ready to order."}
               </p>
             </div>
 
@@ -600,16 +606,16 @@ export default function CustomerHomePage() {
                 ? "Saved stores"
                 : selectedCategory
                   ? `${selectedCategory.replaceAll("_", " ")} stores`
-                  : "Stores near you"}
+                  : withoutAddress ? "Stores" : "Stores near you"}
             </h2>
             <p className="mt-1 text-sm font-medium text-slate-500">
               {storeFilter === "favorites"
                 ? `${displayedNearbyStores.length + displayedFarStores.length} saved`
-                : `${deliveryDetailsLoading ? displayedProvisionalStores.length : nearbyStores.length + farStores.length} stores`}
+                : `${showProvisional ? displayedProvisionalStores.length : nearbyStores.length + farStores.length} stores`}
             </p>
           </div>
 
-          <button
+          {user && <button
             type="button"
             onClick={() => setStoreFilter((current) =>
               current === "all" ? "favorites" : "all"
@@ -628,10 +634,10 @@ export default function CustomerHomePage() {
                 : "text-gray-500")
             } />
             Favorites
-          </button>
+          </button>}
         </div>
 
-        {!deliveryDetailsLoading && displayedNearbyStores.length === 0 && displayedFarStores.length === 0 ? (
+        {(showProvisional ? !deliveryDetailsLoading && displayedProvisionalStores.length === 0 : displayedNearbyStores.length === 0 && displayedFarStores.length === 0) ? (
           <CustomerPageState
             kind="empty"
             title={
@@ -650,7 +656,7 @@ export default function CustomerHomePage() {
           <>
             <div className="grid gap-8">
               <AnimatePresence initial={false} mode="popLayout">
-                {(deliveryDetailsLoading ? displayedProvisionalStores : displayedNearbyStores).map((store, index) => (
+                {(showProvisional ? displayedProvisionalStores : displayedNearbyStores).map((store, index) => (
                 <motion.div
                   key={store.id}
                   animate={{ opacity: 1, y: 0 }}
@@ -658,12 +664,13 @@ export default function CustomerHomePage() {
                 >
                   <StoreCard
                     store={store}
-                    onClick={() => deliveryDetailsLoading
+                    onClick={() => showProvisional
                       ? router.push(`/store/${store.id}`)
                       : handleStoreClick(store)}
                     onFavoriteChange={setFavorite}
                     priority={index === 0}
                     pricingLoading={deliveryDetailsLoading}
+                    withoutAddress={withoutAddress}
                     pickupAvailable={marketplacePolicy?.pickupEnabled === true && store.pickupEnabled === true && isPickupLocationAllowed(marketplacePolicy, store.pickupZoneAccessAllowed, store.distance)}
                   />
                 </motion.div>

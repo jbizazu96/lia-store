@@ -40,6 +40,7 @@ import {authEmailService} from "@/services/auth/authEmailService";
 import {registrationService, type SocialCustomerProfileInput} from "@/services/user/registrationService";
 import {SocialCustomerOnboardingModal} from "@/components/login/SocialCustomerOnboardingModal";
 import {siteUrl} from "@/config/sites";
+import {pageAfterSignIn} from "@/services/auth/nextPage";
 import {syncEmailVerification} from "@/services/auth/syncEmailVerification";
 
 export default function LoginPage() {
@@ -123,12 +124,12 @@ export default function LoginPage() {
     await syncEmailVerification();
 
     /*
-      Customer Flow - Redirect to Home.
+      Customer Flow - back to the page they came from, or Home.
     */
     // Check the user document and users/{uid}/addresses subcollection.
     if (await userService.hasDefaultDeliveryAddress(uid)) {
-      // Address exists - go to home
-      router.replace("/home");
+      // Address exists - open the page they asked for
+      router.replace(pageAfterSignIn());
     } else {
       // No address - show modal
       setShowAddressModal(true);
@@ -366,7 +367,7 @@ export default function LoginPage() {
       });
 
       setShowAddressModal(false);
-      router.replace("/home");
+      router.replace(pageAfterSignIn());
     } catch (error) {
       console.error("Error saving address:", error);
       setAddressError("Failed to save address. Please try again.");

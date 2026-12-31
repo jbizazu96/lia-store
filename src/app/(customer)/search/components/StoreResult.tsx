@@ -42,13 +42,7 @@ interface StoreResultProps {
 function formatDistance(
   distance: number
 ): string {
-  if (distance <= 0) {
-    return "Distance unavailable";
-  }
-
-  return distance < 1
-    ? `${(distance * 1000).toFixed(0)} m`
-    : `${distance.toFixed(1)} mi`;
+  return `${distance.toFixed(1)} mi`;
 }
 
 function formatTime(
@@ -169,9 +163,10 @@ export function StoreResult({
                   <Star className="h-3.5 w-3.5 fill-orange-400 text-orange-400" />
                   {group.storeRating.toFixed(1)}
                 </span>
-                <span>•</span>
+                {group.storeDistance > 0 && <span>•</span>}
               </>
             )}
+            {group.storeDistance > 0 && <>
             <span className="inline-flex items-center gap-1">
               <MapPin className="h-3.5 w-3.5" />
               {formatDistance(group.storeDistance)}
@@ -181,15 +176,15 @@ export function StoreResult({
               <Clock3 className="h-3.5 w-3.5" />
               {formatTime(group.estimatedTime)}
             </span>
+            </>}
           </div>
 
           <p className="mt-1 text-sm text-gray-500">
-            {group.deliveryFee === 0
-              ? "Free delivery"
-              : `Delivery $${group.deliveryFee.toFixed(2)}`}
-            {group.products.length > 0
-              ? ` · ${group.products.length} matching ${group.products.length === 1 ? "product" : "products"}`
-              : ""}
+            {[
+              /* The fee depends on the address, so it is unknown without a distance. */
+              group.storeDistance > 0 && (group.deliveryFee === 0 ? "Free delivery" : `Delivery $${group.deliveryFee.toFixed(2)}`),
+              group.products.length > 0 && `${group.products.length} matching ${group.products.length === 1 ? "product" : "products"}`,
+            ].filter(Boolean).join(" · ")}
           </p>
         </button>
 

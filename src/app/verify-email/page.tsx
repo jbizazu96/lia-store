@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, Suspense } from "react";
 import {openSignIn} from "@/services/auth/signInSite";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { CheckCircle, XCircle, Loader2, Mail } from "lucide-react";
@@ -46,7 +46,6 @@ function failureReason(error: unknown): FailureReason {
 
 // Inner component that uses useSearchParams
 function VerifyEmailContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const oobCode = searchParams.get("oobCode");
   const [verifying, setVerifying] = useState(true);
@@ -94,7 +93,7 @@ function VerifyEmailContent() {
 
         // Redirect to login after 3 seconds
         setTimeout(() => {
-          openSignIn(router);
+          openSignIn();
         }, 3000);
       } catch (err) {
         console.warn("Verification link could not be used:", errorCode(err) || err);
@@ -110,7 +109,7 @@ function VerifyEmailContent() {
           if (auth.currentUser?.emailVerified) {
             setSuccess(true);
             setVerifying(false);
-            setTimeout(() => openSignIn(router), 3000);
+            setTimeout(() => openSignIn(), 3000);
             return;
           }
         }
@@ -121,7 +120,7 @@ function VerifyEmailContent() {
     }
 
     void verifyEmail();
-  }, [oobCode, attempt, router]);
+  }, [oobCode, attempt]);
 
   const retry = () => {
     setFailure(null);
@@ -180,7 +179,7 @@ function VerifyEmailContent() {
 
           <button
             type="button"
-            onClick={() => openSignIn(router)}
+            onClick={() => openSignIn()}
             className="mt-4 w-full px-6 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 transition"
           >
             Back to Login

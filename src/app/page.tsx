@@ -106,7 +106,7 @@ export default function HomePage() {
             <h1 className="text-balance text-[2.75rem] font-bold leading-[1.05] tracking-tight sm:text-6xl xl:text-7xl xl:leading-[1.02]">Local stores, brought to your door.</h1>
             <p className="mt-5 max-w-lg text-lg leading-8 text-orange-50 sm:text-xl">Shop groceries, meals and specialty products from independent local and international stores.</p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link href="/register?as=customer" className={whiteButton}>Start shopping <ArrowRight aria-hidden="true" className="h-5 w-5" /></Link>
+              <a href="/home" className={whiteButton}>Start shopping <ArrowRight aria-hidden="true" className="h-5 w-5" /></a>
               <a href={OPEN_STORE_LINK} className={`${outlineButton} bg-orange-700`}>Open your store</a>
             </div>
           </div>
@@ -138,7 +138,7 @@ export default function HomePage() {
               </li>
             ))}
           </ol>
-          <Link href="/register?as=customer" className={`${primaryButton} mt-10 w-full sm:w-auto`}>Create an account <ArrowRight aria-hidden="true" className="h-5 w-5" /></Link>
+          <a href="/home" className={`${primaryButton} mt-10 w-full sm:w-auto`}>See the stores <ArrowRight aria-hidden="true" className="h-5 w-5" /></a>
         </div>
         <div className="mt-14 lg:mt-0"><OrderProgressExample /></div>
       </section>

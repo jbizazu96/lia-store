@@ -8,7 +8,7 @@ export default function AdminLoginPage() {
       subtitle="Sign in to manage LIA"
       tagline="For LIA administrators."
       accountTypes={["admin"]}
-      refusal="This sign-in is only for LIA administrators. Customers sign in at www.liamarketplace.com."
+      refusal="This sign-in is only for LIA administrators. Customers sign in at customer.liamarketplace.com."
       socialSignIn={false}
       movedNote="The admin has its own address. Please sign in here."
     />

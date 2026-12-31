@@ -38,7 +38,8 @@ import {
 import {customerStartupClientService} from "@/services/user/customerStartupClientService";
 import {startCustomerPerformanceTrace} from "@/services/performance/customerPerformanceService";
 import {customerLogoutService} from "@/services/auth/customerLogoutService";
-import {siteOfHost, siteUrl, websiteUrl} from "@/config/sites";
+import {siteOfHost, siteUrl} from "@/config/sites";
+import {signInLink} from "@/services/auth/nextPage";
 
 export type AccountType =
   | "customer"
@@ -58,7 +59,7 @@ function getAccountHome(
 ): string {
   if (accountType === "admin" || accountType === "driver") return siteUrl(accountType, window.location);
   if (accountType === "store_owner" || accountType === "store_staff") return siteUrl("store", window.location);
-  return siteOfHost(window.location.host) ? websiteUrl(window.location, "/home") : "/home";
+  return siteOfHost(window.location.host) === "customer" ? "/home" : siteUrl("customer", window.location, "/home");
 }
 
 export function RoleGuard({
@@ -124,7 +125,7 @@ export function RoleGuard({
     }
 
     if (!user) {
-      router.replace("/login");
+      router.replace(allowedAccountTypesSignature === "customer" ? signInLink() : "/login");
       return;
     }
 

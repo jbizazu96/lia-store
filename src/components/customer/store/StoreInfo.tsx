@@ -20,6 +20,7 @@ import {
 } from "@/services/delivery/distance";
 import {useApplicableMarketplacePricing} from "@/hooks/useMarketplacePricingPolicy";
 import {useOrderDeliveryPolicy} from "@/hooks/useOrderDeliveryPolicy";
+import {DeliveryNeedsAddress} from "@/components/customer/DeliveryNeedsAddress";
 import {PricingFeesModal} from "./PricingFeesModal";
 import type {StoreImageVariants} from "@/types/store";
 
@@ -65,6 +66,8 @@ export function StoreInfo({
   const applicablePricing = useApplicableMarketplacePricing(storeId);
   const marketplacePolicy = applicablePricing?.policy ?? null;
   const orderDeliveryPolicy = useOrderDeliveryPolicy(storeId);
+  /* 0 until an address is known. */
+  const distanceKnown = distance > 0;
   const [showPricingFees, setShowPricingFees] = useState(false);
   // Use the shared formatting functions
   const formattedDistance = formatDistance(distance);
@@ -136,14 +139,15 @@ export function StoreInfo({
         onClick={onViewMore}
         className="mt-4 block max-w-full text-left text-xs font-medium text-slate-600"
       >
-        <span>{formattedDistance}</span>
-        {address && <><span> · </span><span>{address}</span></>}
+        {[distanceKnown && formattedDistance, address].filter(Boolean).join(" · ")}
       </button>
 
       <div className="mt-1.5 flex items-end justify-between gap-4">
         <div className="space-y-1 text-xs font-medium text-slate-600">
-          <p>{formattedTime}</p>
-          <p>{isWithinDeliveryRadius ? `${deliveryFeeDisplay} delivery fee` : "Delivery unavailable"}</p>
+          {distanceKnown ? <>
+            <p>{formattedTime}</p>
+            <p>{isWithinDeliveryRadius ? `${deliveryFeeDisplay} delivery fee` : "Delivery unavailable"}</p>
+          </> : <DeliveryNeedsAddress />}
         </div>
         <button
           type="button"
@@ -162,7 +166,7 @@ export function StoreInfo({
         <span>Minimum order ${displayedMinimumOrder.toFixed(2)}</span>
       </div>
 
-      {applicablePricing?.decision && (
+      {distanceKnown && applicablePricing?.decision && (
         <div className="mt-3 rounded-xl bg-orange-50/70 px-3 py-2.5 text-xs leading-5 text-slate-600">
           <p><span className="font-bold text-slate-800">Pricing zone:</span> {applicablePricing.decision.pricingZoneName}</p>
           <p>Delivery pricing uses the trusted driving route. Longer routes can increase the delivery fee.</p>

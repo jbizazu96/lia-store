@@ -14,7 +14,7 @@ export default function DriverLoginPage() {
       subtitle="Sign in to drive with LIA"
       tagline="Deliver orders for local stores."
       accountTypes={DRIVER_ACCOUNTS}
-      refusal="This sign-in is only for drivers. Customers sign in at www.liamarketplace.com, and stores at store.liamarketplace.com."
+      refusal="This sign-in is only for drivers. Customers sign in at customer.liamarketplace.com, and stores at store.liamarketplace.com."
       movedNote="Drivers now have their own address. Please sign in here."
       registerLabel="Apply to drive"
       onSignedIn={syncEmailVerification}

@@ -1,13 +1,13 @@
 import {NextResponse, type NextRequest} from "next/server";
-import {siteOfHost, siteUrl, STORE_WORKSPACE_PAGES, websiteUrl, workspaceLink, type WorkspaceSite} from "@/config/sites";
+import {siteOfHost, siteUrl, STORE_WORKSPACE_PAGES, websiteUrl, workspaceLink, type LiaSite, type WorkspaceSite} from "@/config/sites";
 
-/* Pages of the website that the other sites link to. */
-const WEBSITE_PAGE = /^\/(legal|store)(\/|$)/;
+/* Pages for customers. A /store/... that isn't a store owner's page is a store. */
+const CUSTOMER_PAGE = /^\/(home|search|store|product|cart|checkout|orders|notifications|profile|help|login|register)(\/|$)/;
 /* Stores and drivers create their own accounts; the master admin adds administrators. */
-const SITES_WITH_SIGN_UP: readonly WorkspaceSite[] = ["store", "driver"];
+const SITES_WITH_SIGN_UP: readonly LiaSite[] = ["store", "driver"];
 
 /*
- * Gives the admin, stores and drivers their own addresses. This only decides
+ * Gives customers, stores, drivers and the admin their own addresses. This only decides
  * which page is shown: the guards and every server function check who is asking.
  */
 export function proxy(request: NextRequest) {
@@ -25,7 +25,7 @@ export function proxy(request: NextRequest) {
   if (link) return go(siteUrl(link.site, from, link.path + search));
 
   const site = siteOfHost(host);
-  if (!site) {
+  if (!site || site === "customer") {
     /* The project's own names for the pages under /login and /register there. */
     const [, owner, page] = pathname.match(/^\/(\w+)-(login|register)$/) ?? [];
     const ownSite = siteOfHost(owner);
@@ -33,10 +33,13 @@ export function proxy(request: NextRequest) {
     /* OPEN_STORE_LINK and DRIVE_LINK, also in older links. */
     const joining = pathname === "/register" ? siteOfHost(request.nextUrl.searchParams.get("as")) : null;
     if (joining && SITES_WITH_SIGN_UP.includes(joining)) return go(siteUrl(joining, from, "/register"));
-    return NextResponse.next();
+    /* The customer site also shows the public pages, such as the legal ones, but not the website's first page. */
+    if (site) return pathname === "/" ? go(siteUrl(site, from, `/home${search}`)) : NextResponse.next();
+    return CUSTOMER_PAGE.test(pathname) ? go(siteUrl("customer", from, pathname + search)) : NextResponse.next();
   }
 
-  if (WEBSITE_PAGE.test(pathname)) return goToWebsite(pathname + search);
+  if (pathname.startsWith("/store/")) return go(siteUrl("customer", from, pathname + search));
+  if (/^\/legal(\/|$)/.test(pathname)) return goToWebsite(pathname + search);
   /* Where a notification without a link leads. */
   if (pathname === "/home") return go(siteUrl(site, from));
   if (pathname.startsWith("/api/")) return NextResponse.next();

@@ -250,12 +250,13 @@ export default function ProductPage({ params }: ProductPageProps) {
         setApplicablePricing(pricing);
         setPurchaseDistance(distance);
         setPurchaseDistanceKnown(Boolean(route));
-        setPurchaseAllowed(
+        /* Guests are asked to sign in when they add it; the address is checked after that. */
+        setPurchaseAllowed(!userId || (
           Boolean(route) &&
           pricing.decision?.allowed !== false &&
           (pricing.decision?.zoneAccessType === "customer_order_zone" ||
-            distance <= pricing.policy.maxRadiusMiles),
-        );
+            distance <= pricing.policy.maxRadiusMiles)
+        ));
         setGalleryImages(imageData);
         setSelectedImageIndex(0);
         setSelectedQuantity(1);

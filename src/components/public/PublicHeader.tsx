@@ -33,8 +33,9 @@ export function PublicHeader() {
           <PublicSupportButton className={`rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 ${focusRing}`}>Help</PublicSupportButton>
         </nav>
 
-        <Link href="/login" className={`inline-flex h-11 items-center rounded-xl px-3 text-sm font-semibold text-slate-800 hover:bg-slate-100 sm:px-4 ${focusRing}`}>Sign in</Link>
-        <Link href="/register" className={`inline-flex h-11 items-center rounded-xl bg-orange-700 px-4 text-sm font-semibold text-white hover:bg-orange-800 ${focusRing}`}>Join LIA</Link>
+        {/* The customer site, which Link can't open. */}
+        <a href="/login" className={`inline-flex h-11 items-center rounded-xl px-3 text-sm font-semibold text-slate-800 hover:bg-slate-100 sm:px-4 ${focusRing}`}>Sign in</a>
+        <a href="/home" className={`inline-flex h-11 items-center rounded-xl bg-orange-700 px-4 text-sm font-semibold text-white hover:bg-orange-800 ${focusRing}`}>Order now</a>
         <button type="button" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-controls="public-menu" aria-label={menuOpen ? "Close menu" : "Open menu"} className={`-mr-2 flex h-11 w-11 items-center justify-center rounded-xl text-slate-800 hover:bg-slate-100 lg:hidden ${focusRing}`}>
           {menuOpen ? <X aria-hidden="true" className="h-6 w-6" /> : <Menu aria-hidden="true" className="h-6 w-6" />}
         </button>

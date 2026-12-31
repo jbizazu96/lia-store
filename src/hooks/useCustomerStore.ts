@@ -331,19 +331,14 @@ export function useCustomerStore({
                 longitude: domainStore.longitude,
               });
 
-            if (!hasUserLocation) {
-              throw new Error(
-                "Your delivery address needs valid map coordinates. Please update and verify your address."
-              );
-            }
-
-            if (!hasStoreLocation) {
+            /* Without an address the store can still be looked at; its distance stays unknown (0). */
+            if (hasUserLocation && !hasStoreLocation) {
               throw new Error(
                 "This store address needs valid map coordinates before delivery can be calculated."
               );
             }
 
-            {
+            if (hasUserLocation) {
               const route =
                 await getStoreDeliveryRoute(
                   storeId,

@@ -12,7 +12,8 @@ Read this first, and update it in the same commit as the work it describes. Keep
 | Website | Stores, drivers, admins, public pages | `src/` (Next.js, on Vercel) | Live |
 | Shared code | Website and mobile app | `shared/` (plain TypeScript) | In use |
 | Backend | Every app | `functions/` (Firebase) | Live |
-| Customer pages on the website | Customers, for now | `src/app/(customer)`, `src/app/checkout` | Stays; bug fixes only until step 10 |
+| Customer site | Customers in a browser: stores, products and ordering | `src/app/(customer)`, `src/app/checkout`, at customer.liamarketplace.com | Works with the old design; redesign is step 10 |
+| Marketing site | Everyone | `src/app/page.tsx` and the legal pages, at www.liamarketplace.com | Presents LIA; no shopping |
 
 LIA is still in development and has no real users yet.
 
@@ -34,7 +35,7 @@ LIA is still in development and has no real users yet.
 - [ ] **7. Profile and notifications:** favorites, preferences, account deletion, push links, App Check, crash reports
 - [x] **8. Remove the old customer app:** Capacitor, `ios/` and `android/` (2026-12-29). Website ordering stays
 - [ ] **9. Release:** TestFlight, Google Play testing, device checklists in `docs/`, stores
-- [ ] **10. Redesign the customer website:** stores with their products in a wide layout for computers, LIA orange with the road. Today `/home` and the other shopping pages need sign-in; open looking around to everyone. After an order, a QR code to get the app on a computer and a "Get the app" button on a phone, only once the app is in both stores
+- [ ] **10. Redesign the customer website:** stores with their products in a wide layout for computers, LIA orange with the road. Its own address and looking around without an account are done (2026-12-31). After an order, a QR code to get the app on a computer and a "Get the app" button on a phone, only once the app is in both stores
 
 **Step 1 so far (2026-12-28):** the app, live store list, email sign-in, push and a test payment screen are written in `mobile/`. Not yet proven on real phones. The server changes for visible push and saved cards are written; `prepareCheckoutPayment` was published 2026-12-28, the rest is not: `sendTestNotification`, and every function that sends a push.
 
@@ -70,7 +71,7 @@ LIA is still in development and has no real users yet.
 - Signed out, every page shows `SignInPrompt`: the road card, the two buttons, then what an account is for.
 - Buttons at the bottom of a page float over it, slightly see-through, with no bar behind them (the owner's rule). Use `FooterScreen`, `CartBar` or `FloatingBar`, and leave space at the end of the page.
 - Icons come from `Icon`. Copy new shapes from Lucide into `mobile/src/components/iconShapes.ts`; don't use text characters such as ★ or ›.
-- Home's top card (`Banner`) changes by itself: each of the nearest stores with one real product, a different one every time it comes around, in an order that is new each time the app starts. It is always LIA orange. The admin takes stores off it under Home promotions (`settings/homeTopCard` keeps only the hidden ones, so a new store shows by itself), and picks the speed, how many stores take turns and, for each store, when it starts and ends; the app follows those dates by itself (`outsideDates`), without a timer on the server; with every store off, the card is gone and Home starts white. Saving in the admin writes `publicSignals/home`, which open apps follow (`useHomeContent`), so changes show within seconds. Never add claims LIA can't prove, such as "popular".
+- Home's top card (`Banner`) changes by itself: each of the nearest stores with one real product, a different one every time it comes around, in an order that is new each time the app starts. It is always LIA orange. In the admin, Home promotions is only three rows, each with its own page: the top card's stores, the promotion cards (`/promotions/cards`) and store sales. The admin takes stores off the card there (`settings/homeTopCard` keeps only the hidden ones, so a new store shows by itself), and picks the speed, how many stores take turns and, for each store, when it starts and ends; the app follows those dates by itself (`outsideDates`), without a timer on the server; with every store off, the card is gone and Home starts white. Saving in the admin writes `publicSignals/home`, which open apps follow (`useHomeContent`), so changes show within seconds. Never add claims LIA can't prove, such as "popular".
 - The admin's promotions are colorful moving cards below "Stores near you" (`PromotionCards`, `PromotionArt`), the only place that isn't LIA orange. Their colors and 18 pictures are in `shared/config/promotionLooks.ts` and the movement in `promotionMotion.ts`, which the admin's preview uses too; the server has a copy of the picture names. The admin form picks a picture and color from words in the title (`pictureForTitle`). When one ends, the app hides it at that moment and `syncShipday`, the every-minute timer, turns it off. They are only messages, except one with `freeDeliveryFromCents`: while it shows, that amount replaces the usual free delivery amount everywhere (`functions/src/services/freeDeliveryPromotion.ts`, used by `getMarketplacePricing` and checkout). The form reads the amount from the message (`shared/config/promotionOffer.ts`, copied on the server) and refuses two different amounts. A new promotion can start from a ready one (`src/utils/promotionIdeas.ts`); the form then asks only what its words need (`promisesIn`). Ready texts never promise a discount, because checkout has none. They move by themselves (`useAutoSlide`, shared with the top card). The admin picks the speed and how many go in a row (`settings/homePromotions`); the next rows go between the stores' products and before “Farther away” (`promotionRows`). A promotion about some stores keeps them in `storeIds`, and its button opens `/stores` with only those; its `targetPath` stays `/home`. Free delivery on a first order is a separate rule (below); there is no student discount.
 - A grocery product page ends with up to three rows of other products from the same store (`suggestionRows`): its category, what is on sale, then a mix. Never from another store, because an order comes from one. Restaurant dishes have none (the owner's choice).
 - Home and grocery pages show the category icons chosen in admin (`CategoryTiles` with `icons`), not pictures of products.
@@ -108,15 +109,19 @@ The database is Firestore **Enterprise**. It makes no indexes by itself and does
 - This matters most for the timers (`functions/src/scheduler`, `claid/pollClaidImageJobs.ts`, `email/resendEmailDelivery.ts`). Publish indexes with `--only firestore:indexes`.
 - Orders from checkouts that were never paid stay `pending`. Ask for `checkoutStatus == "confirmed"` in the query, not after it.
 
-## Admin, store and driver addresses
+## Customer, store, driver and admin addresses
 
-They are at `admin.liamarketplace.com`, `store.liamarketplace.com` and `driver.liamarketplace.com`; on this computer `http://admin.localhost:3000` and so on. They are the same project and the same Vercel release as the website.
+They are at `customer.liamarketplace.com`, `store.liamarketplace.com`, `driver.liamarketplace.com` and `admin.liamarketplace.com`; `www.liamarketplace.com` only presents LIA. On this computer `http://admin.localhost:3000` and so on. They are all one project and one Vercel release.
+
+- **A new customer page outside `src/app/(customer)` must be added to `CUSTOMER_PAGE`** in `src/proxy.ts`; the website sends those to the customer site, so links in emails and saved notifications keep working. On the website, link to customer pages with `<a>`: `Link` can't open another site.
+- Anyone can look at Home, search, stores and products (`OPEN_PAGES` in `src/app/(customer)/layout.tsx`). Adding to the cart and saving a store ask to sign in and then return to that page (`src/services/auth/nextPage.ts`), like the phone app.
+- Without an address, show no distance, time or delivery fee: they are 0 in the data, not free. Use `DeliveryNeedsAddress`.
 
 - The pages stay in `src/app/admin`, `src/app/store` and `src/app/driver`. `src/proxy.ts` shows them without that first part in the address and sends old links there. The names are in `src/config/sites.ts`.
-- **A new page for store owners must be added to `STORE_WORKSPACE_PAGES`** in `src/config/sites.ts`. Any other `/store/<id>` is a store seen by customers, on the website.
+- **A new page for store owners must be added to `STORE_WORKSPACE_PAGES`** in `src/config/sites.ts`. Any other `/store/<id>` is a store seen by customers.
 - Links between pages of one site have no `/admin`, `/store` or `/driver`: write `/products`, not `/store/products`. Server functions, emails, Stripe and saved notifications still use `/admin/...`, `/store/...` and `/driver/...`; pass such a link through `withoutSitePrefix`.
-- A new public page that these sites link to must be added to `WEBSITE_PAGE` in `src/proxy.ts`.
-- Each site has its own sign-in (`src/app/admin-login`, `store-login` and `driver-login`). Signing in on one doesn't sign in on another. The admin accepts only an email and password, no Google or Apple (the owner's choice). Stores and drivers create their account at `/register` on their own site; the website's `/register` is only for customers (`src/components/auth/CreateAccount.tsx`). Email verification and password reset stay on the website, which then sends the person back (`src/services/auth/signInSite.ts`).
+- From the admin, store and driver sites only `/legal` pages lead to the website; add any new public page they link to in `src/proxy.ts`.
+- Each site has its own sign-in (`src/app/admin-login`, `store-login` and `driver-login`). Signing in on one doesn't sign in on another. The admin accepts only an email and password, no Google or Apple (the owner's choice). Stores and drivers create their account at `/register` on their own site; the customer site's `/register` is only for customers (`src/components/auth/CreateAccount.tsx`). Email verification and password reset stay on the website, which then sends the person back (`src/services/auth/signInSite.ts`).
 - Each address must also be allowed in Vercel, Cloudflare (DNS) and Firebase sign-in, and in the Google keys if they are ever limited to websites.
 
 ## Admin lists

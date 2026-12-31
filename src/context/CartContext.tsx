@@ -15,7 +15,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import {useRouter} from "next/navigation";
 import {auth} from "@/lib/firebase";
+import {signInLink} from "@/services/auth/nextPage";
 import {
   onAuthStateChanged,
   type User,
@@ -71,6 +73,7 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({children}: {children: ReactNode}) {
+  const router = useRouter();
   const [items, setItems] = useState<CartItem[]>([]);
   const [fulfillmentType, setFulfillmentType] =
     useState<FulfillmentType>("delivery");
@@ -246,6 +249,12 @@ const addItem = async (
   added: boolean;
   existingStoreName?: string;
 }> => {
+  /* Looking around is open to everyone; a cart belongs to an account. */
+  if (!auth.currentUser) {
+    router.push(signInLink());
+    return {added: false};
+  }
+
   const existingStoreId =
     items[0]?.storeId ?? null;
 

@@ -8,13 +8,13 @@ import {PublicSupportButton} from "./PublicSupportButton";
 const linkClass = `inline-flex min-h-9 items-center rounded text-left text-slate-600 hover:text-orange-700 hover:underline ${focusRing}`;
 
 const GROUPS = [
-  {title: "Join LIA", links: [
-    {href: "/register?as=customer", label: "Shop"},
+  {title: "Join LIA", otherSite: true, links: [
+    {href: "/home", label: "Shop"},
     {href: OPEN_STORE_LINK, label: "Open a store"},
     {href: DRIVE_LINK, label: "Drive"},
     {href: "/login", label: "Sign in"},
   ]},
-  {title: "Policies", links: [
+  {title: "Policies", otherSite: false, links: [
     {href: "/legal/customer-terms", label: "Customer terms"},
     {href: "/legal/privacy", label: "Privacy"},
     {href: "/legal/refund-policy", label: "Refunds and cancellations"},
@@ -41,11 +41,11 @@ export function PublicFooter() {
             <Image src="/brand/lia-logo-transparent-256.png" alt="LIA Marketplace" width={80} height={80} className="-ml-1 -mt-4" />
             <p className="max-w-xs text-sm leading-6 text-slate-600">Groceries, meals and specialty products from independent stores, for pickup or delivery.</p>
           </div>
-          {GROUPS.map(({title, links}) => (
+          {GROUPS.map(({title, otherSite, links}) => (
             <FooterGroup key={title} title={title}>
               {links.map(({href, label}) => (
                 <li key={href}>
-                  {href === OPEN_STORE_LINK || href === DRIVE_LINK
+                  {otherSite /* Link can't open another site. */
                     ? <a href={href} className={linkClass}>{label}</a>
                     : <Link href={href} className={linkClass}>{label}</Link>}
                 </li>

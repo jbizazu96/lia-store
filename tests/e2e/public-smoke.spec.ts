@@ -6,9 +6,15 @@ test("public marketplace loads on a mobile viewport", async ({page}) => {
   await expect(page.locator("body")).toBeVisible();
 });
 
+test("anyone can open the stores from the website", async ({page}) => {
+  await page.goto("/");
+  await page.getByRole("link", {name: /start shopping/i}).click();
+  await expect(page).toHaveURL(/\/\/customer\.localhost:\d+\/home$/, {timeout: 15_000});
+});
+
 test("an unauthenticated customer route does not expose order data", async ({page}) => {
   await page.goto("/orders");
-  await expect(page).toHaveURL(/\/login/, {timeout: 15_000});
+  await expect(page).toHaveURL(/\/\/customer\.localhost:\d+\/login\?next=%2Forders$/, {timeout: 15_000});
   await expect(page.getByText(/order history|past orders/i)).not.toBeVisible();
 });
 

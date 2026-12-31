@@ -5,10 +5,6 @@
 */
 import {useEffect, useState} from "react";
 
-/*
-  Next.js navigation.
-*/
-import {useRouter} from "next/navigation";
 import {formatPhoneNumber} from "@/utils/phone";
 import {ArrowRight, CheckCircle, Mail, Phone, ShoppingBasket, User, UtensilsCrossed, type LucideIcon} from "lucide-react";
 import {AuthError, AuthField, AuthPasswordField, AuthSubmitButton} from "@/components/auth/AuthFields";
@@ -45,7 +41,6 @@ function SignInLink() {
 
 /** The page to create one kind of account. Stores first say what they sell. */
 export function CreateAccount({accountType}: {accountType: RegistrationAccountType}) {
-  const router = useRouter();
   const isStore = accountType === "store_owner";
   const [storeKind, setStoreKind] = useState<StoreKind | null>(null);
   const tagline = TAGLINES[accountType];
@@ -151,7 +146,7 @@ export function CreateAccount({accountType}: {accountType: RegistrationAccountTy
       setError("");
       rememberSignInSite();
 
-      setTimeout(() => openSignIn(router), 3000);
+      setTimeout(() => openSignIn(), 3000);
     } catch (err: unknown) {
       console.error(err);
       if (err instanceof Error) {

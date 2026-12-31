@@ -4,6 +4,7 @@ import { useNotifications } from "@/context/NotificationContext";
 import Link from "next/link";
 import {Bell, ChevronDown, ShoppingCart} from "lucide-react";
 import Image from "next/image";
+import {useAuth} from "@/context/AuthContext";
 import {useCart} from "@/context/CartContext";
 import { useRouter } from "next/navigation";
 
@@ -17,6 +18,7 @@ export function TopNavigation({
   onDeliveryAddressClick,
 }: TopNavigationProps) {
   const {itemCount} = useCart();
+  const { user } = useAuth();
   const { unreadCount } = useNotifications();
   const router = useRouter();
 
@@ -57,8 +59,10 @@ export function TopNavigation({
 
           {/* Navigation and Support live in the floating bottom bar. */}
           <div className="ml-2 flex shrink-0 items-center gap-1">
+            {!user && <Link href="/login" className="inline-flex h-10 items-center rounded-xl bg-orange-600 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-orange-700">Sign in</Link>}
+
             {/* Notifications */}
-            <button
+            {user && <button
               onClick={() => router.push("/notifications")}
               className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-black/[0.05] bg-white shadow-sm transition hover:border-orange-200"
               aria-label="Notifications"
@@ -72,7 +76,7 @@ export function TopNavigation({
                     : unreadCount}
                 </span>
               )}
-            </button>
+            </button>}
 
             {/* Cart */}
             <Link 

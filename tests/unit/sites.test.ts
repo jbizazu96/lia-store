@@ -3,6 +3,7 @@ import {describe, expect, it} from "vitest";
 import {readdirSync} from "node:fs";
 import {STORE_WORKSPACE_PAGES, withoutSitePrefix} from "@/config/sites";
 import {proxy} from "@/proxy";
+import {pageAfterSignIn, signInLink} from "@/services/auth/nextPage";
 
 function open(address: string) {
   const {host} = new URL(address);
@@ -14,6 +15,7 @@ function open(address: string) {
 const ADMIN = "https://admin.liamarketplace.com";
 const STORE = "https://store.liamarketplace.com";
 const DRIVER = "https://driver.liamarketplace.com";
+const CUSTOMER = "https://customer.liamarketplace.com";
 const SITE = "https://www.liamarketplace.com";
 
 describe("the admin site", () => {
@@ -81,6 +83,52 @@ describe("the driver site", () => {
   });
 });
 
+describe("the customer site", () => {
+  it("opens on Home", () => {
+    expect(open(CUSTOMER + "/").goesTo).toBe(`${CUSTOMER}/home`);
+  });
+
+  it("keeps its pages, and the public ones they link to", () => {
+    for (const path of ["/home", "/search?q=rice", "/store/abc123", "/product/1", "/cart", "/orders/1", "/checkout/payment-result?orderId=1", "/login?next=%2Fcart", "/register", "/legal/privacy", "/reset-password", "/manifest.webmanifest"]) {
+      expect(open(CUSTOMER + path)).toEqual({goesTo: null, shows: null});
+    }
+  });
+
+  it("gets every customer link of the website, as in emails and saved notifications", () => {
+    for (const path of ["/home", "/search", "/store/abc123", "/store/abc123/category/rice", "/product/1", "/cart", "/checkout", "/orders", "/orders/1?review=1", "/notifications", "/profile", "/help?request=order-zone", "/login", "/register", "/register?as=customer", "/register?as=admin"]) {
+      expect(open(SITE + path).goesTo).toBe(CUSTOMER + path);
+    }
+    expect(open("http://localhost:3000/orders/1").goesTo).toBe("http://customer.localhost:3000/orders/1");
+  });
+
+  it("knows every customer page in the project", () => {
+    const pages = readdirSync("src/app/(customer)", {withFileTypes: true}).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+    expect(pages.length).toBeGreaterThan(5);
+    for (const page of pages) expect(open(`${SITE}/${page}/1`).goesTo).toBe(`${CUSTOMER}/${page}/1`);
+  });
+
+  it("sends stores and drivers to their own create-account page", () => {
+    expect(open(`${CUSTOMER}/register?as=store`).goesTo).toBe(`${STORE}/register`);
+    expect(open(`${CUSTOMER}/register?as=driver`).goesTo).toBe(`${DRIVER}/register`);
+  });
+});
+
+describe("the page after signing in", () => {
+  const after = (search: string) => pageAfterSignIn({origin: CUSTOMER, search});
+
+  it("is the one they came from", () => {
+    expect(after("?next=%2Fstore%2Fabc%3Fdistance%3D2")).toBe("/store/abc?distance=2");
+    expect(signInLink("/store/abc?distance=2")).toBe("/login?next=%2Fstore%2Fabc%3Fdistance%3D2");
+    expect(after("")).toBe("/home");
+  });
+
+  it("is never on another website", () => {
+    for (const next of ["https://example.com", "//example.com", "/\\example.com", "/\t/example.com", "javascript:alert(1)", "/login?next=/login"]) {
+      expect(after(`?next=${encodeURIComponent(next)}`)).toBe("/home");
+    }
+  });
+});
+
 describe("links from emails, notifications and Stripe", () => {
   it.each([
     ["/admin", `${ADMIN}/`],
@@ -94,8 +142,8 @@ describe("links from emails, notifications and Stripe", () => {
     ["/driver/onboarding/stripe?stripe=return", `${DRIVER}/onboarding/stripe?stripe=return`],
     ["/driver-login", `${DRIVER}/login`],
   ])("opens %s on its own site", (path, address) => {
-    for (const site of [SITE, ADMIN, STORE, DRIVER]) {
-      if (!path.endsWith("-login") || site === SITE) expect(open(site + path).goesTo).toBe(address);
+    for (const site of [SITE, CUSTOMER, ADMIN, STORE, DRIVER]) {
+      if (!path.endsWith("-login") || site === SITE || site === CUSTOMER) expect(open(site + path).goesTo).toBe(address);
     }
   });
 
@@ -117,8 +165,8 @@ describe("links from emails, notifications and Stripe", () => {
 });
 
 describe("the website", () => {
-  it("keeps its own pages, with the stores customers see", () => {
-    for (const path of ["/", "/orders", "/login", "/register", "/register?as=customer", "/register?as=admin", "/drivers", "/administrators", "/store/abc123", "/store/abc123/info", "/store/abc123/category/rice"]) {
+  it("only presents LIA, with the legal and account pages emails link to", () => {
+    for (const path of ["/", "/legal/privacy", "/legal/account-deletion", "/taxes", "/verify-email?oobCode=1", "/reset-password?oobCode=1", "/drivers", "/administrators", "/homes"]) {
       expect(open(SITE + path)).toEqual({goesTo: null, shows: null});
     }
     expect(withoutSitePrefix("/store/abc123")).toBe("/store/abc123");
@@ -127,6 +175,6 @@ describe("the website", () => {
   it("shows public pages opened from the other sites", () => {
     expect(open(`${ADMIN}/legal/privacy`).goesTo).toBe(`${SITE}/legal/privacy`);
     expect(open(`${STORE}/legal/privacy`).goesTo).toBe(`${SITE}/legal/privacy`);
-    expect(open(`${STORE}/store/abc123`).goesTo).toBe(`${SITE}/store/abc123`);
+    expect(open(`${STORE}/store/abc123`).goesTo).toBe(`${CUSTOMER}/store/abc123`);
   });
 });

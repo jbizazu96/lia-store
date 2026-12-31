@@ -1,15 +1,17 @@
 /*
- * The admin, stores and drivers have their own addresses. They are the same
- * project as the website: the pages stay in src/app/admin, src/app/store and
- * src/app/driver, and src/proxy.ts shows them there without /admin, /store or
- * /driver in the address. On a computer: http://store.localhost:3000.
+ * Customers, stores, drivers and the admin have their own addresses; the
+ * website at www only presents LIA. All are one project: the pages stay in
+ * src/app, and src/proxy.ts decides where each is shown. Pages of the admin,
+ * stores and drivers are shown without /admin, /store or /driver in the
+ * address. On a computer: http://store.localhost:3000.
  */
 export type WorkspaceSite = "admin" | "store" | "driver";
+export type LiaSite = WorkspaceSite | "customer";
 
 const DOMAIN = "liamarketplace.com";
-const WORKSPACE_SITES: readonly WorkspaceSite[] = ["admin", "store", "driver"];
+const SITES: readonly LiaSite[] = ["admin", "store", "driver", "customer"];
 
-/** The store owner's pages. Any other /store/... is a store seen by customers, on the website. */
+/** The store owner's pages. Any other /store/... is a store seen by customers. */
 export const STORE_WORKSPACE_PAGES: ReadonlySet<string> = new Set([
   "analytics", "dashboard", "earnings", "notifications", "onboarding",
   "pending-approval", "products", "promotions", "settings", "store-orders",
@@ -26,13 +28,13 @@ function isThisComputer({hostname}: Address): boolean {
 }
 
 /** Which of the separate sites a host is, or null for the website. */
-export function siteOfHost(host: string | null | undefined): WorkspaceSite | null {
+export function siteOfHost(host: string | null | undefined): LiaSite | null {
   const name = host?.toLowerCase().split(".")[0];
-  return WORKSPACE_SITES.find((site) => site === name) ?? null;
+  return SITES.find((site) => site === name) ?? null;
 }
 
-/** The full address of a page of the admin, store or driver site, opened from anywhere. */
-export function siteUrl(site: WorkspaceSite, from: Address, path = "/"): string {
+/** The full address of a page of one of these sites, opened from anywhere. */
+export function siteUrl(site: LiaSite, from: Address, path = "/"): string {
   return `${isThisComputer(from) ? `http://${site}.localhost${from.port && `:${from.port}`}` : `https://${site}.${DOMAIN}`}${path}`;
 }
 
@@ -41,7 +43,7 @@ export function websiteUrl(from: Address, path = "/"): string {
   return `${isThisComputer(from) ? `http://localhost${from.port && `:${from.port}`}` : `https://www.${DOMAIN}`}${path}`;
 }
 
-/** "/admin/orders?status=x" is "/orders?status=x" on the admin site. Null for a page of the website. */
+/** "/admin/orders?status=x" is "/orders?status=x" on the admin site. Null for any other page. */
 export function workspaceLink(link: string): {site: WorkspaceSite; path: string} | null {
   const [, name, rest = ""] = link.match(/^\/(admin|store|driver)(?=[/?#]|$)(.*)$/) ?? [];
   if (!name) return null;

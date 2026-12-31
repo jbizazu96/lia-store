@@ -27,6 +27,8 @@ import {createPortal} from "react-dom";
 import {
   CustomerBottomNavigation,
 } from "@/components/customer/navigation/CustomerBottomNavigation";
+import {auth} from "@/lib/firebase";
+import {signInLink} from "@/services/auth/nextPage";
 import {orderZoneRequestClientService} from "@/services/customer/orderZoneRequestClientService";
 
 export default function HelpPage() {
@@ -65,6 +67,11 @@ export default function HelpPage() {
 
   const submitOrderZoneRequest = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    await auth.authStateReady();
+    if (!auth.currentUser) {
+      router.push(signInLink("/help?request=order-zone"));
+      return;
+    }
     setSubmitting(true);
     setFormMessage("");
     try {

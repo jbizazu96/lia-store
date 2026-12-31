@@ -21,6 +21,8 @@ interface StoreCardProps {
   priority?: boolean;
   pricingLoading?: boolean;
   pickupAvailable?: boolean;
+  /* Distance and fee are unknown until there is an address. */
+  withoutAddress?: boolean;
 }
 
 export function StoreCard({
@@ -30,6 +32,7 @@ export function StoreCard({
   priority = false,
   pricingLoading = false,
   pickupAvailable = false,
+  withoutAddress = false,
 }: StoreCardProps) {
   const [isSavingFavorite, setIsSavingFavorite] = useState(false);
   const maxRadius = store.maxDeliveryMiles || Infinity;
@@ -94,7 +97,7 @@ export function StoreCard({
             </div>
           ) : pickupAvailable && deliveryUnavailable ? (
             <div className="rounded-full bg-white/95 px-3 py-1.5 text-xs font-bold text-orange-700 shadow-sm">Pickup available</div>
-          ) : zoneLabel ? (
+          ) : !withoutAddress ? (
             <div className="rounded-full bg-white/95 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm">{zoneLabel}</div>
           ) : null}
       </div>
@@ -144,6 +147,11 @@ export function StoreCard({
             <div className="h-4 w-44 animate-pulse rounded bg-slate-100" />
             <p className="text-sm font-medium text-slate-500">Calculating delivery details…</p>
           </div>
+        ) : withoutAddress ? (
+          <p className="flex items-center gap-1.5 text-sm font-medium text-slate-600">
+            {hasReviews && <><span className="font-bold text-slate-900">{(store.rating ?? 0).toFixed(1)}</span><Star className="h-4 w-4 fill-slate-700 text-slate-700" /><span>·</span></>}
+            <span>{[store.city, storeStatus.statusText].filter(Boolean).join(" · ")}</span>
+          </p>
         ) : <><div className="flex items-center gap-1.5 text-sm font-medium text-slate-600">
           {hasReviews && <><span className="font-bold text-slate-900">{(store.rating ?? 0).toFixed(1)}</span><Star className="h-4 w-4 fill-slate-700 text-slate-700" /><span>·</span></>}
           <span>{formattedDistance}</span>

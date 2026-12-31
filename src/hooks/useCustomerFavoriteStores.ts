@@ -15,19 +15,23 @@ import {
   useEffect,
   useState,
 } from "react";
+import {useRouter} from "next/navigation";
+import {auth} from "@/lib/firebase";
+import {signInLink} from "@/services/auth/nextPage";
 import {
   customerFavoriteStoreClientService,
 } from "@/services/store/customerFavoriteStoreClientService";
 
 export function useCustomerFavoriteStores() {
+  const router = useRouter();
   const [storeIds, setStoreIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
 
-    void customerFavoriteStoreClientService
-      .get()
+    void auth.authStateReady()
+      .then(() => auth.currentUser ? customerFavoriteStoreClientService.get() : {storeIds: []})
       .then(({ storeIds: ids }) => {
         if (active) {
           setStoreIds(ids);
@@ -52,6 +56,11 @@ export function useCustomerFavoriteStores() {
       storeId: string,
       isFavorite: boolean
     ) => {
+      if (!auth.currentUser) {
+        router.push(signInLink());
+        return;
+      }
+
       const previousStoreIds = storeIds;
       const nextStoreIds = isFavorite
         ? [...new Set([...previousStoreIds, storeId])]
@@ -71,7 +80,7 @@ export function useCustomerFavoriteStores() {
         throw error;
       }
     },
-    [storeIds]
+    [router, storeIds]
   );
 
   return {

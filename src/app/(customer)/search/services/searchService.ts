@@ -32,7 +32,7 @@ import {
 } from "@/services/store/storeSchedule";
 import {marketplacePricingClientService} from "@/services/pricing/marketplacePricingClientService";
 import {getCachedStoreDeliveryRoutes} from "@/services/delivery/deliveryRoutesClientService";
-import {normalizeSearchTerm as normalize} from "../../../../shared/utils/searchTerm";
+import {normalizeSearchTerm as normalize} from "../../../../../shared/utils/searchTerm";
 import type {
   SearchResult,
   StoreData,

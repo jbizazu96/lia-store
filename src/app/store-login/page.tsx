@@ -14,7 +14,7 @@ export default function StoreLoginPage() {
       subtitle="Sign in to run your store"
       tagline="For grocery stores and restaurants on LIA."
       accountTypes={STORE_ACCOUNTS}
-      refusal="This sign-in is only for stores and restaurants. Customers sign in at www.liamarketplace.com, and drivers at driver.liamarketplace.com."
+      refusal="This sign-in is only for stores and restaurants. Customers sign in at customer.liamarketplace.com, and drivers at driver.liamarketplace.com."
       movedNote="Stores and restaurants now have their own address. Please sign in here."
       registerLabel="Open a store on LIA"
       onSignedIn={syncEmailVerification}

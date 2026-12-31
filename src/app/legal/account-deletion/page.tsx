@@ -42,13 +42,13 @@ export default function AccountDeletionInformationPage() {
           </p>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <Link
-              href="/login"
+            <a
+              href="/profile"
               className={primaryButton}
             >
               <LogIn className="h-4 w-4" />
               Sign in to request deletion
-            </Link>
+            </a>
             <a
               href="mailto:info@liamarketplace.com?subject=LIA%20Marketplace%20Customer%20Account%20Deletion%20Request"
               className={secondaryButton}
