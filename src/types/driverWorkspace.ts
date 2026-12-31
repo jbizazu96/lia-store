@@ -73,7 +73,11 @@ export interface DriverProfile {
 export interface DriverPayment {
   id: string;
   orderNumber: string | null;
+  storeName: string | null;
   amount: number;
+  /** What the amount is made of; null when the order no longer says. */
+  deliveryPay: number | null;
+  tip: number | null;
   status: "pending" | "paid" | "failed";
   paidAt: string | null;
   createdAt: string | null;
@@ -88,12 +92,19 @@ export interface DriverPaymentTotals {
   paid: number;
 }
 
-export interface DriverNotification {
-  id: string;
-  title: string;
-  body: string;
-  type: string;
-  read: boolean;
-  createdAt: string | null;
-  deepLink?: string;
+export interface DriverEarningsDay {
+  /** Such as "2026-12-31", where the driver works. */
+  day: string;
+  amount: number;
+  deliveries: number;
+}
+
+/** Seven days of pay. */
+export interface DriverEarnings {
+  timeZone: string;
+  days: DriverEarningsDay[];
+  payments: Array<DriverPayment & {day: string}>;
+  /** Not sent yet or didn't go through, from any day. */
+  waiting: DriverPayment[];
+  totals: DriverPaymentTotals;
 }

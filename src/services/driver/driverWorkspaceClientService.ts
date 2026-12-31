@@ -15,6 +15,7 @@ import {
 } from "@/lib/firebase";
 import {lastStoreData, loadStoreData} from "@/services/store/storeData";
 import type {
+  DriverEarnings,
   DriverPayment,
   DriverPaymentTotals,
   DriverProfile,
@@ -96,7 +97,8 @@ async function load<T>(key: string, name: string, data?: unknown, fresh = false)
 /** The pages as they were last time, to show while they load again. */
 export const lastDriverPage = {
   summary: () => lastStoreData<DriverWorkspaceSummary>("driver-summary"),
-  payments: () => lastStoreData<DriverPaymentsPage>("driver-payments:"),
+  payments: () => lastStoreData<DriverPaymentsPage>("driver-payments"),
+  earnings: (weeksBack: number) => lastStoreData<DriverEarnings>(`driver-earnings:${weeksBack}`),
 };
 
 export const driverWorkspaceClientService = {
@@ -115,8 +117,12 @@ export const driverWorkspaceClientService = {
     {profile}
   ),
 
-  getPayments: (cursor = "") =>
-    load<DriverPaymentsPage>(`driver-payments:${cursor}`, "getDriverWorkspacePayments", cursor ? {cursor} : {}),
+  /** The latest few, for Home. */
+  getPayments: () =>
+    load<DriverPaymentsPage>("driver-payments", "getDriverWorkspacePayments", {pageSize: 5}),
+
+  getEarnings: (weeksBack = 0) =>
+    load<DriverEarnings>(`driver-earnings:${weeksBack}`, "getDriverWorkspaceEarnings", {weeksBack}),
 
   submitDocumentReplacement: (input: {
     field:

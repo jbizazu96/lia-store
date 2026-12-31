@@ -109,17 +109,60 @@ async function requireApprovedDriver(uid: string) {
   return driver;
 }
 
-async function getPayments(uid: string, pageSize = 25, cursor = "") {
+type Transfers = FirebaseFirestore.QueryDocumentSnapshot[];
+
+/** A driver's transfers, as the driver site shows them. */
+async function driverPayments(transfers: Transfers) {
+  const orderIds = Array.from(new Set(transfers.map((transfer) => valueString(transfer.data().orderId)).filter(Boolean)));
+  /* Only these three: an order also has the customer's name, address and phone. */
+  const orders = orderIds.length
+    ? await db.getAll(
+      ...orderIds.map((orderId) => db.collection("orders").doc(orderId)),
+      {fieldMask: ["orderNumber", "store.name", "pricing.tipAmount"]},
+    )
+    : [];
+  const orderById = new Map(orders.map((order) => [order.id, order.data()]));
+
+  return transfers.map((transfer) => {
+    const data = transfer.data();
+    const order = orderById.get(valueString(data.orderId));
+    const rawStatus = valueString(data.status);
+    const cents = amount(data.amount);
+    /* The driver gets the whole tip; the rest is for the delivery. */
+    const tip = order?.pricing?.tipAmount;
+    const tipKnown = typeof tip === "number" && tip >= 0 && tip <= cents;
+    const status: "paid" | "failed" | "pending" = rawStatus === "completed" ? "paid" : rawStatus === "failed" ? "failed" : "pending";
+    return {
+      id: transfer.id,
+      orderNumber: valueString(order?.orderNumber) || null,
+      storeName: valueString(order?.store?.name) || null,
+      /* Transfers store cents; the UI consistently displays dollars. */
+      amount: cents / 100,
+      deliveryPay: tipKnown ? (cents - tip) / 100 : null,
+      tip: tipKnown ? tip / 100 : null,
+      status,
+      paidAt: iso(data.completedAt),
+      createdAt: iso(data.createdAt) ?? iso(data.updatedAt),
+    };
+  });
+}
+
+const newestFirst = (left: {paidAt: string | null; createdAt: string | null}, right: {paidAt: string | null; createdAt: string | null}) =>
+  (right.paidAt ?? right.createdAt ?? "").localeCompare(left.paidAt ?? left.createdAt ?? "");
+
+function driverTransfers(uid: string) {
   /*
    * Marketplace settlement now records every recipient obligation in
    * paymentTransfers.  The old payouts collection is not part of the live
    * transfer flow, so reading it made the driver app show zero earnings.
    */
-  let query = db.collection("paymentTransfers")
+  return db.collection("paymentTransfers")
     .where("recipient.id", "==", uid)
-    .where("recipient.type", "==", "driver")
-    .orderBy("updatedAt", "desc")
-    .limit(pageSize);
+    .where("recipient.type", "==", "driver");
+}
+
+async function getPayments(uid: string, pageSize = 25, cursor = "") {
+  let query = driverTransfers(uid).orderBy("updatedAt", "desc").limit(pageSize);
   if (cursor) {
     const cursorDocument = await db.collection("paymentTransfers").doc(cursor).get();
     if (!cursorDocument.exists || cursorDocument.data()?.recipient?.id !== uid || cursorDocument.data()?.recipient?.type !== "driver") {
@@ -127,48 +170,58 @@ async function getPayments(uid: string, pageSize = 25, cursor = "") {
     }
     query = query.startAfter(cursorDocument);
   }
-  const snapshot = await query.get();
-  const orderIds = Array.from(new Set(
-    snapshot.docs
-      .map((document) => valueString(document.data().orderId))
-      .filter(Boolean),
-  ));
-  const orders = orderIds.length
-    ? await db.getAll(
-      ...orderIds.map((orderId) => db.collection("orders").doc(orderId)),
-    )
-    : [];
-  const orderNumbers = new Map(
-    orders.map((order) => [
-      order.id,
-      valueString(order.data()?.orderNumber) || null,
-    ]),
-  );
+  const {docs} = await query.get();
+  return {
+    payments: (await driverPayments(docs)).sort(newestFirst),
+    nextCursor: docs.length === pageSize ? docs[docs.length - 1].id : null,
+  };
+}
 
-  return snapshot.docs.map((document) => {
-    const data = document.data();
-    const rawStatus = valueString(data.status);
-    const orderId = valueString(data.orderId);
-    return {
-      id: document.id,
-      orderNumber: orderNumbers.get(orderId) ?? null,
-      /* Transfers store cents; the UI consistently displays dollars. */
-      amount: amount(data.amount) / 100,
-      status: rawStatus === "completed"
-        ? "paid"
-        : rawStatus === "failed"
-          ? "failed"
-          : "pending",
-      paidAt: iso(data.completedAt),
-      createdAt: iso(data.createdAt) ?? iso(data.updatedAt),
-    };
-  }).sort((left, right) => (right.paidAt ?? right.createdAt ?? "").localeCompare(left.paidAt ?? left.createdAt ?? ""));
+/* Far more than one driver delivers in seven days. */
+const WEEK_LIMIT = 500;
+const WAITING_LIMIT = 50;
+const OLDEST_WEEK = 104;
+
+/** Seven days of pay, day by day, with every delivery in them. `weeksBack` 0 ends today. */
+async function getWeek(uid: string, driver: Record<string, unknown> | undefined, weeksBack: number) {
+  const timeZone = await resolveHomeTimeZone(driver);
+  const [year, month, today] = localDateKey(new Date(), timeZone, false).split("-").map(Number);
+  const lastDay = today - weeksBack * 7;
+  /* Midnight can be missing when the clock changes, so days are named from the calendar. */
+  const dayKey = (day: number) => new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
+  const startOf = (day: number) => zonedStart(year, month, day, timeZone).toISOString();
+
+  const {docs} = await driverTransfers(uid)
+    .where("status", "==", "completed")
+    .where("completedAt", ">=", startOf(lastDay - 6))
+    .where("completedAt", "<", startOf(lastDay + 1))
+    .orderBy("completedAt")
+    .limit(WEEK_LIMIT)
+    .get();
+  const payments = (await driverPayments(docs)).sort(newestFirst).map((payment) => ({
+    ...payment,
+    day: localDateKey(new Date(payment.paidAt ?? 0), timeZone, false),
+  }));
+  const days = [6, 5, 4, 3, 2, 1, 0].map((back) => {
+    const day = dayKey(lastDay - back);
+    const paid = payments.filter((payment) => payment.day === day);
+    /* Added up in cents, so that no fraction of a cent appears. */
+    return {day, amount: paid.reduce((total, payment) => total + Math.round(payment.amount * 100), 0) / 100, deliveries: paid.length};
+  });
+  return {timeZone, days, payments};
+}
+
+async function getWaiting(uid: string) {
+  const {docs} = await driverTransfers(uid)
+    .where("status", "in", ["pending", "eligible", "processing", "failed"])
+    .orderBy("updatedAt", "desc")
+    .limit(WAITING_LIMIT)
+    .get();
+  return (await driverPayments(docs)).sort(newestFirst);
 }
 
 async function paymentTotals(uid: string, driver: Record<string, unknown> | undefined) {
-  const base = db.collection("paymentTransfers")
-    .where("recipient.id", "==", uid)
-    .where("recipient.type", "==", "driver");
+  const base = driverTransfers(uid);
   /* Days start at midnight where the driver works. Payment records save their
    * dates as ISO text, and a Timestamp never matches text. */
   const timeZone = await resolveHomeTimeZone(driver);
@@ -201,7 +254,7 @@ function documentStatus(label: string, value: unknown) {
 async function getSummary(uid: string) {
   const driver = await requireApprovedDriver(uid);
   const data = driver.data() ?? {};
-  const [payments, totals] = await Promise.all([getPayments(uid, 1), paymentTotals(uid, data)]);
+  const [{payments}, totals] = await Promise.all([getPayments(uid, 1), paymentTotals(uid, data)]);
   const address = isRecord(data.address) ? data.address : {};
   const serviceArea = isRecord(data.serviceArea) ? data.serviceArea : {};
   const vehicle = isRecord(data.vehicle) ? data.vehicle : {};
@@ -305,8 +358,22 @@ export const getDriverWorkspacePayments = onCall({ region: "us-central1" }, asyn
   const requestedSize = Number(input.pageSize);
   const pageSize = Number.isInteger(requestedSize) ? Math.min(50, Math.max(1, requestedSize)) : 25;
   const cursor = valueString(input.cursor);
-  const [payments, totals] = await Promise.all([getPayments(request.auth.uid, pageSize, cursor), paymentTotals(request.auth.uid, driver.data())]);
-  return { payments, totals, nextCursor: payments.length === pageSize ? payments.at(-1)?.id ?? null : null };
+  const [{payments, nextCursor}, totals] = await Promise.all([getPayments(request.auth.uid, pageSize, cursor), paymentTotals(request.auth.uid, driver.data())]);
+  return { payments, totals, nextCursor };
+});
+
+/** The Earnings page: seven days, and what is not sent yet. */
+export const getDriverWorkspaceEarnings = onCall({ region: "us-central1" }, async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to view your earnings.");
+  const {uid} = request.auth;
+  const input = isRecord(request.data) ? request.data : {};
+  const weeksBack = input.weeksBack === undefined ? 0 : Number(input.weeksBack);
+  if (!Number.isInteger(weeksBack) || weeksBack < 0 || weeksBack > OLDEST_WEEK) {
+    throw new HttpsError("invalid-argument", "Choose another week.");
+  }
+  const driver = (await requireApprovedDriver(uid)).data();
+  const [week, waiting, totals] = await Promise.all([getWeek(uid, driver, weeksBack), getWaiting(uid), paymentTotals(uid, driver)]);
+  return {...week, waiting, totals};
 });
 
 export const submitDriverDocumentReplacement = onCall({ region: "us-central1" }, async (request) => {

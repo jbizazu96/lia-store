@@ -1,6 +1,6 @@
 "use client";
 
-import {useRef, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {Bell, CheckCheck, Settings, Trash2} from "lucide-react";
@@ -10,8 +10,7 @@ import {PageContentSkeleton} from "@/components/ui/PageContentSkeleton";
 import {useConfirmation} from "@/context/ConfirmationContext";
 import {useSuccessToast} from "@/context/SuccessToastContext";
 import {STORE_NOTIFICATIONS_PAGE_SIZE, useStoreNotifications, type NotificationFilter} from "@/hooks/useStoreNotifications";
-import {useStoreWorkspace} from "@/context/StoreWorkspaceContext";
-import {useStoreWording} from "@/hooks/useStoreWording";
+import {useUnreadNotifications} from "@/hooks/useUnreadNotifications";
 import {withoutSitePrefix} from "@/config/sites";
 import {toSafeLiaPath} from "@/services/notification/notificationDeepLink";
 import {notificationService} from "@/services/notification/notificationService";
@@ -21,9 +20,16 @@ import {NotificationRow} from "./NotificationRow";
 
 const actionButton = `inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors disabled:opacity-50 ${focusRing}`;
 
-export function StoreNotificationsView({uid}: {uid: string}) {
-  const wording = useStoreWording();
-  const {entry} = useStoreWorkspace();
+interface NotificationsViewProps {
+  uid: string;
+  title: string;
+  /** What shows up here, while there is nothing. */
+  emptyText: string;
+  settingsHref?: string;
+}
+
+/** The notifications page of the store and driver sites. */
+export function NotificationsView({uid, title, emptyText, settingsHref}: NotificationsViewProps) {
   const router = useRouter();
   const {confirm} = useConfirmation();
   const {showSuccess} = useSuccessToast();
@@ -33,6 +39,20 @@ export function StoreNotificationsView({uid}: {uid: string}) {
   const topRef = useRef<HTMLDivElement>(null);
   const {items, setItems, page, hasNext, loading, failedPage, loadPage, counts, refreshCounts} = useStoreNotifications(uid, filter);
   const unread = counts?.unread ?? 0;
+
+  /* A new one shows by itself on the first page. Each new number is looked at once. */
+  const liveUnread = useUnreadNotifications();
+  const seenUnread = useRef(0);
+  useEffect(() => {
+    if (counts === null || loading || busy || liveUnread === seenUnread.current) return;
+    const isNew = liveUnread > counts.unread;
+    seenUnread.current = liveUnread;
+    if (!isNew) return;
+    queueMicrotask(() => {
+      if (page === 1) void loadPage(1);
+      void refreshCounts();
+    });
+  }, [busy, counts, liveUnread, loadPage, loading, page, refreshCounts]);
 
   const changePage = async (targetPage: number) => {
     await loadPage(targetPage);
@@ -75,7 +95,7 @@ export function StoreNotificationsView({uid}: {uid: string}) {
   };
 
   const clearAll = async () => {
-    if (!await confirm({title: "Clear all notifications?", message: `All ${wording.business} notifications will be permanently removed.`, confirmLabel: "Clear all", cancelLabel: "Keep notifications", destructive: true})) return;
+    if (!await confirm({title: "Clear all notifications?", message: "All your notifications will be permanently removed.", confirmLabel: "Clear all", cancelLabel: "Keep notifications", destructive: true})) return;
     await run(() => notificationService.clearAllNotifications(uid), "Some notifications could not be cleared. Please try again.", "All notifications cleared.", 1);
   };
 
@@ -89,15 +109,14 @@ export function StoreNotificationsView({uid}: {uid: string}) {
     <div ref={topRef} className="mx-auto max-w-4xl scroll-mt-20 md:scroll-mt-8 space-y-5">
       <header className="flex flex-wrap items-center gap-x-2 gap-y-4">
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Notifications</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
           <p className="mt-1 text-sm text-slate-500">{unread > 0 ? `${unread.toLocaleString("en-US")} unread` : "You’re all caught up"}</p>
         </div>
         {(counts?.all ?? 0) > 0 && <div className="order-last flex w-full gap-2 sm:order-none sm:w-auto">
           {unread > 0 && <button type="button" disabled={busy} onClick={() => void markAllRead()} className={`${actionButton} flex-1 whitespace-nowrap hover:bg-slate-50 sm:flex-none`}><CheckCheck aria-hidden="true" className="h-4 w-4" /> Mark all read</button>}
           <button type="button" disabled={busy} onClick={() => void clearAll()} className={`${actionButton} flex-1 whitespace-nowrap hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:flex-none`}><Trash2 aria-hidden="true" className="h-4 w-4" /> Clear all</button>
         </div>}
-        {/* Staff cannot open settings. */}
-        {entry?.access.role !== "staff" && <Link href="/settings?section=notifications" aria-label="Notification settings" title="Notification settings" className={`${actionButton} w-11 shrink-0 !px-0 hover:bg-slate-50`}><Settings aria-hidden="true" className="h-4 w-4" /></Link>}
+        {settingsHref && <Link href={settingsHref} aria-label="Notification settings" title="Notification settings" className={`${actionButton} w-11 shrink-0 !px-0 hover:bg-slate-50`}><Settings aria-hidden="true" className="h-4 w-4" /></Link>}
       </header>
 
       <div role="group" aria-label="Filter notifications" className="flex gap-2">
@@ -135,7 +154,7 @@ export function StoreNotificationsView({uid}: {uid: string}) {
         <section className="flex flex-col items-center rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-orange-50 text-orange-600"><Bell aria-hidden="true" className="h-7 w-7" /></span>
           <h3 className="mt-4 font-semibold text-slate-900">{filter === "unread" ? "Nothing unread" : "No notifications yet"}</h3>
-          <p className="mt-1 max-w-sm text-sm text-slate-500">{filter === "unread" ? "New notifications will show up here." : `New orders and important ${wording.business} updates will show up here.`}</p>
+          <p className="mt-1 max-w-sm text-sm text-slate-500">{filter === "unread" ? "New notifications will show up here." : emptyText}</p>
         </section>
       )}
 

@@ -23,7 +23,8 @@ export function startDriverPage(pathname: string): void {
   const requests: Promise<unknown>[] = [];
   if (!page || page === "pending-approval") requests.push(workspace.getEntry());
   if (page !== "pending-approval") requests.push(workspace.getSummary());
-  if (page === "payments") requests.push(workspace.getPayments());
+  if (page === "dashboard") requests.push(workspace.getPayments());
+  if (page === "payments") requests.push(workspace.getEarnings());
   quietly(requests);
 }
 
@@ -34,7 +35,7 @@ export function wakeDriverPage(pathname: string): void {
   ["getDriverStripeAccountStatus", "prepareDriverImageUpload"].forEach((name) => wakeFunction(name, AWAKE_MS));
 }
 
-/** Loads the other main page in the background, so that it opens at once. */
+/** Loads the other main pages in the background, so that they open at once. */
 export function loadDriverPages(): void {
-  quietly([workspace.getPayments()]);
+  quietly([workspace.getPayments(), workspace.getEarnings()]);
 }

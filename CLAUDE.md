@@ -164,7 +164,8 @@ LIA's server functions sleep after about 15 minutes without use and take 3 to 6 
 
 The website where drivers apply, see their pay and keep their documents. New orders come in the Shipday app, so it has no "Go online" and no map. Each part is shown to the owner before the next one starts.
 - [x] **1. Home and the menu** (2026-12-31): the shared side menu on computers, a floating bar on phones (`DriverTabBar`). `utils/driverTodos.ts` decides what a driver must fix; Home's orange card shows the first one.
-- [ ] **2. Earnings:** a chart by day, each delivery with its store, delivery pay and tip
+- [x] **2. Earnings** (2026-12-31): seven days at a time (`getDriverWorkspaceEarnings`), with a column for each day; tapping one shows only that day. A delivery (`DeliveryPayRow`, also on Home) opens to its delivery pay and tip. The tip comes from the order; the rest of the transfer is delivery pay. Money taken back after a refund is not shown yet
+- Every list has Previous and Next (the owner's choice): `PagedList` for one that is already loaded, `NotificationsView` (shared with the store site) for Alerts.
 - [ ] **3. Documents and Account:** documents on their own page, Account split into small pages. Remove the typed-in 70%: LIA's share is set in the admin
 - [ ] **4. Applying to drive:** one checklist of six steps
 

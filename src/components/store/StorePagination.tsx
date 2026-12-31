@@ -15,7 +15,7 @@ interface StorePaginationProps {
   onNext: () => void;
 }
 
-const buttonClass = "inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 outline-none transition-colors hover:border-orange-300 hover:bg-orange-50 hover:text-orange-800 focus-visible:ring-2 focus-visible:ring-orange-500 disabled:pointer-events-none disabled:opacity-40";
+const buttonClass = "inline-flex h-11 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 sm:px-4 text-sm font-semibold text-slate-800 outline-none transition-colors hover:border-orange-300 hover:bg-orange-50 hover:text-orange-800 focus-visible:ring-2 focus-visible:ring-orange-500 disabled:pointer-events-none disabled:opacity-40";
 
 export function StorePagination({label, page, pageSize, visibleCount, totalCount, hasNext, disabled, stacked = false, onPrevious, onNext}: StorePaginationProps) {
   const first = (page - 1) * pageSize + 1;
@@ -28,7 +28,7 @@ export function StorePagination({label, page, pageSize, visibleCount, totalCount
       <p className="text-sm tabular-nums text-slate-500">
         Showing {format(first)}–{format(last)}{total === null ? "" : ` of ${format(total)}`}
       </p>
-      <div className={`flex w-full items-center justify-between gap-3 ${stacked ? "" : "sm:w-auto"}`}>
+      <div className={`flex w-full items-center justify-between gap-2 sm:gap-3 ${stacked ? "" : "sm:w-auto"}`}>
         <button data-admin-read-action type="button" onClick={onPrevious} disabled={disabled || page === 1} className={buttonClass}>
           <ChevronLeft aria-hidden="true" className="h-4 w-4" /> Previous
         </button>

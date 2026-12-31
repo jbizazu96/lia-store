@@ -260,6 +260,8 @@ listenForUnreadCount(
       "==",
       false
     ),
+    /* The newest one, so that every new one is noticed. */
+    orderBy("createdAt", "desc"),
     limit(1)
 
   );

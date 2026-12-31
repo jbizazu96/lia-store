@@ -22,7 +22,8 @@ beforeEach(() => {
 
 it.each([
   ["/", ["getDriverWorkspaceEntry", "getDriverWorkspaceSummary"]],
-  ["/payments", ["getDriverWorkspaceSummary", "getDriverWorkspacePayments"]],
+  ["/dashboard", ["getDriverWorkspaceSummary", "getDriverWorkspacePayments"]],
+  ["/payments", ["getDriverWorkspaceSummary", "getDriverWorkspaceEarnings"]],
   ["/pending-approval", ["getDriverWorkspaceEntry"]],
   ["/onboarding/documents", ["getDriverOnboardingDraft"]],
 ])("asks early for what %s shows", async (pathname, expected) => {
@@ -33,7 +34,7 @@ it.each([
 it("shares one request between the head start and the page", async () => {
   startDriverPage("/dashboard");
   await workspace.getSummary();
-  expect(server.asked).toEqual(["getDriverWorkspaceSummary"]);
+  expect(server.asked).toEqual(["getDriverWorkspaceSummary", "getDriverWorkspacePayments"]);
 });
 
 it("shows no older copy after a change or to another account", async () => {

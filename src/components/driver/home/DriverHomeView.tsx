@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {ArrowRight, Check, ChevronRight, CircleAlert, Clock3, Wallet, type LucideIcon} from "lucide-react";
 import {Road} from "@/components/auth/AuthPage";
+import {DeliveryPayRow} from "@/components/driver/DeliveryPayRow";
 import {focusRing} from "@/components/store/StoreFormFields";
 import type {DriverPayment, DriverWorkspaceSummary} from "@/types/driverWorkspace";
 import {driverTodos, type DriverTodo} from "@/utils/driverTodos";
@@ -15,17 +16,6 @@ const TODO_LOOKS: Record<DriverTodo["kind"], {icon: LucideIcon; color: string}> 
   soon: {icon: Clock3, color: "bg-amber-50 text-amber-700"},
   wait: {icon: Clock3, color: "bg-slate-100 text-slate-600"},
 };
-
-const PAYMENT_STATUS: Record<DriverPayment["status"], {label: string; color: string}> = {
-  paid: {label: "Sent", color: "bg-green-50 text-green-700"},
-  pending: {label: "Not sent yet", color: "bg-amber-50 text-amber-800"},
-  failed: {label: "Didn’t go through", color: "bg-red-50 text-red-700"},
-};
-
-function paymentDate(value: string | null): string {
-  if (!value) return "";
-  return new Intl.DateTimeFormat("en-US", {weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}).format(new Date(value));
-}
 
 /* Wide screens: the road keeps to the right of the words. */
 const WIDE_ROAD = "M-20 268 C 360 292 560 268 700 180 S 900 -10 1080 -20";
@@ -124,21 +114,7 @@ function LatestPay({payments, failed, onRetry}: {payments: DriverPayment[] | nul
         </div>
       ) : (
         <ul className="divide-y divide-slate-100">
-          {payments.slice(0, LATEST).map((payment) => {
-            const status = PAYMENT_STATUS[payment.status];
-            return (
-              <li key={payment.id} className="flex items-center gap-4 px-3 py-3.5">
-                <div className="min-w-0 flex-1">
-                  <p className="break-words text-sm font-semibold text-slate-900">{payment.orderNumber || "Delivery"}</p>
-                  <p className="mt-0.5 text-xs text-slate-500">{paymentDate(payment.paidAt ?? payment.createdAt)}</p>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row-reverse sm:items-center sm:gap-4">
-                  <p className="font-bold tabular-nums text-slate-900 sm:w-20 sm:text-right">{formatMoney(payment.amount)}</p>
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${status.color}`}>{status.label}</span>
-                </div>
-              </li>
-            );
-          })}
+          {payments.slice(0, LATEST).map((payment) => <DeliveryPayRow key={payment.id} payment={payment} />)}
         </ul>
       )}
     </section>

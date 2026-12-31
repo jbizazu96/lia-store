@@ -235,6 +235,7 @@ export const FUNCTION_GROUPS: Readonly<Record<string, readonly string[]>> = {
     "getDriverWorkspaceEntry",
     "getDriverWorkspaceSummary",
     "getDriverWorkspacePayments",
+    "getDriverWorkspaceEarnings",
     "submitDriverDocumentReplacement",
     "updateDriverWorkspaceProfile",
   ],
