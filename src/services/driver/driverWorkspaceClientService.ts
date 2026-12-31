@@ -10,6 +10,7 @@
 
 import {httpsCallable} from "@/lib/serverFunctions";
 import {
+  auth,
   functions,
 } from "@/lib/firebase";
 import {
@@ -45,6 +46,10 @@ async function call<T>(
   name: string,
   data?: unknown
 ): Promise<T> {
+  /* Signed out: go to the sign-in page without asking the server. */
+  await auth.authStateReady();
+  if (!auth.currentUser) throw new DriverWorkspaceClientError("Please sign in.", 401);
+
   try {
     const callable = httpsCallable<unknown, T>(
       functions,
