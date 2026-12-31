@@ -122,7 +122,7 @@ export function AdminNotificationsView() {
             <button type="button" disabled={busy} onClick={() => void clearAll()} className={`${actionButton} flex-1 whitespace-nowrap hover:border-red-200 hover:bg-red-50 hover:text-red-700 lg:flex-none`}><Trash2 aria-hidden="true" className="h-4 w-4" /> Clear all</button>
           </div>
         )}
-        {access.can("settings") && <Link href="/admin/settings/notifications" aria-label="Notification settings" title="Notification settings" className={`${actionButton} w-11 shrink-0 !px-0 hover:bg-slate-50`}><Settings aria-hidden="true" className="h-4 w-4" /></Link>}
+        {access.can("settings") && <Link href="/settings/notifications" aria-label="Notification settings" title="Notification settings" className={`${actionButton} w-11 shrink-0 !px-0 hover:bg-slate-50`}><Settings aria-hidden="true" className="h-4 w-4" /></Link>}
       </header>
 
       <FilterTabs

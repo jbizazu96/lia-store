@@ -104,7 +104,7 @@ export function AdminTopCardView() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <Link href="/admin/promotions" className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 ${focusRing}`}>
+      <Link href="/promotions" className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 ${focusRing}`}>
         <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Home promotions
       </Link>
       <header>

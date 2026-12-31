@@ -49,6 +49,7 @@ test("driver account can enter only a driver flow", async ({page}) => {
 
 test("admin account can enter the admin workspace", async ({page}) => {
   test.skip(!admin.email || !admin.password, "Set dedicated E2E admin credentials.");
+  await page.goto("/admin");
   await signIn(page, admin as Required<RoleCredentials>);
-  await expect(page).toHaveURL(/\/admin(?:\/|$)/);
+  await expect(page).toHaveURL(/\/\/admin\.localhost:\d+\/(?!login)/);
 });

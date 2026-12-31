@@ -35,10 +35,10 @@ function Tile({label, value, note, icon: Icon}: {label: string; value: string; n
 function RightNow({metrics}: {metrics: AdminPlatformReport["metrics"]}) {
   const {can} = useAdminAccess();
   const rows = [
-    {label: "Open stores", value: metrics.activeStores, icon: Store, href: "/admin/store-applications", allowed: can("stores")},
-    {label: "Approved drivers", value: metrics.approvedDrivers, icon: Bike, href: "/admin/driver-applications", allowed: can("drivers")},
-    {label: "Customers without a zone", value: metrics.customersWithoutZone, icon: MapPin, href: "/admin/customers", allowed: can("customers")},
-    {label: "Stores without a zone", value: metrics.storesWithoutHomeZone, icon: MapPin, href: "/admin/store-applications", allowed: can("stores")},
+    {label: "Open stores", value: metrics.activeStores, icon: Store, href: "/store-applications", allowed: can("stores")},
+    {label: "Approved drivers", value: metrics.approvedDrivers, icon: Bike, href: "/driver-applications", allowed: can("drivers")},
+    {label: "Customers without a zone", value: metrics.customersWithoutZone, icon: MapPin, href: "/customers", allowed: can("customers")},
+    {label: "Stores without a zone", value: metrics.storesWithoutHomeZone, icon: MapPin, href: "/store-applications", allowed: can("stores")},
   ];
   const rowClass = "flex min-h-14 items-center gap-3 py-2.5";
 

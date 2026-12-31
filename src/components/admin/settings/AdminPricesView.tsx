@@ -96,7 +96,7 @@ export function AdminPricesView({zoneId}: {zoneId?: string}) {
     <SettingsPage
       title={zoneId ? zone ? `Prices in ${zone.name}` : "Prices in this zone" : "Customer prices"}
       note={zoneId ? "What customers pay for delivery here" : "For everyone, unless a delivery zone has its own prices"}
-      back={zoneId ? {href: `/admin/delivery-zones/${encodeURIComponent(zoneId)}`, label: "Back to the zone"} : undefined}
+      back={zoneId ? {href: `/delivery-zones/${encodeURIComponent(zoneId)}`, label: "Back to the zone"} : undefined}
       wide
     >
       {zone && (

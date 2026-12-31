@@ -23,6 +23,8 @@ interface LoginFormProps {
   onGoogleLogin: () => void;
   onAppleLogin: () => void;
   onForgotPassword: () => void;
+  /** Administrators can't register themselves and have no customer terms. */
+  adminOnly?: boolean;
 }
 
 export function LoginForm({
@@ -36,6 +38,7 @@ export function LoginForm({
   onGoogleLogin,
   onAppleLogin,
   onForgotPassword,
+  adminOnly = false,
 }: LoginFormProps) {
   const [reviewingLegalDocument, setReviewingLegalDocument] = useState<"customer_terms" | "customer_privacy" | null>(null);
   return (
@@ -128,6 +131,7 @@ export function LoginForm({
         </button>
       </div>
 
+      {adminOnly ? null : <>
       <p className="mt-6 text-center text-sm text-slate-600">
         Don&apos;t have an account?{" "}
         <a
@@ -138,6 +142,7 @@ export function LoginForm({
         </a>
       </p>
       <p className="mt-3 text-center text-xs leading-5 text-slate-500">Customer accounts must agree to the <button type="button" onClick={() => setReviewingLegalDocument("customer_terms")} className="font-semibold text-orange-700 underline underline-offset-2">Customer Terms</button> and acknowledge the <button type="button" onClick={() => setReviewingLegalDocument("customer_privacy")} className="font-semibold text-orange-700 underline underline-offset-2">Privacy Policy</button> once per required version.</p>
+      </>}
       {reviewingLegalDocument ? <LegalReviewModal documents={[{key: "customer_terms", title: "Customer Terms", path: "/legal/customer-terms"}, {key: "customer_privacy", title: "Privacy Policy", path: "/legal/privacy"}]} initialKey={reviewingLegalDocument} decisionRequired={false} onClose={() => setReviewingLegalDocument(null)}/> : null}
     </>
   );

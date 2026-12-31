@@ -101,7 +101,7 @@ export function AdminDriverReviewView({driverId, from}: AdminDriverReviewViewPro
     <>
       <ReviewFrame
         review={review}
-        backHref={`/admin/driver-applications?status=${backStatus}`}
+        backHref={`/driver-applications?status=${backStatus}`}
         backLabel="All drivers"
         title={({profile}) => profile.name || "Unnamed driver"}
         side={(driver) => <DriverStatusCard driver={driver} writable={writable} busy={busy} onAction={(action) => void onAction(action)} />}

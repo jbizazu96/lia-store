@@ -16,7 +16,7 @@ import {useApplicationReview} from "@/hooks/useApplicationReview";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import {zoneHasArea, zoneSummary, zoneToDraft} from "@/utils/deliveryZones";
 
-const LIST_HREF = "/admin/delivery-zones";
+const LIST_HREF = "/delivery-zones";
 
 /** The error sits at the top, but the delete button is at the bottom. */
 function bringIntoView(element: HTMLElement | null) {

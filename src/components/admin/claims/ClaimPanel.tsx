@@ -36,8 +36,8 @@ function ClaimResult({claim}: {claim: AdminRefundClaimDetail}) {
           {refund.completedAt && <p className="mt-1 text-sm text-slate-600">Sent {when(refund.completedAt)}</p>}
           {refund.lastError && <p className="mt-2 break-words text-sm font-medium text-red-700">{refund.lastError}</p>}
           {refund.status === "failed" && can("operations")
-            ? <Link href="/admin/operations" className={`mt-2 inline-block text-sm ${linkClass}`}>Try again in System operations</Link>
-            : can("finance") && <Link href="/admin/finance?view=refunds" className={`mt-2 inline-block text-sm ${linkClass}`}>See all refunds</Link>}
+            ? <Link href="/operations" className={`mt-2 inline-block text-sm ${linkClass}`}>Try again in System operations</Link>
+            : can("finance") && <Link href="/finance?view=refunds" className={`mt-2 inline-block text-sm ${linkClass}`}>See all refunds</Link>}
         </div>
       )}
       <div>
@@ -86,7 +86,7 @@ export function ClaimPanel({claimId, writable, backHref, onDecided}: ClaimPanelP
               {claim.customer.name}{claim.customer.email && <> · <a href={`mailto:${claim.customer.email}`} className={linkClass}>{claim.customer.email}</a></>}
             </p>
             <p className="mt-0.5 text-sm text-slate-500">
-              {can("orders") ? <Link href={`/admin/orders/${claim.order.id}`} className={linkClass}>{displayOrderNumber(claim.order.orderNumber)}</Link> : displayOrderNumber(claim.order.orderNumber)} · {when(claim.createdAt)}
+              {can("orders") ? <Link href={`/orders/${claim.order.id}`} className={linkClass}>{displayOrderNumber(claim.order.orderNumber)}</Link> : displayOrderNumber(claim.order.orderNumber)} · {when(claim.createdAt)}
             </p>
           </header>
           <div className="space-y-5 px-4 pb-5 sm:px-5">

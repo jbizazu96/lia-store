@@ -67,7 +67,7 @@ describe("activity log", () => {
   });
 
   it("links only to things that still exist", () => {
-    expect(activityLink({action: "store_approved", target: {type: "store_application", id: "s1"}})).toBe("/admin/store-applications/s1");
+    expect(activityLink({action: "store_approved", target: {type: "store_application", id: "s1"}})).toBe("/store-applications/s1");
     expect(activityLink({action: "delivery_zone.deleted", target: {type: "deliveryZone", id: "z1"}})).toBeNull();
     expect(activityLink({action: "x", target: {type: "settings", id: "orderDelivery"}})).toBeNull();
   });

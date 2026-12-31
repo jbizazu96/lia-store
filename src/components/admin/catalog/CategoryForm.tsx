@@ -115,7 +115,7 @@ export function CategoryForm({category, taxTypes, writable, onSave}: CategoryFor
         <FormCard title="Sales tax" description="Pick one tax type and LIA uses it for every product here. Pick more and each store chooses for its product.">
           {removed.length > 0 && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-950">{removed.map((type) => type.name).join(", ")} {removed.length === 1 ? "is" : "are"} turned off and will be removed when you save.</p>}
           {active.length === 0 ? (
-            <p className="text-sm text-slate-600">There are no tax types yet. <Link href="/admin/product-categories?tab=tax" className={`rounded font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>Add one first</Link></p>
+            <p className="text-sm text-slate-600">There are no tax types yet. <Link href="/product-categories?tab=tax" className={`rounded font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>Add one first</Link></p>
           ) : (
             <div className="space-y-3">
               {active.map((type) => (

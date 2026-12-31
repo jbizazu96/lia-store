@@ -6,6 +6,7 @@ import {CheckCircle, CircleDollarSign, LoaderCircle, Mail, RotateCcw, UserX, typ
 import {StoreDialog} from "@/components/store/StoreDialog";
 import {focusRing} from "@/components/store/StoreFormFields";
 import {StorePagination} from "@/components/store/StorePagination";
+import {withoutAdminPrefix} from "@/config/adminSite";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import type {AdminOperationsOverview} from "@/types/adminWorkspace";
 import {listPage} from "@/utils/listPage";
@@ -75,11 +76,11 @@ export function FailedJobs({jobs, writable, onRetried}: FailedJobsProps) {
                     <p className="mt-1 text-xs text-slate-500">
                       {job.updatedAt && formatOrderDate(new Date(job.updatedAt))}
                       {job.updatedAt && job.orderId && " · "}
-                      {job.orderId && <Link href={`/admin/orders/${job.orderId}`} className={`rounded font-medium text-orange-700 hover:text-orange-800 ${focusRing}`}>View order</Link>}
+                      {job.orderId && <Link href={`/orders/${job.orderId}`} className={`rounded font-medium text-orange-700 hover:text-orange-800 ${focusRing}`}>View order</Link>}
                     </p>
                   </div>
                   {job.type === "deletion" ? (
-                    <Link href={job.href} className={smallButton}>Review</Link>
+                    <Link href={withoutAdminPrefix(job.href)} className={smallButton}>Review</Link>
                   ) : retried.includes(job.id) ? (
                     <p className="flex h-10 items-center gap-1.5 text-sm font-medium text-green-700"><CheckCircle aria-hidden="true" className="h-4 w-4" /> Will be retried</p>
                   ) : writable && type?.retry && (

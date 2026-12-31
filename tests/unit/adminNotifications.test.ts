@@ -6,13 +6,13 @@ const about = (type: string | null, id: string | null = "a1") => ({deepLink: nul
 
 describe("admin notification links", () => {
   it("uses the saved link first", () => {
-    expect(adminNotificationPath({deepLink: "/admin/finance", subject: {type: "order", id: "a1"}}, everything)).toBe("/admin/finance");
+    expect(adminNotificationPath({deepLink: "/admin/finance", subject: {type: "order", id: "a1"}}, everything)).toBe("/finance");
   });
 
   it("finds the page for older notifications without a link", () => {
-    expect(adminNotificationPath(about("customer"), everything)).toBe("/admin/customers?customerId=a1");
-    expect(adminNotificationPath(about("order"), everything)).toBe("/admin/orders/a1");
-    expect(adminNotificationPath(about("payment-transfer"), everything)).toBe("/admin/operations");
+    expect(adminNotificationPath(about("customer"), everything)).toBe("/customers?customerId=a1");
+    expect(adminNotificationPath(about("order"), everything)).toBe("/orders/a1");
+    expect(adminNotificationPath(about("payment-transfer"), everything)).toBe("/operations");
   });
 
   it("has no link for products, unknown subjects or other websites", () => {
@@ -23,7 +23,7 @@ describe("admin notification links", () => {
 
   it("has no link to a page the administrator can't open", () => {
     const ordersOnly = {isMaster: false, can: (permission: string) => permission === "orders"};
-    expect(adminNotificationPath(about("order"), ordersOnly)).toBe("/admin/orders/a1");
+    expect(adminNotificationPath(about("order"), ordersOnly)).toBe("/orders/a1");
     expect(adminNotificationPath(about("customer"), ordersOnly)).toBeNull();
     expect(adminNotificationPath({...about(null), deepLink: "/admin/users"}, ordersOnly)).toBeNull();
   });

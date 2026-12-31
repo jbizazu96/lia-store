@@ -80,7 +80,7 @@ export function AdminCustomerDetailView({customerId, from}: AdminCustomerDetailV
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      <Link href={`/admin/customers${from ? `?status=${from}` : ""}`} className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 ${focusRing}`}>
+      <Link href={`/customers${from ? `?status=${from}` : ""}`} className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 ${focusRing}`}>
         <ArrowLeft aria-hidden="true" className="h-4 w-4" /> All customers
       </Link>
 
@@ -105,7 +105,7 @@ export function AdminCustomerDetailView({customerId, from}: AdminCustomerDetailV
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
           <FileWarning aria-hidden="true" className="h-5 w-5 shrink-0 text-amber-700" />
           <p className="min-w-0 flex-1 basis-52"><span className="font-semibold">Asked to delete this account</span>{customer.deletionRequest.requestedAt && ` on ${formatOrderDateOnly(new Date(customer.deletionRequest.requestedAt))}`}. Status: {sentenceLabel(customer.deletionRequest.status).toLowerCase()}.</p>
-          {can("deletion_requests") && <Link href="/admin/deletion-requests" className={`rounded font-semibold text-amber-900 underline underline-offset-2 hover:text-amber-700 ${focusRing}`}>Open deletion requests</Link>}
+          {can("deletion_requests") && <Link href="/deletion-requests" className={`rounded font-semibold text-amber-900 underline underline-offset-2 hover:text-amber-700 ${focusRing}`}>Open deletion requests</Link>}
         </div>
       )}
 

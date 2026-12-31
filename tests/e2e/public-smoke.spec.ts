@@ -13,7 +13,8 @@ test("an unauthenticated customer route does not expose order data", async ({pag
 });
 
 test("an unauthenticated admin route does not expose the workspace", async ({page}) => {
-  await page.goto("/admin");
-  await expect(page).toHaveURL(/\/login/, {timeout: 15_000});
+  await page.goto("/admin/orders");
+  await expect(page).toHaveURL(/\/\/admin\.localhost:\d+\/login$/, {timeout: 15_000});
+  await expect(page.getByRole("heading", {name: "LIA Admin"})).toBeVisible();
   await expect(page.getByText(/platform overview/i)).not.toBeVisible();
 });

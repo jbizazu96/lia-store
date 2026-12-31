@@ -38,7 +38,7 @@ export function CustomerOrdersCard({orders, linked}: {orders: AdminCustomerDetai
             return (
               <li key={order.id}>
                 {linked
-                  ? <Link href={`/admin/orders/${order.id}`} className="group flex items-start gap-4 rounded-lg py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-orange-500">{row}</Link>
+                  ? <Link href={`/orders/${order.id}`} className="group flex items-start gap-4 rounded-lg py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-orange-500">{row}</Link>
                   : <div className="flex items-start gap-4 py-3.5">{row}</div>}
               </li>
             );

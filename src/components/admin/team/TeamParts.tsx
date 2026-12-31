@@ -4,7 +4,7 @@ import {focusRing} from "@/components/store/StoreFormFields";
 import type {ManagedAdminUser} from "@/types/adminAccess";
 import {memberName} from "@/utils/adminTeam";
 
-export const TEAM_HREF = "/admin/users";
+export const TEAM_HREF = "/users";
 
 export function TeamAvatar({member}: {member: ManagedAdminUser}) {
   return (

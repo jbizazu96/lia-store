@@ -12,7 +12,7 @@ import {useApplicationReview} from "@/hooks/useApplicationReview";
 import {getAdminCatalog} from "@/services/admin/adminCatalogService";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 
-const LIST_HREF = "/admin/product-categories";
+const LIST_HREF = "/product-categories";
 
 interface AdminCategoryViewProps {
   /** Null adds a new category. */

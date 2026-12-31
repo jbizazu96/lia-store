@@ -42,6 +42,7 @@ import {reportClientIssue} from "@/services/monitoring/clientErrorReporter";
 import {authEmailService} from "@/services/auth/authEmailService";
 import {registrationService, type SocialCustomerProfileInput} from "@/services/user/registrationService";
 import {SocialCustomerOnboardingModal} from "@/components/login/SocialCustomerOnboardingModal";
+import {adminSiteUrl} from "@/config/adminSite";
 import {getStoreEntryDestination} from "@/services/store/storeEntryNavigation";
 
 export default function LoginPage() {
@@ -115,7 +116,9 @@ export default function LoginPage() {
     }
 
     if (accountType === "admin") {
-      router.replace("/admin");
+      /* The admin has its own address, with its own sign-in. */
+      await signOut(auth);
+      window.location.replace(adminSiteUrl(window.location, "/login"));
       return;
     }
 

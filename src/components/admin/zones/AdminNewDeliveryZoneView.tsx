@@ -28,7 +28,7 @@ export function AdminNewDeliveryZoneView() {
   const create = async (draft: DeliveryZoneDraft) => {
     const {id} = await adminWorkspaceClientService.createDeliveryZone(draft);
     showSuccess("Zone added. Now add its cities.");
-    router.replace(`/admin/delivery-zones/${id}`);
+    router.replace(`/delivery-zones/${id}`);
   };
 
   return (

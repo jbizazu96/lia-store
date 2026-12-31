@@ -15,7 +15,7 @@ export function AdminOrderRow({order}: {order: AdminOrderListItem}) {
 
   return (
     <Link
-      href={`/admin/orders/${order.id}`}
+      href={`/orders/${order.id}`}
       aria-label={`View order ${displayOrderNumber(order.orderNumber)}`}
       className="group flex items-start gap-3 px-4 py-4 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500 sm:gap-4 sm:px-5 lg:items-center"
     >

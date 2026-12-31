@@ -4,7 +4,7 @@ import {focusRing} from "@/components/store/StoreFormFields";
 import type {LegalDocumentStatus} from "@/services/legal/adminLegalDocumentsClientService";
 import {LEGAL_STATUS} from "@/utils/legalDocuments";
 
-export const LEGAL_LIST_HREF = "/admin/legal-documents";
+export const LEGAL_LIST_HREF = "/legal-documents";
 
 export function LegalStatusBadge({status, large = false}: {status: LegalDocumentStatus; large?: boolean}) {
   const {label, color} = LEGAL_STATUS[status];

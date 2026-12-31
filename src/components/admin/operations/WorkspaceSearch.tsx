@@ -4,6 +4,7 @@ import {useRef, useState} from "react";
 import Link from "next/link";
 import {ChevronRight, Headphones, LoaderCircle, Search, ShoppingBag, Store, UserRound, type LucideIcon} from "lucide-react";
 import {focusRing, inputClass} from "@/components/store/StoreFormFields";
+import {withoutAdminPrefix} from "@/config/adminSite";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import type {AdminSearchResult} from "@/types/adminWorkspace";
 import {sentenceLabel} from "@/utils/adminOrders";
@@ -89,7 +90,7 @@ export function WorkspaceSearch() {
               const detail = result.type === "support" ? sentenceLabel(result.subtitle) : result.subtitle;
               return (
                 <li key={`${result.type}-${result.id}`}>
-                  <Link href={result.href} className={`flex items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-slate-50 ${focusRing}`}>
+                  <Link href={withoutAdminPrefix(result.href)} className={`flex items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-slate-50 ${focusRing}`}>
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600"><Icon aria-hidden="true" className="h-5 w-5" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-slate-900">{result.title || result.id}</span>

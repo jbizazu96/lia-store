@@ -47,18 +47,18 @@ function AdminFrame({children}: {children: React.ReactNode}) {
 
   const queue = overview?.reviewQueue;
   const badges: Record<string, {badgeCount?: number; badgeLabel: string}> = {
-    "/admin/notifications": {badgeCount: unreadCount, badgeLabel: "unread"},
-    "/admin/store-applications": {badgeCount: queue?.pendingStoreApplications, badgeLabel: "to review"},
-    "/admin/driver-applications": {badgeCount: queue?.pendingDriverApplications, badgeLabel: "to review"},
-    "/admin/deletion-requests": {badgeCount: queue?.pendingDeletionRequests, badgeLabel: "to review"},
-    "/admin/finance": {badgeCount: queue?.failedTransfers, badgeLabel: "failed transfers"},
+    "/notifications": {badgeCount: unreadCount, badgeLabel: "unread"},
+    "/store-applications": {badgeCount: queue?.pendingStoreApplications, badgeLabel: "to review"},
+    "/driver-applications": {badgeCount: queue?.pendingDriverApplications, badgeLabel: "to review"},
+    "/deletion-requests": {badgeCount: queue?.pendingDeletionRequests, badgeLabel: "to review"},
+    "/finance": {badgeCount: queue?.failedTransfers, badgeLabel: "failed transfers"},
   };
   const items: WorkspaceSidebarItem[] = ADMIN_NAVIGATION
     .filter(({permission}) => permission === "any" || (permission === "master" ? isMaster : can(permission)))
     .map((item) => ({...item, ...badges[item.href]}));
 
   /* Without Overview, the first page this administrator can work in is home. */
-  const homeHref = (items.find((item) => item.href !== "/admin/notifications") ?? items[0]).href;
+  const homeHref = (items.find((item) => item.href !== "/notifications") ?? items[0]).href;
 
   const requiredPermission = requiredAdminPermission(pathname);
   const hasAccess = requiredPermission === null ||
@@ -68,7 +68,7 @@ function AdminFrame({children}: {children: React.ReactNode}) {
     requiredPermission !== "overview" && !canWrite(requiredPermission);
 
   useEffect(() => {
-    if (pathname === "/admin" && homeHref !== "/admin") router.replace(homeHref);
+    if (pathname === "/" && homeHref !== "/") router.replace(homeHref);
   }, [homeHref, pathname, router]);
 
   const signOut = async () => {
@@ -100,7 +100,7 @@ function AdminFrame({children}: {children: React.ReactNode}) {
           title="LIA Admin"
           logo={<AdminLogo className="h-9 w-9 rounded-lg" />}
           homeHref={homeHref}
-          notificationsHref="/admin/notifications"
+          notificationsHref="/notifications"
           menuId={MENU_ID}
           unreadCount={unreadCount}
           menuOpen={menuOpen}

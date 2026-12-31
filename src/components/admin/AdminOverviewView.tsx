@@ -42,17 +42,17 @@ function Row({href, linked, className, children}: {href: string; linked: boolean
 
 export function AdminOverviewView({overview: {reviewQueue}, firstName, can}: AdminOverviewViewProps) {
   const queue: Array<OverviewRow & {note: string; urgent?: boolean}> = [
-    {label: "Store applications", note: "New stores to approve or reject", value: reviewQueue.pendingStoreApplications, href: "/admin/store-applications?status=pending_review", icon: Store, permission: "stores"},
-    {label: "Driver applications", note: "New drivers to approve or reject", value: reviewQueue.pendingDriverApplications, href: "/admin/driver-applications?status=pending_review", icon: Truck, permission: "drivers"},
-    {label: "Failed transfers", note: "Payments that did not go through", value: reviewQueue.failedTransfers, href: "/admin/finance?status=failed", icon: CreditCard, permission: "finance", urgent: true},
-    {label: "Pending refunds", note: "Waiting to be sent to the customer", value: reviewQueue.pendingRefunds, href: "/admin/finance?view=refunds", icon: RotateCcw, permission: "finance"},
-    {label: "Deletion requests", note: "Accounts asking to be deleted", value: reviewQueue.pendingDeletionRequests, href: "/admin/deletion-requests?status=pending_review", icon: FileWarning, permission: "deletion_requests"},
+    {label: "Store applications", note: "New stores to approve or reject", value: reviewQueue.pendingStoreApplications, href: "/store-applications?status=pending_review", icon: Store, permission: "stores"},
+    {label: "Driver applications", note: "New drivers to approve or reject", value: reviewQueue.pendingDriverApplications, href: "/driver-applications?status=pending_review", icon: Truck, permission: "drivers"},
+    {label: "Failed transfers", note: "Payments that did not go through", value: reviewQueue.failedTransfers, href: "/finance?status=failed", icon: CreditCard, permission: "finance", urgent: true},
+    {label: "Pending refunds", note: "Waiting to be sent to the customer", value: reviewQueue.pendingRefunds, href: "/finance?view=refunds", icon: RotateCcw, permission: "finance"},
+    {label: "Deletion requests", note: "Accounts asking to be deleted", value: reviewQueue.pendingDeletionRequests, href: "/deletion-requests?status=pending_review", icon: FileWarning, permission: "deletion_requests"},
   ];
   const totals: OverviewRow[] = [
-    {label: "Orders", value: reviewQueue.totalOrders, href: "/admin/orders", icon: ShoppingBag, permission: "orders"},
-    {label: "Customers", value: reviewQueue.totalCustomers, href: "/admin/customers", icon: Users, permission: "customers"},
-    {label: "Stores", value: reviewQueue.totalStores, href: "/admin/store-applications", icon: Store, permission: "stores"},
-    {label: "Drivers", value: reviewQueue.totalDrivers, href: "/admin/driver-applications", icon: Truck, permission: "drivers"},
+    {label: "Orders", value: reviewQueue.totalOrders, href: "/orders", icon: ShoppingBag, permission: "orders"},
+    {label: "Customers", value: reviewQueue.totalCustomers, href: "/customers", icon: Users, permission: "customers"},
+    {label: "Stores", value: reviewQueue.totalStores, href: "/store-applications", icon: Store, permission: "stores"},
+    {label: "Drivers", value: reviewQueue.totalDrivers, href: "/driver-applications", icon: Truck, permission: "drivers"},
   ];
   const waiting = queue.reduce((sum, row) => sum + row.value, 0);
   const today = new Intl.DateTimeFormat("en-US", {weekday: "long", month: "long", day: "numeric"}).format(new Date());

@@ -7,6 +7,7 @@ import {AppProblems} from "@/components/admin/operations/AppProblems";
 import {FailedJobs} from "@/components/admin/operations/FailedJobs";
 import {WorkspaceSearch} from "@/components/admin/operations/WorkspaceSearch";
 import {focusRing} from "@/components/store/StoreFormFields";
+import {withoutAdminPrefix} from "@/config/adminSite";
 import {useAdminAccess} from "@/context/AdminAccessContext";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import type {AdminPermission} from "@/types/adminAccess";
@@ -86,7 +87,7 @@ export function AdminOperationsView() {
           <p className="mt-1 text-sm text-slate-500">What’s running, and what needs fixing</p>
         </div>
         <div className="flex gap-2">
-          {canOpenControls && <Link href="/admin/settings/operations" className={secondaryButton}><ShieldAlert aria-hidden="true" className="h-4 w-4" /> Emergency controls</Link>}
+          {canOpenControls && <Link href="/settings/operations" className={secondaryButton}><ShieldAlert aria-hidden="true" className="h-4 w-4" /> Emergency controls</Link>}
           <button data-admin-read-action type="button" disabled={loading} aria-label="Refresh" onClick={() => void load()} className={secondaryButton}>
             <RefreshCw aria-hidden="true" className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> <span className="hidden sm:inline">Refresh</span>
           </button>
@@ -104,7 +105,7 @@ export function AdminOperationsView() {
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
           <AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0 text-red-700" />
           <p className="min-w-0 flex-1 basis-60 text-sm font-medium text-red-900">{paused.join(" ")}</p>
-          {canOpenControls && <Link href="/admin/settings/operations" className={secondaryButton}>Change this</Link>}
+          {canOpenControls && <Link href="/settings/operations" className={secondaryButton}>Change this</Link>}
         </div>
       )}
 
@@ -143,7 +144,7 @@ export function AdminOperationsView() {
                       return (
                         <li key={item.type}>
                           {!known || can(known.permission)
-                            ? <Link href={item.href} className={`flex items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-slate-50 ${focusRing}`}>{row}<ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-300" /></Link>
+                            ? <Link href={withoutAdminPrefix(item.href)} className={`flex items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-slate-50 ${focusRing}`}>{row}<ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-300" /></Link>
                             : <div className="flex items-center gap-3 px-2 py-3">{row}</div>}
                         </li>
                       );

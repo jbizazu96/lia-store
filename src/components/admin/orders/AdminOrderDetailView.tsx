@@ -22,7 +22,7 @@ const dateLabel = (value: string | null) => formatOrderDate(value ? new Date(val
 
 function BackLink() {
   return (
-    <Link href="/admin/orders" className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 print:hidden ${focusRing}`}>
+    <Link href="/orders" className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 print:hidden ${focusRing}`}>
       <ArrowLeft aria-hidden="true" className="h-4 w-4" /> All orders
     </Link>
   );

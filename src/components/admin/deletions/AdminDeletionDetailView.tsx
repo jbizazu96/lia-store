@@ -54,7 +54,7 @@ export function AdminDeletionDetailView({requestId, from}: AdminDeletionDetailVi
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <Link href={`/admin/deletion-requests${backStatus ? `?status=${backStatus}` : ""}`} className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 ${focusRing}`}>
+      <Link href={`/deletion-requests${backStatus ? `?status=${backStatus}` : ""}`} className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 ${focusRing}`}>
         <ArrowLeft aria-hidden="true" className="h-4 w-4" /> All requests
       </Link>
 

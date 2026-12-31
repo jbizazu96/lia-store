@@ -17,7 +17,7 @@ import {categoryTaxSummary, matchesText} from "@/utils/adminCatalog";
 import {listPage} from "@/utils/listPage";
 
 const PAGE_SIZE = 15;
-const BASE = "/admin/product-categories";
+const BASE = "/product-categories";
 
 function CategoryRow({category, tax}: {category: AdminCategory; tax: string | null}) {
   return (

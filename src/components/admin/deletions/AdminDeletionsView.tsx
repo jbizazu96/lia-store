@@ -94,7 +94,7 @@ export function AdminDeletionsView() {
           </div>
         ) : current.items.length > 0 ? (
           <ul className={`divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white transition-opacity ${loading ? "opacity-60" : ""}`}>
-            {current.items.map((request) => <li key={request.id}><DeletionRow request={request} href={`/admin/deletion-requests/${request.id}?from=${status}`} /></li>)}
+            {current.items.map((request) => <li key={request.id}><DeletionRow request={request} href={`/deletion-requests/${request.id}?from=${status}`} /></li>)}
           </ul>
         ) : !failed && (
           <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center">

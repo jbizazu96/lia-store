@@ -132,7 +132,7 @@ export function AdminStoreReviewView({storeId, from, kind}: AdminStoreReviewView
     <>
       <ReviewFrame
         review={review}
-        backHref={`/admin/store-applications?status=${backStatus}${kind ? `&kind=${kind}` : ""}`}
+        backHref={`/store-applications?status=${backStatus}${kind ? `&kind=${kind}` : ""}`}
         backLabel="All stores"
         title={({store}) => store.name || "Unnamed store"}
         kind={({storeKind}) => STORE_KIND_CONFIG[resolveStoreKind(storeKind)].shortLabel}

@@ -1,5 +1,6 @@
 import {defineConfig, devices} from "@playwright/test";
 
+/* Not 127.0.0.1, where Next.js cannot show the admin at admin.localhost. */
 const port = 3000;
 
 export default defineConfig({
@@ -11,14 +12,14 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: [["list"], ["html", {outputFolder: "playwright-report", open: "never"}]],
   use: {
-    baseURL: `http://127.0.0.1:${port}`,
+    baseURL: `http://localhost:${port}`,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
   },
   webServer: {
-    command: `npm run dev -- --hostname 127.0.0.1 --port ${port}`,
-    url: `http://127.0.0.1:${port}`,
+    command: `npm run dev -- --hostname localhost --port ${port}`,
+    url: `http://localhost:${port}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

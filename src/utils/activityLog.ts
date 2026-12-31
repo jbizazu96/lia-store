@@ -52,14 +52,14 @@ export function activityDetails(details: AdminAuditLog["details"]): ActivityDeta
 }
 
 const PAGES: Record<string, string> = {
-  store: "/admin/store-applications",
-  store_application: "/admin/store-applications",
-  driver_application: "/admin/driver-applications",
-  customer: "/admin/customers",
-  deliveryZone: "/admin/delivery-zones",
-  legal_document: "/admin/legal-documents",
-  account_deletion_request: "/admin/deletion-requests",
-  admin_user: "/admin/users",
+  store: "/store-applications",
+  store_application: "/store-applications",
+  driver_application: "/driver-applications",
+  customer: "/customers",
+  deliveryZone: "/delivery-zones",
+  legal_document: "/legal-documents",
+  account_deletion_request: "/deletion-requests",
+  admin_user: "/users",
 };
 
 /** The page of what was changed, when it has one and still exists. */

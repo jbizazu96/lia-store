@@ -38,6 +38,7 @@ import {
 import {customerStartupClientService} from "@/services/user/customerStartupClientService";
 import {startCustomerPerformanceTrace} from "@/services/performance/customerPerformanceService";
 import {customerLogoutService} from "@/services/auth/customerLogoutService";
+import {adminSiteUrl} from "@/config/adminSite";
 
 export type AccountType =
   | "customer"
@@ -59,7 +60,7 @@ function getAccountHome(
     case "store_staff":
       return "/store/dashboard";
     case "admin":
-      return "/admin";
+      return adminSiteUrl(window.location);
     case "driver":
       return "/driver";
     default:
@@ -156,9 +157,10 @@ export function RoleGuard({
           )
         ) {
           accessTrace.stop({status: "redirected", account_type: accountType});
-          router.replace(
-            getAccountHome(accountType)
-          );
+          const home = getAccountHome(accountType);
+          /* The admin has its own address, which the router can't open. */
+          if (accountType === "admin") window.location.replace(home);
+          else router.replace(home);
           return;
         }
 

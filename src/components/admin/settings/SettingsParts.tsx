@@ -8,7 +8,7 @@ import {FormCard, FormField, focusRing, inputClass, SwitchField} from "@/compone
 import type {SettingsForm} from "@/hooks/useSettingsForm";
 import type {NumberRule} from "@/utils/settingsNumbers";
 
-export const SETTINGS_HREF = "/admin/settings";
+export const SETTINGS_HREF = "/settings";
 
 interface SettingsPageProps {
   title: string;

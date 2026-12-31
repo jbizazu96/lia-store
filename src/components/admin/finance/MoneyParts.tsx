@@ -39,7 +39,7 @@ export function MoneyRow({record, linked}: {record: MoneyRecord; linked: boolean
   const rowClass = "flex items-start gap-3 px-4 py-4 sm:gap-4 sm:px-5";
   if (!linked || !record.orderId) return <div className={rowClass}>{content}</div>;
   return (
-    <Link href={`/admin/orders/${record.orderId}`} className={`group outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500 ${rowClass}`}>
+    <Link href={`/orders/${record.orderId}`} className={`group outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500 ${rowClass}`}>
       {content}
       <ChevronRight aria-hidden="true" className="hidden h-4 w-4 shrink-0 self-center text-slate-300 group-hover:text-slate-500 sm:block" />
     </Link>

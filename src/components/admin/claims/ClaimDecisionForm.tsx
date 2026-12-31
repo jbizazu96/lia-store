@@ -105,7 +105,7 @@ export function ClaimDecisionForm({claim, busy, error, onDecide}: ClaimDecisionF
         </fieldset>
       ) : (
         <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
-          This claim can’t be approved here, because the order is “{ORDER_STATUS_CONFIG[adminOrderStatus(status)].label}” and only completed orders can be refunded. <Link href={`/admin/orders/${claim.order.id}`} className={`rounded font-semibold underline ${focusRing}`}>Open the order</Link>
+          This claim can’t be approved here, because the order is “{ORDER_STATUS_CONFIG[adminOrderStatus(status)].label}” and only completed orders can be refunded. <Link href={`/orders/${claim.order.id}`} className={`rounded font-semibold underline ${focusRing}`}>Open the order</Link>
         </p>
       )}
 

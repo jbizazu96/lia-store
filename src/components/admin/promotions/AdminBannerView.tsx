@@ -17,7 +17,7 @@ import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClient
 import {formatCents} from "@/utils/adminPrices";
 import {bannerStatus, type BannerDraft} from "@/utils/homeBanners";
 
-const LIST_HREF = "/admin/promotions";
+const LIST_HREF = "/promotions";
 const SAVED_MESSAGE = {
   live: "Saved. Customers see it in the app now.",
   scheduled: "Saved. It will show on its start date, without a notification.",
