@@ -148,6 +148,8 @@ A store puts its own products on sale at `/promotions` on the store site and pay
 
 ## Delivery updates
 
+An order goes to Shipday when the store starts preparing it, and is marked ready there (green) when the store taps "Ready for driver" (the owner's choice; `functions/src/orders/shipdayFulfillmentService.ts`). When Shipday can't be reached, `syncShipday` tries again every minute for 2 hours, and first looks whether Shipday already has the order.
+
 Shipday knows when a driver picks up and delivers; LIA asks it through its API (no webhook). While a delivery is "ready" or "on the way", an open order page in the app, the store or the admin calls `refreshDelivery` every 30 seconds, and `syncShipday` checks all active deliveries every minute. Both go through `deliverySyncService.checkOrder`, which asks Shipday at most once per 25 seconds per order (`deliveryChecks` collection). Shipday's request limit is not confirmed; to slow down, change `DELIVERY_CHECK_MS` in `shared/order/deliveryChecks.ts` and `MINIMUM_CHECK_INTERVAL_MS` together.
 
 At delivery, `functions/src/delivery/deliveryProof.ts` copies the signature and photos into LIA's private storage, each on its own. When some are missing or fail, `syncShipday` tries again after 1, 5 and 30 minutes and 6 hours, and so does opening the order in the app or the admin during the next 30 days. `deliveryProofLinks` in the same file makes the 10-minute links for both.

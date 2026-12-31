@@ -1,6 +1,7 @@
 import {onSchedule} from "firebase-functions/v2/scheduler";
 import {runAll} from "../common/documentTasks";
 import {deliverySyncService} from "../delivery/deliverySyncService";
+import {shipdayFulfillmentService} from "../orders/shipdayFulfillmentService";
 import {carrierSyncService} from "../services/shipday/carrierSyncService";
 import {runDueStoreSales} from "../services/storeSales";
 import {endHomePromotions} from "./endHomePromotions";
@@ -23,6 +24,7 @@ export const syncShipday = onSchedule(
   },
   ({scheduleTime}) => runAll([
     {name: "deliveries", run: () => deliverySyncService.syncActiveDeliveries()},
+    {name: "orders waiting for Shipday", run: () => shipdayFulfillmentService.sendWaitingOrders()},
     {name: "delivery proof", run: () => deliverySyncService.retryMissingProofs()},
     {name: "ended promotions", run: () => endHomePromotions()},
     {name: "store sales", run: () => runDueStoreSales()},

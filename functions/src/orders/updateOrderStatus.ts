@@ -25,8 +25,8 @@
 | The Shipday fulfillment service is idempotent, so this callable may safely
 | invoke it again when a preparing request is retried.
 |
-| Marking the Shipday delivery ready for pickup will be connected separately
-| when the LIA order reaches ready_for_pickup.
+| At ready_for_pickup the delivery is marked ready, which turns green in
+| Shipday. Whatever failed is tried again by syncShipday each minute.
 |
 */
 
@@ -300,13 +300,13 @@ function mapShipdayError(
   case "SHIPDAY_CREATE_FAILED":
     throw new HttpsError(
       "unavailable",
-      `The order is preparing, but LIA Delivery could not create the assignment: ${userFacingDeliveryMessage(error.message)}`
+      "The order was updated, but LIA Delivery could not be reached yet. LIA will keep trying."
     );
 
   case "SHIPDAY_READY_UPDATE_FAILED":
     throw new HttpsError(
       "unavailable",
-      `The order is ready for pickup, but LIA Delivery could not be updated: ${userFacingDeliveryMessage(error.message)}`
+      "The order is ready, but LIA Delivery could not be reached yet. LIA will keep trying."
     );
 
   default: {
@@ -556,7 +556,7 @@ if (
   try {
     const shipdayResult =
       await shipdayFulfillmentService
-        .markShipdayReadyForPickup(
+        .markReadyForDriver(
           statusResult.orderId
         );
 

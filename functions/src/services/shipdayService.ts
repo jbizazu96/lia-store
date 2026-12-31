@@ -153,6 +153,7 @@ export class ShipdayService {
         `${apiUrl}/orders`,
         {
           method: "POST",
+          signal: AbortSignal.timeout(20_000),
 
           headers: {
             "Content-Type":
@@ -260,6 +261,23 @@ export class ShipdayService {
   }
 
   /*
+   * The ID Shipday gave this order, or null when it doesn't have it. Asked
+   * before sending an order again, so a lost answer can't call two drivers.
+   */
+  async findOrderId(orderNumber: string): Promise<string | null> {
+    const {apiKey, apiUrl} = this.getConfiguration();
+    const response = await fetch(`${apiUrl}/orders/${encodeURIComponent(orderNumber.trim())}`, {
+      signal: AbortSignal.timeout(10_000),
+      headers: {Authorization: `Basic ${apiKey}`},
+    });
+    if (response.status === 400 || response.status === 404) return null;
+    const result = await this.readResponseBody(response);
+    if (!response.ok) throw new Error(this.getErrorMessage(result, "Unable to look for the order in Shipday."));
+    const id = Array.isArray(result) ? (result[0] as {orderId?: unknown} | undefined)?.orderId : null;
+    return typeof id === "number" || (typeof id === "string" && id.trim()) ? String(id) : null;
+  }
+
+  /*
   |--------------------------------------------------------------------------
   | Mark Order Ready for Pickup
   |--------------------------------------------------------------------------
@@ -315,6 +333,7 @@ export class ShipdayService {
         )}/meta`,
         {
           method: "PUT",
+          signal: AbortSignal.timeout(20_000),
 
           headers: {
             "Content-Type":

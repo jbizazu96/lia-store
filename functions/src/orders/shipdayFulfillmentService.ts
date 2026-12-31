@@ -15,7 +15,10 @@
 |
 | ready_for_pickup
 |     ↓
-| Mark the existing Shipday delivery ready for pickup
+| Mark it ready for pickup (and create it first if that failed before)
+|
+| When Shipday can't be reached, syncShipday tries again every minute
+| (sendWaitingOrders).
 |
 | This service guarantees:
 |
@@ -27,6 +30,7 @@
 */
 
 import {
+  type DocumentData,
   FieldValue,
   Timestamp,
   getFirestore,
@@ -152,11 +156,11 @@ export type ShipdayFulfillmentErrorCode =
   | "CHECKOUT_NOT_CONFIRMED"
   | "PAYMENT_NOT_CONFIRMED"
   | "PICKUP_ORDER_NOT_SUPPORTED"
-  | "ORDER_NOT_PREPARING"
   | "CREATION_IN_PROGRESS"
   | "INVALID_SHIPDAY_RESPONSE"
   | "SHIPDAY_CREATE_FAILED"
   | "SHIPDAY_ORDER_MISSING"
+  | "ORDER_NOT_PREPARING"
   | "ORDER_NOT_READY_FOR_PICKUP"
   | "READY_UPDATE_IN_PROGRESS"
   | "SHIPDAY_READY_UPDATE_FAILED";
@@ -195,6 +199,9 @@ interface ShipdayCreationClaim {
   attemptId: string;
 
   shouldCreate: boolean;
+
+  /* An earlier attempt may have reached Shipday without LIA hearing back. */
+  triedBefore: boolean;
 
   existingShipdayOrderId:
     string | null;
@@ -356,10 +363,7 @@ function assertOrderCanCreateShipday(
     );
   }
 
-  if (
-    order.status !==
-    "preparing"
-  ) {
+  if (order.status !== "preparing" && order.status !== "ready_for_pickup") {
     throw new ShipdayFulfillmentError(
       "ORDER_NOT_PREPARING",
       "The order must be preparing before its Shipday delivery can be created."
@@ -371,16 +375,9 @@ function assertOrderCanCreateShipday(
 function assertOrderCanMarkShipdayReady(
   order: ShipdayFulfillmentOrder
 ): void {
-  assertConfirmedAndPaid(
+  assertOrderCanCreateShipday(
     order
   );
-
-  if (order.fulfillmentType === "pickup") {
-    throw new ShipdayFulfillmentError(
-      "PICKUP_ORDER_NOT_SUPPORTED",
-      "Customer pickup orders must never be sent to Shipday.",
-    );
-  }
 
   if (
     order.status !==
@@ -455,6 +452,9 @@ async function claimShipdayCreation(
           shouldCreate:
             false,
 
+          triedBefore:
+            false,
+
           existingShipdayOrderId,
 
           order,
@@ -524,6 +524,9 @@ async function claimShipdayCreation(
 
         shouldCreate:
           true,
+
+        triedBefore:
+          shipdayStatus !== null,
 
         existingShipdayOrderId:
           null,
@@ -800,8 +803,13 @@ async function createShipdayFulfillment(
         ...claim.order,
       });
 
-    const rawResponse =
-      await shipdayService
+    const knownId = claim.triedBefore
+      ? await shipdayService.findOrderId(shipdayOrder.orderNumber)
+      : null;
+
+    const rawResponse = knownId
+      ? {orderId: knownId}
+      : await shipdayService
         .createOrder(
           shipdayOrder
         );
@@ -1295,6 +1303,46 @@ async function markShipdayReadyForPickup(
 }
 
 
+/* "Ready for driver": creates the delivery if it is missing, and marks it ready. Safe to repeat. */
+async function markReadyForDriver(orderId: string): Promise<MarkShipdayReadyResult> {
+  await createShipdayFulfillment(orderId);
+  return markShipdayReadyForPickup(orderId);
+}
+
+/* Older ones are left to LIA's team, who see them on the admin's Orders page. */
+const KEEP_TRYING_MS = 2 * 60 * 60_000;
+
+/* When the order got the status it has now. */
+function statusSince(order: DocumentData): number {
+  const history: unknown[] = Array.isArray(order.statusHistory) ? order.statusHistory : [];
+  return Math.max(0, ...history.map((entry) => {
+    const {status, timestamp} = entry as {status?: unknown; timestamp?: unknown};
+    return status === order.status && timestamp instanceof Timestamp ? timestamp.toMillis() : 0;
+  }));
+}
+
+/* Tries again for orders that didn't reach Shipday, or not completely. */
+async function sendWaitingOrders(): Promise<void> {
+  const orders = await db.collection("orders")
+    .where("checkoutStatus", "==", "confirmed")
+    .where("status", "in", ["preparing", "ready_for_pickup"])
+    .get();
+  await Promise.all(orders.docs.map(async (document) => {
+    const order = document.data();
+    const ready = order.status === "ready_for_pickup";
+    const done = ready ? order.shipday?.readyToPickup === true : Boolean(readShipdayOrderId(order.shipday?.orderId));
+    if (done || order.fulfillmentType === "pickup" || Date.now() - statusSince(order) > KEEP_TRYING_MS) return;
+    try {
+      await (ready ? markReadyForDriver : createShipdayFulfillment)(document.id);
+    } catch (error: unknown) {
+      /* The store's own request is still busy with it. */
+      if (error instanceof ShipdayFulfillmentError && /_IN_PROGRESS$/.test(error.code)) return;
+      console.error("Unable to send an order to Shipday.", {orderId: document.id, error});
+    }
+  }));
+}
+
+
 /*
 |--------------------------------------------------------------------------
 | Error Guard
@@ -1319,5 +1367,6 @@ export function isShipdayFulfillmentError(
 
 export const shipdayFulfillmentService = {
   createShipdayFulfillment,
-  markShipdayReadyForPickup,
+  markReadyForDriver,
+  sendWaitingOrders,
 };
