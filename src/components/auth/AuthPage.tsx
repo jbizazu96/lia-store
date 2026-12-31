@@ -15,11 +15,12 @@ const STOPS: {icon: LucideIcon; label: string; x: number; y: number}[] = [
   {icon: House, label: "Your door", x: 500, y: 86},
 ];
 
-function Road() {
+/** The road itself, for a drawing that is 600 wide and 320 high. */
+export function Road({path = ROAD}: {path?: string}) {
   return (
     <>
-      <path d={ROAD} fill="none" strokeWidth="64" className="stroke-orange-600" />
-      <path d={ROAD} fill="none" strokeWidth="2.5" strokeDasharray="10 12" strokeLinecap="round" className="stroke-orange-200" />
+      <path d={path} fill="none" strokeWidth="64" className="stroke-orange-600" />
+      <path d={path} fill="none" strokeWidth="2.5" strokeDasharray="10 12" strokeLinecap="round" className="stroke-orange-200" />
     </>
   );
 }

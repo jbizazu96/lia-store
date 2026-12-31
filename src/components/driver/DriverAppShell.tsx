@@ -1,12 +1,10 @@
 "use client";
-/* eslint-disable react-hooks/set-state-in-effect -- pathname changes intentionally close the mobile navigation shell */
+/* eslint-disable react-hooks/set-state-in-effect -- trying again intentionally starts from the loading state */
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {doc, onSnapshot} from "firebase/firestore";
-import Image from "next/image";
-import { Bell, CreditCard, LayoutDashboard, LogOut, Menu, Settings, X } from "lucide-react";
+import {Bell, House, UserRound, Wallet} from "lucide-react";
 import { accountLogoutService } from "@/services/auth/customerLogoutService";
 import {
   driverWorkspaceClientService,
@@ -14,21 +12,20 @@ import {
 } from "@/services/driver/driverWorkspaceClientService";
 import {loadDriverPages, wakeDriverPage} from "@/services/driver/driverHeadStart";
 import { BrandedLoader } from "@/components/ui/BrandedLoader";
-import { DriverNotificationBell } from "@/components/driver/DriverNotificationBell";
+import {LogoTile} from "@/components/auth/AuthPage";
+import {DriverTabBar} from "@/components/driver/DriverTabBar";
+import {WorkspaceSidebar, type WorkspaceSidebarItem} from "@/components/workspace/WorkspaceSidebar";
+import {useCollapsedSidebar} from "@/hooks/useCollapsedSidebar";
+import {useUnreadNotifications} from "@/hooks/useUnreadNotifications";
 import {auth, db} from "@/lib/firebase";
-
-const navigation = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/payments", label: "Payments", icon: CreditCard },
-  { href: "/notifications", label: "Notifications", icon: Bell },
-  { href: "/settings", label: "Settings", icon: Settings },
-];
 
 export function DriverAppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [ready, setReady] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [firstName, setFirstName] = useState("");
+  const [collapsed, toggleCollapsed] = useCollapsedSidebar("lia:driver-sidebar-collapsed");
+  const unreadCount = useUnreadNotifications();
   const [error, setError] = useState("");
   const [retryKey, setRetryKey] = useState(0);
 
@@ -37,8 +34,9 @@ export function DriverAppShell({ children }: { children: React.ReactNode }) {
     setError("");
     setReady(false);
     driverWorkspaceClientService.getSummary()
-      .then(() => {
+      .then((summary) => {
         if (!active) return;
+        setFirstName(summary.firstName);
         setReady(true);
         loadDriverPages();
       })
@@ -73,17 +71,6 @@ export function DriverAppShell({ children }: { children: React.ReactNode }) {
     });
   }, [router]);
 
-  /* Close the mobile drawer as soon as the person continues using the page. */
-  useEffect(() => {
-    const closeOnScroll = () => setSidebarOpen(false);
-    window.addEventListener("scroll", closeOnScroll, true);
-    return () => window.removeEventListener("scroll", closeOnScroll, true);
-  }, []);
-
-  useEffect(() => {
-    setSidebarOpen(false);
-  }, [pathname]);
-
   useEffect(() => {
     if (ready) wakeDriverPage(pathname);
   }, [pathname, ready]);
@@ -93,7 +80,6 @@ export function DriverAppShell({ children }: { children: React.ReactNode }) {
    * protected driver route cannot remain available from browser history.
    */
   const handleLogout = async () => {
-    setSidebarOpen(false);
     await accountLogoutService.logout();
     router.replace("/login");
   };
@@ -104,21 +90,35 @@ export function DriverAppShell({ children }: { children: React.ReactNode }) {
 
   if (!ready) return <BrandedLoader message="Loading driver app" />;
 
+  const items: WorkspaceSidebarItem[] = [
+    {name: "Home", href: "/dashboard", icon: House, section: "Driver"},
+    {name: "Earnings", href: "/payments", icon: Wallet, section: "Driver"},
+    {name: "Alerts", href: "/notifications", icon: Bell, section: "Driver", badgeCount: unreadCount, badgeLabel: "unread"},
+    {name: "Account", href: "/settings", icon: UserRound, section: "Driver"},
+  ];
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 md:hidden">
-        <div className="flex items-center gap-2"><Image src="/brand/lia-logo-transparent-256.png" alt="LIA" width={42} height={28} className="h-7 w-[42px] object-contain" /><p className="font-bold text-orange-600">Driver</p></div>
-        <div className="flex items-center gap-1"><DriverNotificationBell /><button onClick={() => setSidebarOpen(true)} className="rounded-xl p-2 text-slate-700 hover:bg-orange-50" aria-label="Open driver navigation"><Menu className="h-5 w-5" /></button></div>
-      </header>
-      {sidebarOpen && <button aria-label="Close driver navigation" onClick={() => setSidebarOpen(false)} className="fixed inset-0 z-30 bg-black/30 md:hidden" />}
-      <aside className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-slate-200 bg-white p-5 transition-transform duration-200 md:translate-x-0 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}>
-        <div className="mb-8 flex items-center justify-between"><div className="flex items-center gap-2"><Image src="/brand/lia-logo-transparent-256.png" alt="LIA" width={48} height={30} className="h-[30px] w-12 object-contain" /><p className="text-xl font-bold text-orange-600">Driver</p></div><div className="flex items-center gap-1"><div className="hidden md:block"><DriverNotificationBell /></div><button onClick={() => setSidebarOpen(false)} className="rounded-lg p-2 hover:bg-orange-50 md:hidden" aria-label="Close driver navigation"><X className="h-5 w-5" /></button></div></div>
-        <nav className="space-y-2">{navigation.map((item) => {
-          const Icon = item.icon; const selected = pathname === item.href;
-          return <Link onClick={() => setSidebarOpen(false)} key={item.href} href={item.href} className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition ${selected ? "bg-orange-50 text-orange-700" : "text-slate-600 hover:bg-slate-50"}`}><Icon className="h-5 w-5" />{item.label}</Link>;
-        })}<div className="my-4 border-t border-slate-200" /><button type="button" onClick={() => void handleLogout()} className="flex w-full items-center gap-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-bold text-red-700 ring-1 ring-red-100 transition hover:bg-red-100"><LogOut className="h-5 w-5" />Log out</button></nav>
-      </aside>
-      <main className="mx-auto min-h-screen max-w-6xl p-4 md:ml-72 md:p-8">{children}</main>
+    <div className="min-h-dvh bg-slate-50 text-slate-900">
+      {/* Phones have the bar at the bottom instead, so the menu never slides in. */}
+      <WorkspaceSidebar
+        id="driver-sidebar"
+        label="Driver"
+        title="LIA Driver"
+        subtitle={<span className="truncate">{firstName}</span>}
+        logo={<LogoTile className="h-12 w-12 rounded-xl" />}
+        homeHref="/dashboard"
+        items={items}
+        pathname={pathname}
+        open={false}
+        collapsed={collapsed}
+        onClose={() => undefined}
+        onToggleCollapsed={toggleCollapsed}
+        onLogout={() => void handleLogout()}
+      />
+      <main className={`min-w-0 p-4 pb-32 transition-[margin] duration-300 ease-out motion-reduce:transition-none sm:p-6 sm:pb-32 md:p-8 ${collapsed ? "md:ml-20" : "md:ml-64"} ${pathname === "/dashboard" ? "" : "pt-[calc(1.5rem+env(safe-area-inset-top))]"}`}>
+        {children}
+      </main>
+      <DriverTabBar items={items} pathname={pathname} />
     </div>
   );
 }

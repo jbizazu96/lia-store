@@ -160,6 +160,16 @@ LIA's server functions sleep after about 15 minutes without use and take 3 to 6 
 - Forms (settings, a product, a sale) don't show an older copy, because a refresh would replace what is being typed, or old values could be saved over new ones.
 - One function for all store pages was rejected (2026-12-31): it would give every page the Stripe, Shipday and Google keys. Later, keep the main functions awake when real stores join (a monthly cost).
 
+## Driver site redesign
+
+The website where drivers apply, see their pay and keep their documents. New orders come in the Shipday app, so it has no "Go online" and no map. Each part is shown to the owner before the next one starts.
+- [x] **1. Home and the menu** (2026-12-31): the shared side menu on computers, a floating bar on phones (`DriverTabBar`). `utils/driverTodos.ts` decides what a driver must fix; Home's orange card shows the first one.
+- [ ] **2. Earnings:** a chart by day, each delivery with its store, delivery pay and tip
+- [ ] **3. Documents and Account:** documents on their own page, Account split into small pages. Remove the typed-in 70%: LIA's share is set in the admin
+- [ ] **4. Applying to drive:** one checklist of six steps
+
+Later, a big project of its own: a LIA Driver phone app together with driver management in the admin (the owner's mockups are not in git).
+
 ## Order ticket
 
 "Print ticket" on a store's order prints the paper for the bag (`OrderTicket`, `PrintTicketDialog` in `src/components/store/orders`; the design is the owner's mockup): 80 mm, 58 mm or Letter, remembered on the device.
