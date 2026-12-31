@@ -120,4 +120,18 @@ describe("driver earnings", () => {
     } while (cursor);
     expect(seen.sort()).toEqual(["driver-pages-0", "driver-pages-1", "driver-pages-2", "driver-pages-3"]);
   });
+
+  it("tells the driver why a document was refused", async () => {
+    const request = await seedDriver("driver-documents", null, []);
+    await db.doc("drivers/driver-documents").set({
+      ownerUid: "driver-documents", isApproved: true, status: "approved",
+      driversLicense: {reviewStatus: "rejected", rejectionReason: "Too dark", issuingState: "TN", expirationDate: "2029-06-01", frontDocumentUrl: "private"},
+      vehicleInsurance: {reviewStatus: "approved", rejectionReason: "An old reason", provider: "Sample"},
+    });
+    expect((await getSummary.run(request)).documents).toEqual([
+      {label: "Driver license", reviewStatus: "rejected", expirationDate: "2029-06-01", rejectionReason: "Too dark", issuingState: "TN"},
+      {label: "Vehicle insurance", reviewStatus: "approved", provider: "Sample"},
+      {label: "Vehicle registration", reviewStatus: "missing"},
+    ]);
+  });
 });

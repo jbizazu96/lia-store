@@ -19,6 +19,12 @@ export interface DriverDocumentStatus {
   label: string;
   reviewStatus: "pending" | "approved" | "rejected" | "expired" | "missing";
   expirationDate?: string;
+  /** Why LIA refused it. */
+  rejectionReason?: string;
+  /** For a driver's license. */
+  issuingState?: string;
+  /** For insurance. */
+  provider?: string;
 }
 
 export interface DriverWorkspaceSummary {

@@ -6,7 +6,10 @@ export interface DriverTodo {
   kind: "fix" | "soon" | "wait";
   title: string;
   note: string;
+  href: string;
 }
+
+export type DocumentState = "missing" | "refused" | "ended" | "checking" | "soon" | "approved";
 
 const REMIND_DAYS = 30;
 const DAY_MS = 86_400_000;
@@ -18,6 +21,8 @@ const NAMES: Record<string, string> = {
   "Vehicle registration": "registration",
 };
 
+export const documentName = (label: string): string => NAMES[label] ?? label.toLowerCase();
+
 /** Whole days until a saved date such as 2027-01-10, counted from the driver's own today. */
 export function daysUntil(date: string, now = new Date()): number | null {
   const [year, month, day] = date.split("-").map(Number);
@@ -26,26 +31,40 @@ export function daysUntil(date: string, now = new Date()): number | null {
   return Math.round((end - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / DAY_MS);
 }
 
-function documentTodo(document: DriverDocumentStatus, now: Date): DriverTodo | null {
-  const name = NAMES[document.label] ?? document.label.toLowerCase();
-  const todo = (kind: DriverTodo["kind"], title: string, note: string) => ({id: document.label, kind, title, note});
-  const days = document.expirationDate ? daysUntil(document.expirationDate, now) : null;
-
-  if (document.reviewStatus === "missing") return todo("fix", `Add your ${name}`, "LIA needs a clear photo of it.");
-  if (document.reviewStatus === "rejected") return todo("fix", `Send your ${name} again`, "LIA couldn’t approve the last photo.");
-  if (document.reviewStatus === "expired" || (days !== null && days < 0)) return todo("fix", `Your ${name} has ended`, "Add the new one.");
-  if (document.reviewStatus === "pending") return todo("wait", `LIA is checking your ${name}`, "You don’t need to do anything.");
-  if (days === null || days > REMIND_DAYS) return null;
-  const when = days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
-  return todo("soon", `Your ${name} ends ${when}`, "Add the new one before then.");
+export function documentState({reviewStatus, expirationDate}: DriverDocumentStatus, now = new Date()): DocumentState {
+  const days = expirationDate ? daysUntil(expirationDate, now) : null;
+  if (reviewStatus === "missing") return "missing";
+  if (reviewStatus === "rejected") return "refused";
+  if (reviewStatus === "expired" || (days !== null && days < 0)) return "ended";
+  if (reviewStatus === "pending") return "checking";
+  return days !== null && days <= REMIND_DAYS ? "soon" : "approved";
 }
 
-function bankTodo(stripe: DriverWorkspaceSummary["stripe"]): DriverTodo | null {
-  if (!stripe.status || stripe.status === "not_started") {
-    return {id: "bank", kind: "fix", title: "Connect your bank", note: "LIA needs it to pay you."};
+/** "today", "tomorrow" or "in 12 days". */
+export function endsWhen(expirationDate: string, now = new Date()): string {
+  const days = daysUntil(expirationDate, now);
+  return days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
+}
+
+function documentTodo(document: DriverDocumentStatus, now: Date): DriverTodo | null {
+  const name = documentName(document.label);
+  const todo = (kind: DriverTodo["kind"], title: string, note: string) => ({id: document.label, kind, title, note, href: "/documents"});
+
+  switch (documentState(document, now)) {
+    case "missing": return todo("fix", `Add your ${name}`, "LIA needs a clear photo of it.");
+    case "refused": return todo("fix", `Send your ${name} again`, "LIA couldn’t approve the last photo.");
+    case "ended": return todo("fix", `Your ${name} has ended`, "Add the new one.");
+    case "checking": return todo("wait", `LIA is checking your ${name}`, "You don’t need to do anything.");
+    case "soon": return todo("soon", `Your ${name} ends ${endsWhen(document.expirationDate ?? "", now)}`, "Add the new one before then.");
+    case "approved": return null;
   }
-  if (stripe.requiresAction) return {id: "bank", kind: "fix", title: "Finish your bank details", note: "Stripe needs more information to pay you."};
-  if (!stripe.payoutsEnabled) return {id: "bank", kind: "wait", title: "Stripe is checking your bank details", note: "Your pay is sent after that."};
+}
+
+export function bankTodo(stripe: DriverWorkspaceSummary["stripe"]): DriverTodo | null {
+  const todo = (kind: DriverTodo["kind"], title: string, note: string) => ({id: "bank", kind, title, note, href: "/settings/bank"});
+  if (!stripe.status || stripe.status === "not_started") return todo("fix", "Connect your bank", "LIA needs it to pay you.");
+  if (stripe.requiresAction) return todo("fix", "Finish your bank details", "Stripe needs more information to pay you.");
+  if (!stripe.payoutsEnabled) return todo("wait", "Stripe is checking your bank details", "Your pay is sent after that.");
   return null;
 }
 

@@ -28,11 +28,17 @@ export function startDriverPage(pathname: string): void {
   quietly(requests);
 }
 
+/* What someone may use next on a page. */
+const NEXT_ON_PAGE: Record<string, string[]> = {
+  "/settings": ["getDriverStripeAccountStatus", "prepareDriverImageUpload"],
+  "/settings/bank": ["getDriverStripeAccountStatus"],
+  "/settings/details": ["prepareDriverImageUpload"],
+  "/documents": ["prepareDriverImageUpload"],
+};
+
 /** Runs on every page a driver opens: wakes what they may use next on it. */
 export function wakeDriverPage(pathname: string): void {
-  if (pathname !== "/settings") return;
-  /* The payout account, and the photo and document uploads. */
-  ["getDriverStripeAccountStatus", "prepareDriverImageUpload"].forEach((name) => wakeFunction(name, AWAKE_MS));
+  NEXT_ON_PAGE[pathname]?.forEach((name) => wakeFunction(name, AWAKE_MS));
 }
 
 /** Loads the other main pages in the background, so that they open at once. */

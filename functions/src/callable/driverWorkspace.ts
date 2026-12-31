@@ -248,6 +248,10 @@ function documentStatus(label: string, value: unknown) {
     label,
     reviewStatus: status === "pending" || status === "approved" || status === "rejected" || status === "expired" ? status : "missing",
     expirationDate: valueString(data.expirationDate) || undefined,
+    /* Why LIA refused it, and what the driver entered last time. */
+    rejectionReason: status === "rejected" ? valueString(data.rejectionReason) || undefined : undefined,
+    issuingState: valueString(data.issuingState) || undefined,
+    provider: valueString(data.provider) || undefined,
   };
 }
 

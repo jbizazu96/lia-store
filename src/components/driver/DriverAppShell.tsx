@@ -90,6 +90,8 @@ export function DriverAppShell({ children }: { children: React.ReactNode }) {
 
   if (!ready) return <BrandedLoader message="Loading driver app" />;
 
+  /* Documents and the small pages belong to Account. */
+  const menuPath = pathname === "/documents" || pathname.startsWith("/settings/") ? "/settings" : pathname;
   const items: WorkspaceSidebarItem[] = [
     {name: "Home", href: "/dashboard", icon: House, section: "Driver"},
     {name: "Earnings", href: "/payments", icon: Wallet, section: "Driver"},
@@ -108,7 +110,7 @@ export function DriverAppShell({ children }: { children: React.ReactNode }) {
         logo={<LogoTile className="h-12 w-12 rounded-xl" />}
         homeHref="/dashboard"
         items={items}
-        pathname={pathname}
+        pathname={menuPath}
         open={false}
         collapsed={collapsed}
         onClose={() => undefined}
@@ -118,7 +120,7 @@ export function DriverAppShell({ children }: { children: React.ReactNode }) {
       <main className={`min-w-0 p-4 pb-32 transition-[margin] duration-300 ease-out motion-reduce:transition-none sm:p-6 sm:pb-32 md:p-8 ${collapsed ? "md:ml-20" : "md:ml-64"} ${pathname === "/dashboard" ? "" : "pt-[calc(1.5rem+env(safe-area-inset-top))]"}`}>
         {children}
       </main>
-      <DriverTabBar items={items} pathname={pathname} />
+      <DriverTabBar items={items} pathname={menuPath} />
     </div>
   );
 }

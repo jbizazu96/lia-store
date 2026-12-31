@@ -32,7 +32,7 @@ function Hero({firstName, fix, more}: {firstName: string; fix?: DriverTodo; more
         <h1 className="mt-1 max-w-md text-balance text-3xl font-bold tracking-tight sm:text-4xl">{fix ? fix.title : "You’re ready to drive"}</h1>
         <p className="mt-2 max-w-sm text-orange-50">{fix ? fix.note : "New orders come to you in the Shipday app."}</p>
         {fix && (
-          <Link href="/settings" className="mt-auto inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 font-semibold text-orange-700 shadow-lg shadow-orange-950/20 outline-none transition-colors hover:bg-orange-50 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-orange-700">
+          <Link href={fix.href} className="mt-auto inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 font-semibold text-orange-700 shadow-lg shadow-orange-950/20 outline-none transition-colors hover:bg-orange-50 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-orange-700">
             {more > 0 ? `Fix it, and ${more} more` : "Fix it now"} <ArrowRight aria-hidden="true" className="h-4 w-4" />
           </Link>
         )}
@@ -75,11 +75,11 @@ function Todos({todos}: {todos: DriverTodo[]}) {
     <section className={`${cardClass} p-3`}>
       <h2 className="px-3 pb-1 pt-2 font-semibold text-slate-900">Documents and bank</h2>
       <ul>
-        {todos.map(({id, kind, title, note}) => {
+        {todos.map(({id, kind, title, note, href}) => {
           const {icon: Icon, color} = TODO_LOOKS[kind];
           return (
             <li key={id}>
-              <Link href="/settings" className={`flex items-center gap-3 rounded-xl p-3 transition-colors hover:bg-slate-50 ${focusRing}`}>
+              <Link href={href} className={`flex items-center gap-3 rounded-xl p-3 transition-colors hover:bg-slate-50 ${focusRing}`}>
                 <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${color}`}><Icon aria-hidden="true" className="h-5 w-5" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold text-slate-900">{title}</span>

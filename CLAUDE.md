@@ -155,7 +155,7 @@ LIA's server functions sleep after about 15 minutes without use and take 3 to 6 
 - `HeadStart` (`components/auth`) asks for the page's data while `RoleGuard` still checks the account. Once the store is open, `wakeStorePages` loads the main pages in the background. Add a new main page to both (`services/store/storeHeadStart.ts`).
 - `wakeFunction` wakes a function without running or reading anything, by sending only the check a browser sends before a call. `NEXT_ON_PAGE` in the same file lists what someone may need next on a page, such as accepting an order. Add a function there when it has a group of its own.
 - `services/store/storeData.ts` keeps what each page showed last, in memory and per account. A page shows it at once and always loads it again. Everything is forgotten after any call whose name starts with a word such as save, update or delete (`CHANGES` in `src/lib/serverFunctions.ts`): name a new call that changes something that way.
-- The driver site works the same way (`services/driver/driverHeadStart.ts`, `lastDriverPage`). Its settings show an older copy, but Edit waits for the new one.
+- The driver site works the same way (`services/driver/driverHeadStart.ts`, `lastDriverPage`). Its pages show an older copy, but forms wait for the new one.
 - The sign-in page wakes what signing in needs while someone types (`wakes` on `WorkspaceLogin`).
 - Forms (settings, a product, a sale) don't show an older copy, because a refresh would replace what is being typed, or old values could be saved over new ones.
 - One function for all store pages was rejected (2026-12-31): it would give every page the Stripe, Shipday and Google keys. Later, keep the main functions awake when real stores join (a monthly cost).
@@ -166,7 +166,7 @@ The website where drivers apply, see their pay and keep their documents. New ord
 - [x] **1. Home and the menu** (2026-12-31): the shared side menu on computers, a floating bar on phones (`DriverTabBar`). `utils/driverTodos.ts` decides what a driver must fix; Home's orange card shows the first one.
 - [x] **2. Earnings** (2026-12-31): seven days at a time (`getDriverWorkspaceEarnings`), with a column for each day; tapping one shows only that day. A delivery (`DeliveryPayRow`, also on Home) opens to its delivery pay and tip. The tip comes from the order; the rest of the transfer is delivery pay. Money taken back after a refund is not shown yet
 - Every list has Previous and Next (the owner's choice): `PagedList` for one that is already loaded, `NotificationsView` (shared with the store site) for Alerts.
-- [ ] **3. Documents and Account:** documents on their own page, Account split into small pages. Remove the typed-in 70%: LIA's share is set in the admin
+- [x] **3. Documents and Account** (2026-12-31): `/documents` shows how each one stands, LIA's reason when it was refused, and one form to send it again (front and back of the license together). Account is a menu of small pages under `/settings/`. A page that edits something waits for the newest data (`DriverSummaryContent form`). Never write LIA's share on a page: it is set in the admin
 - [ ] **4. Applying to drive:** one checklist of six steps
 
 Later, a big project of its own: a LIA Driver phone app together with driver management in the admin (the owner's mockups are not in git).
