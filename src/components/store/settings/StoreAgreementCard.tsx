@@ -5,7 +5,7 @@ import {FileText, LoaderCircle} from "lucide-react";
 import {PagedList} from "@/components/store/PagedList";
 import {FormCard, focusRing} from "@/components/store/StoreFormFields";
 import {useStoreWording} from "@/hooks/useStoreWording";
-import {storeWorkspaceClientService} from "@/services/store/storeWorkspaceClientService";
+import {lastStorePage, storeWorkspaceClientService} from "@/services/store/storeWorkspaceClientService";
 import type {StoreContractWorkspace} from "@/types/storeContract";
 import {formatOrderDateOnly} from "@/utils/orderDisplay";
 import {ContractPreviewDialog} from "./ContractPreviewDialog";
@@ -30,7 +30,10 @@ export function StoreAgreementCard() {
   }, []);
 
   useEffect(() => {
-    queueMicrotask(() => void load());
+    queueMicrotask(() => {
+      setWorkspace(lastStorePage.contracts());
+      void load();
+    });
   }, [load]);
 
   const view = async (contractId: string, fileName: string) => {

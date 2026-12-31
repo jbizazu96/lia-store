@@ -247,6 +247,11 @@ interface StoreOrdersResponse {
   nextCursor: string | null;
 }
 
+interface StorePayoutsResponse {
+  payouts: StoreWorkspacePayout[];
+  nextCursor: string | null;
+}
+
 const ordersKey = (options: StoreOrdersOptions) => `orders:${JSON.stringify(options)}`;
 
 /**
@@ -258,6 +263,9 @@ export const lastStorePage = {
   earnings: () => lastStoreData<{earnings: StoreEarnings}>("earnings"),
   analytics: (period: StoreAnalyticsPeriod) => lastStoreData<StoreAnalytics>(`analytics:${period}`),
   orders: (options: StoreOrdersOptions) => lastStoreData<StoreOrdersResponse>(ordersKey(options)),
+  payouts: (pageSize: number) => lastStoreData<StorePayoutsResponse>(`payouts:${pageSize}:`),
+  contracts: () => lastStoreData<StoreContractWorkspace>("contracts"),
+  settingsAudit: () => lastStoreData<{entries: StoreSettingsAuditEntry[]}>("settings-audit"),
   order: (orderId: string) => lastStoreData<{order: Record<string, unknown> & {id: string}}>(`order:${orderId}`),
 };
 
@@ -272,16 +280,10 @@ export const storeWorkspaceClientService = {
   getAnalytics: (period: StoreAnalyticsPeriod, fresh = false) =>
     loadStoreData(`analytics:${period}`, () => call<StoreAnalytics>("getStoreWorkspaceAnalytics", {period}), fresh),
 
-  getPayouts: (
-    pageSize = 25,
-    cursor?: string,
-  ) => call<{
-    payouts: StoreWorkspacePayout[];
-    nextCursor: string | null;
-  }>("getStoreWorkspacePayouts", {
-    pageSize,
-    ...(cursor ? { cursor } : {}),
-  }),
+  getPayouts: (pageSize = 25, cursor = "") => loadStoreData(`payouts:${pageSize}:${cursor}`, () => call<StorePayoutsResponse>(
+    "getStoreWorkspacePayouts",
+    {pageSize, ...(cursor ? {cursor} : {})},
+  )),
 
   getOrders: (options: StoreOrdersOptions = {}, fresh = false) =>
     loadStoreData(ordersKey(options), () => call<StoreOrdersResponse>("getStoreWorkspaceOrders", options), fresh),
@@ -333,9 +335,9 @@ export const storeWorkspaceClientService = {
     return response;
   }),
 
-  getSettingsAudit: () => call<{entries: StoreSettingsAuditEntry[]}>("getStoreSettingsAudit"),
+  getSettingsAudit: () => loadStoreData("settings-audit", () => call<{entries: StoreSettingsAuditEntry[]}>("getStoreSettingsAudit")),
 
-  getContracts: () => call<StoreContractWorkspace>("getStoreOwnerContracts"),
+  getContracts: () => loadStoreData("contracts", () => call<StoreContractWorkspace>("getStoreOwnerContracts")),
 
   getContractPreview: (contractId: string) => call<{url: string; expiresAt: string}>(
     "getStoreOwnerContractPreview",

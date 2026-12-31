@@ -10,7 +10,7 @@ import {FilterTabs} from "@/components/workspace/FilterTabs";
 import {useStoreWorkspace} from "@/context/StoreWorkspaceContext";
 import {useApplicationReview} from "@/hooks/useApplicationReview";
 import {useStoreWording} from "@/hooks/useStoreWording";
-import {getStoreSales} from "@/services/store/storeSaleClientService";
+import {getStoreSales, lastStoreSales} from "@/services/store/storeSaleClientService";
 import {storeSaleStatus} from "@/types/storeSale";
 import {saleDatesText, saleNewsText, saleOfferText} from "@/utils/storeSales";
 
@@ -19,7 +19,7 @@ export function StoreSalesView() {
   const wording = useStoreWording();
   const {entry} = useStoreWorkspace();
   const writable = entry?.access.role !== "staff" || entry.access.permissions.products === "write";
-  const {application: loaded, failed, reload} = useApplicationReview(getStoreSales);
+  const {application: loaded, failed, reload} = useApplicationReview(getStoreSales, lastStoreSales);
   const [filter, setFilter] = useState("all");
   const sales = (loaded?.sales ?? []).map((sale) => ({...sale, status: storeSaleStatus(sale, loaded?.loadedAt)}));
   const shown = filter === "all" ? sales : sales.filter(({status}) => status === filter);

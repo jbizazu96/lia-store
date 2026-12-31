@@ -163,9 +163,12 @@ export default function EditProductPage({
             setLoading(true);
             setError(null);
 
-            const entry =
-              await storeWorkspaceClientService
-                .getEntry();
+            /* Together: the pictures come from another server function. */
+            const [entry, loadedProduct, loadedGalleryImages] = await Promise.all([
+              storeWorkspaceClientService.getEntry(),
+              productService.getOwnedStoreProduct(productId),
+              productGalleryService.getAllProductImages(productId),
+            ]);
 
             const storeId =
               entry.store?.id ?? null;
@@ -177,16 +180,6 @@ export default function EditProductPage({
 
               return;
             }
-
-            const loadedProduct =
-              await productService.getOwnedStoreProduct(
-                productId
-              );
-
-            const loadedGalleryImages =
-              await productGalleryService.getAllProductImages(
-                productId
-              );
 
             if (!loadedProduct) {
               if (isMounted) {

@@ -27,3 +27,18 @@ export function httpsCallable<RequestData = unknown, ResponseData = unknown>(
     return CHANGES.test(name) ? answer.finally(forgetStoreData) : answer;
   };
 }
+
+const wokenAt = new Map<string, number>();
+
+/**
+ * Wakes the server function that holds this callable, so that calling it later
+ * is quick. It asks only what a browser asks before a call: nothing runs and
+ * nothing is read. Not again within `awakeMs`.
+ */
+export function wakeFunction(name: string, awakeMs: number): void {
+  const published = functionCall(name, null).name;
+  if (Date.now() - (wokenAt.get(published) ?? 0) < awakeMs) return;
+  wokenAt.set(published, Date.now());
+  /* The browser always reports this as failed, because functions accept only POST. */
+  void fetch(`https://us-central1-${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID}.cloudfunctions.net/${published}`, {method: "OPTIONS"}).catch(() => undefined);
+}

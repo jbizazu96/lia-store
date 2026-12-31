@@ -1,5 +1,9 @@
 import {STORE_ORDERS_FIRST_PAGE} from "@/hooks/useStoreOrders";
 import {loadStoreProducts, STORE_PRODUCTS_OVERVIEW} from "@/hooks/useStoreProducts";
+import {wakeFunction} from "@/lib/serverFunctions";
+import {productGalleryService} from "@/services/product/productGalleryService";
+import {productService} from "@/services/product/productService";
+import {getStoreSales} from "@/services/store/storeSaleClientService";
 import {storeWorkspaceClientService as workspace, type StoreWorkspaceEntry} from "@/services/store/storeWorkspaceClientService";
 
 /*
@@ -21,22 +25,38 @@ export function startStorePage(pathname: string): void {
   if (!page || page === "dashboard") requests.push(workspace.getDashboard());
   if (page === "store-orders") requests.push(id ? workspace.getOrder(id) : workspace.getOrders(STORE_ORDERS_FIRST_PAGE));
   if (page === "products" && !id) requests.push(loadStoreProducts(STORE_PRODUCTS_OVERVIEW));
-  if (page === "earnings") requests.push(workspace.getFinancials());
+  if (page === "products" && id && !["add", "options", "category"].includes(id)) {
+    requests.push(productService.getOwnedStoreProduct(id), productGalleryService.getAllProductImages(id));
+  }
+  if (page === "promotions" && !id) requests.push(getStoreSales());
+  if (page === "earnings" && !id) requests.push(workspace.getFinancials());
   if (page === "analytics") requests.push(workspace.getAnalytics("week"));
   if (page === "settings") requests.push(workspace.getSettings());
   quietly(requests);
 }
 
-/** Loads the main pages in the background, so that the next one opens at once. */
-export function wakeStorePages({role, permissions}: StoreWorkspaceEntry["access"]): void {
+/* What someone may do next on a page, when that is in a function of its own. */
+const NEXT_ON_PAGE: Record<string, string[]> = {
+  "dashboard": ["updateOrderStatus"],
+  "store-orders": ["updateOrderStatus", "completeCustomerPickup"],
+  "products": ["getOwnedStoreProductImages"],
+  "settings": ["getStoreStaffUsers", "getStoreStripeAccountStatus"],
+};
+
+/** Runs on every page someone opens. Everything in it happens at most once per 10 minutes. */
+export function wakeStorePages(pathname: string, {role, permissions}: StoreWorkspaceEntry["access"]): void {
+  const page = pathname.split("/")[1];
+  const owner = role === "owner";
+  if (owner || page !== "settings") (NEXT_ON_PAGE[page] ?? []).forEach((name) => wakeFunction(name, AWAKE_MS));
+
+  /* The main pages, so that the next one opens at once. */
   try {
     if (Date.now() - Number(window.sessionStorage.getItem(WOKEN_AT)) < AWAKE_MS) return;
     window.sessionStorage.setItem(WOKEN_AT, String(Date.now()));
   } catch { /* Without storage they are only loaded more often. */ }
-  const owner = role === "owner";
   quietly([
     ...(owner || permissions.orders ? [workspace.getOrders(STORE_ORDERS_FIRST_PAGE)] : []),
     ...(owner || permissions.products ? [loadStoreProducts(STORE_PRODUCTS_OVERVIEW)] : []),
-    ...(owner ? [workspace.getDashboard(), workspace.getSettings()] : []),
+    ...(owner ? [workspace.getDashboard(), workspace.getSettings(), workspace.getFinancials(), workspace.getAnalytics("week")] : []),
   ]);
 }

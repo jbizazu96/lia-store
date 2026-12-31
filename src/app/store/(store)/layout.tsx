@@ -157,12 +157,12 @@ function StoreLayoutContent({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (loading || !access) return;
     const wake = () => {
-      if (document.visibilityState === "visible") wakeStorePages(access);
+      if (document.visibilityState === "visible") wakeStorePages(pathname, access);
     };
     wake();
     document.addEventListener("visibilitychange", wake);
     return () => document.removeEventListener("visibilitychange", wake);
-  }, [access, loading]);
+  }, [access, loading, pathname]);
 
   // Handle logout
   const handleLogout = async () => {

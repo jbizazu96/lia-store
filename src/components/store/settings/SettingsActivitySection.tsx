@@ -3,7 +3,7 @@
 import {useCallback, useEffect, useState} from "react";
 import {PagedList} from "@/components/store/PagedList";
 import {FormCard} from "@/components/store/StoreFormFields";
-import {storeWorkspaceClientService, type StoreSettingsAuditEntry} from "@/services/store/storeWorkspaceClientService";
+import {lastStorePage, storeWorkspaceClientService, type StoreSettingsAuditEntry} from "@/services/store/storeWorkspaceClientService";
 import {formatOrderDate} from "@/utils/orderDisplay";
 import {changedFieldLabels} from "@/utils/storeSettings";
 import {SettingsLoadError, SettingsLoading} from "./SettingsStates";
@@ -35,7 +35,10 @@ export function SettingsActivitySection() {
   }, []);
 
   useEffect(() => {
-    queueMicrotask(() => void load());
+    queueMicrotask(() => {
+      setEntries(lastStorePage.settingsAudit()?.entries ?? null);
+      void load();
+    });
   }, [load]);
 
   return (

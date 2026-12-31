@@ -40,6 +40,12 @@ export default function OptionGroupsPage() {
   useEffect(() => {
     if (!isRestaurant) return;
     let active = true;
+    queueMicrotask(() => {
+      const last = storeOptionGroupService.last();
+      if (!active || !last) return;
+      setGroups(last);
+      setLoading(false);
+    });
     storeOptionGroupService.list()
       .then((result) => {if (active) setGroups(result);})
       .catch((reason) => {if (active) setError(reason instanceof Error ? reason.message : "Option groups could not be loaded.");})

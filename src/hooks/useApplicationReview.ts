@@ -13,8 +13,11 @@ export interface ApplicationReview<T> {
   run: (name: string, action: () => Promise<unknown>, done: string) => Promise<void>;
 }
 
-/** Loads one application and keeps it fresh after each decision. `fetchApplication` must be stable. */
-export function useApplicationReview<T>(fetchApplication: () => Promise<T>): ApplicationReview<T> {
+/**
+ * Loads one application and keeps it fresh after each decision. `fetchApplication` must be stable.
+ * `lastApplication` gives it as it was last time, to show while it loads again.
+ */
+export function useApplicationReview<T>(fetchApplication: () => Promise<T>, lastApplication?: () => T | null): ApplicationReview<T> {
   const {showSuccess} = useSuccessToast();
   const [application, setApplication] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
@@ -32,8 +35,12 @@ export function useApplicationReview<T>(fetchApplication: () => Promise<T>): App
   }, [fetchApplication]);
 
   useEffect(() => {
-    queueMicrotask(() => void reload());
-  }, [reload]);
+    queueMicrotask(() => {
+      const last = lastApplication?.();
+      if (last) setApplication(last);
+      void reload();
+    });
+  }, [lastApplication, reload]);
 
   const run = async (name: string, action: () => Promise<unknown>, done: string) => {
     setBusy(name);

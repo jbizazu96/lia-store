@@ -151,8 +151,9 @@ A store puts its own products on sale at `/promotions` on the store site and pay
 
 LIA's server functions sleep after about 15 minutes without use and take 3 to 6 seconds to wake up (measured 2026-12-31); awake they answer in 0.1 to 0.4. So the store site never waits for them one after another.
 - `StoreHeadStart` asks for the page's data while `RoleGuard` still checks the account. Once the store is open, `wakeStorePages` loads the main pages in the background. Add a new main page to both (`services/store/storeHeadStart.ts`).
+- `wakeFunction` wakes a function without running or reading anything, by sending only the check a browser sends before a call. `NEXT_ON_PAGE` in the same file lists what someone may need next on a page, such as accepting an order. Add a function there when it has a group of its own.
 - `services/store/storeData.ts` keeps what each page showed last, in memory and per account. A page shows it at once and always loads it again. Everything is forgotten after any call whose name starts with a word such as save, update or delete (`CHANGES` in `src/lib/serverFunctions.ts`): name a new call that changes something that way.
-- Settings doesn't show an older copy, because a refresh would replace what is being typed.
+- Forms (settings, a product, a sale) don't show an older copy, because a refresh would replace what is being typed, or old values could be saved over new ones.
 - Still to do: one function for the store's main pages and for order status, loading only its own code; then keeping it awake when real stores join (a monthly cost).
 
 ## Order ticket

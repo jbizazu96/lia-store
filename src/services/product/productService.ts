@@ -25,6 +25,7 @@ import {
 import { db } from "@/lib/firebase";
 import { functions } from "@/lib/firebase";
 import {httpsCallable} from "@/lib/serverFunctions";
+import {loadStoreData} from "@/services/store/storeData";
 import {
   loadCached,
   writeCached,
@@ -87,6 +88,9 @@ function removeUndefinedFields(
 | Legacy products may not have an images array.
 |
 */
+
+/* Sizes and tax types are LIA's own lists, which rarely change; the server checks them when a product is saved. */
+const PRODUCT_CHOICES_MS = 10 * 60_000;
 
 /**
  * Product service used throughout the application.
@@ -187,11 +191,13 @@ export const productService = {
   },
 
   async getStoreProductSizeUnits(): Promise<Array<{value: string; label: string}>> {
-    const result = await httpsCallable<unknown, {units: Array<{id: string; label: string}>}>(
-      functions,
-      "getStoreProductSizeUnits",
-    )();
-    return result.data.units.map((unit) => ({value: unit.id, label: unit.label}));
+    return loadCached("store-size-units", async () => {
+      const result = await httpsCallable<unknown, {units: Array<{id: string; label: string}>}>(
+        functions,
+        "getStoreProductSizeUnits",
+      )();
+      return result.data.units.map((unit) => ({value: unit.id, label: unit.label}));
+    }, {ttlMs: PRODUCT_CHOICES_MS});
   },
 
   async getStoreProductTaxConfiguration(): Promise<{
@@ -207,20 +213,22 @@ export const productService = {
       allowedTaxCategoryIds: string[];
     }>;
   }> {
-    const result = await httpsCallable<unknown, {
-      classifications: Array<{
-        id: string;
-        name: string;
-        description: string;
-        requiresStoreConfirmation: boolean;
-      }>;
-      categories: Array<{
-        categoryId: string;
-        defaultTaxCategoryId: string | null;
-        allowedTaxCategoryIds: string[];
-      }>;
-    }>(functions, "getStoreProductTaxConfiguration")();
-    return result.data;
+    return loadCached("store-tax-configuration", async () => {
+      const result = await httpsCallable<unknown, {
+        classifications: Array<{
+          id: string;
+          name: string;
+          description: string;
+          requiresStoreConfirmation: boolean;
+        }>;
+        categories: Array<{
+          categoryId: string;
+          defaultTaxCategoryId: string | null;
+          allowedTaxCategoryIds: string[];
+        }>;
+      }>(functions, "getStoreProductTaxConfiguration")();
+      return result.data;
+    }, {ttlMs: PRODUCT_CHOICES_MS});
   },
 
   /**
@@ -416,20 +424,22 @@ export const productService = {
       );
     }
 
-    const result = await httpsCallable<
-      { productId: string },
-      {
-        product: Record<string, unknown> & { id: string };
-      }
-    >(
-      functions,
-      "getOwnedStoreProduct"
-    )({ productId });
+    return loadStoreData(`product:${productId}`, async () => {
+      const result = await httpsCallable<
+        { productId: string },
+        {
+          product: Record<string, unknown> & { id: string };
+        }
+      >(
+        functions,
+        "getOwnedStoreProduct"
+      )({ productId });
 
-    return mapProductDocument(
-      result.data.product.id,
-      result.data.product as DocumentData
-    );
+      return mapProductDocument(
+        result.data.product.id,
+        result.data.product as DocumentData
+      );
+    });
   },
 
   async getStoreInventoryAudit(pageSize = 10, cursor?: string): Promise<Array<{id: string; productName: string; action: string; createdAt: string; previous?: Record<string, unknown>; next?: Record<string, unknown>}>> {

@@ -10,6 +10,7 @@
 
 import {httpsCallable} from "@/lib/serverFunctions";
 import {functions} from "@/lib/firebase";
+import {lastStoreData, loadStoreData} from "@/services/store/storeData";
 import type {OptionGroup, OptionGroupDraft} from "@/types/optionGroup";
 
 async function call<T>(name: string, data?: unknown): Promise<T> {
@@ -18,7 +19,12 @@ async function call<T>(name: string, data?: unknown): Promise<T> {
 
 export const storeOptionGroupService = {
   async list(): Promise<OptionGroup[]> {
-    return (await call<{groups: OptionGroup[]}>("getStoreOptionGroups")).groups;
+    return loadStoreData("option-groups", async () => (await call<{groups: OptionGroup[]}>("getStoreOptionGroups")).groups);
+  },
+
+  /** The groups as they were last time, to show while they load again. */
+  last(): OptionGroup[] | null {
+    return lastStoreData<OptionGroup[]>("option-groups");
   },
 
   async save(group: OptionGroupDraft): Promise<OptionGroup> {

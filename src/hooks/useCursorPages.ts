@@ -11,8 +11,9 @@ export interface CursorPage<Item, Cursor> {
 /**
  * Shows a server list one page at a time. A failed page change keeps the
  * current page on screen. Passing a new `fetchPage` starts again at page 1.
+ * `lastPage` gives page 1 as it was last time, to show while it loads again.
  */
-export function useCursorPages<Item, Cursor>(fetchPage: (cursor?: Cursor) => Promise<CursorPage<Item, Cursor>>) {
+export function useCursorPages<Item, Cursor>(fetchPage: (cursor?: Cursor) => Promise<CursorPage<Item, Cursor>>, lastPage?: () => CursorPage<Item, Cursor> | null) {
   const [items, setItems] = useState<Item[]>([]);
   const [page, setPage] = useState(1);
   const [hasNext, setHasNext] = useState(false);
@@ -50,11 +51,19 @@ export function useCursorPages<Item, Cursor>(fetchPage: (cursor?: Cursor) => Pro
 
   useEffect(() => {
     pageCursors.current = [undefined];
-    queueMicrotask(() => void loadPage(1));
+    queueMicrotask(() => {
+      const last = lastPage?.();
+      if (last) {
+        setItems(last.items);
+        setPage(1);
+        setHasNext(last.nextCursor !== null);
+      }
+      void loadPage(1);
+    });
     return () => {
       requestId.current += 1;
     };
-  }, [loadPage]);
+  }, [lastPage, loadPage]);
 
   return {items, setItems, page, hasNext, loading, failedPage, loadPage};
 }

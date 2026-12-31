@@ -1,5 +1,6 @@
 import {functions} from "@/lib/firebase";
 import {httpsCallable} from "@/lib/serverFunctions";
+import {lastStoreData, loadStoreData} from "@/services/store/storeData";
 import type {AdminStoreSale, StoreSale, StoreSaleProduct} from "@/types/storeSale";
 import type {SaleInput} from "@/utils/storeSales";
 
@@ -18,8 +19,14 @@ export interface StoreSaleChoices extends StoreSalesPage {
 }
 
 /** The store's own sales. */
-export const getStoreSales = async (): Promise<StoreSalesPage> =>
-  ({...await call<StoreSalesPage>("getStoreSales"), loadedAt: Date.now()});
+export const getStoreSales = (): Promise<StoreSalesPage> =>
+  loadStoreData("sales", async () => ({...await call<StoreSalesPage>("getStoreSales"), loadedAt: Date.now()}));
+
+/** The sales as the page showed them last, with what is on or over by now. */
+export function lastStoreSales(): StoreSalesPage | null {
+  const last = lastStoreData<StoreSalesPage>("sales");
+  return last && {...last, loadedAt: Date.now()};
+}
 
 /** The same, with every product to choose from. */
 export const getStoreSaleChoices = async (): Promise<StoreSaleChoices> =>

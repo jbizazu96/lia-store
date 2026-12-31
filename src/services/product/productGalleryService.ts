@@ -23,6 +23,7 @@ import {
 } from "firebase/firestore";
 
 import {httpsCallable} from "@/lib/serverFunctions";
+import {loadStoreData} from "@/services/store/storeData";
 
 import {
   db,
@@ -234,37 +235,39 @@ async getAllProductImages(
     return [];
   }
 
-  const result =
-    await httpsCallable<
-      { productId: string },
-      {
-        images: Array<
-          DocumentData & {
-            id: string;
-          }
-        >;
-      }
-    >(
-      functions,
-      "getOwnedStoreProductImages"
-    )({ productId });
+  return loadStoreData(`product-images:${productId}`, async () => {
+    const result =
+      await httpsCallable<
+        { productId: string },
+        {
+          images: Array<
+            DocumentData & {
+              id: string;
+            }
+          >;
+        }
+      >(
+        functions,
+        "getOwnedStoreProductImages"
+      )({ productId });
 
-  return result.data.images
-    .map(
-      (image) =>
-        mapGalleryImage(
-          image.id,
-          image
-        )
-    )
-    .sort(
-      (
-        firstImage,
-        secondImage
-      ) =>
-        firstImage.position -
-        secondImage.position
-    );
+    return result.data.images
+      .map(
+        (image) =>
+          mapGalleryImage(
+            image.id,
+            image
+          )
+      )
+      .sort(
+        (
+          firstImage,
+          secondImage
+        ) =>
+          firstImage.position -
+          secondImage.position
+      );
+  });
 },
   /*
   |--------------------------------------------------------------------------

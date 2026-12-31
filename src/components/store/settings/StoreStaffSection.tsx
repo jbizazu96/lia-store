@@ -32,7 +32,10 @@ export function StoreStaffSection() {
   }, []);
 
   useEffect(() => {
-    queueMicrotask(() => void load());
+    queueMicrotask(() => {
+      setUsers(storeStaffClientService.last()?.users ?? null);
+      void load();
+    });
   }, [load]);
 
   const accessLabel = (user: StoreStaffUser) => (["orders", "products"] as const)

@@ -1,5 +1,6 @@
 import {httpsCallable} from "@/lib/serverFunctions";
 import {functions} from "@/lib/firebase";
+import {lastStoreData, loadStoreData} from "@/services/store/storeData";
 
 export type StoreStaffAccessLevel = "read" | "write";
 export type StoreStaffPermissions = Partial<Record<"orders" | "products", StoreStaffAccessLevel>>;
@@ -18,7 +19,9 @@ async function call<T>(name: string, data?: unknown) {
 }
 
 export const storeStaffClientService = {
-  list: () => call<{users: StoreStaffUser[]}>("getStoreStaffUsers"),
+  list: () => loadStoreData("staff", () => call<{users: StoreStaffUser[]}>("getStoreStaffUsers")),
+  /** The list as it was last time, to show while it loads again. */
+  last: () => lastStoreData<{users: StoreStaffUser[]}>("staff"),
   create: (input: {email: string; displayName: string; password: string; permissions: StoreStaffPermissions}) => call<{success: true; uid: string}>("createStoreStaffUser", input),
   update: (input: {uid: string; displayName: string; isActive: boolean; permissions: StoreStaffPermissions}) => call<{success: true}>("updateStoreStaffUser", input),
   remove: (uid: string) => call<{success: true}>("deleteStoreStaffUser", {uid}),
