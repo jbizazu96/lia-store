@@ -8,8 +8,8 @@ import {
 import {forgetStoreData} from "@/services/store/storeData";
 import {functionCall} from "../../shared/config/functionGroups";
 
-/* Calls that change something: the store pages must not show an older copy after them. */
-const CHANGES = /^(save|set|mutate|end|complete|update|reopen|accept|create|delete|prepare|fail|ensure)[A-Z]/;
+/* Calls that change something: the store and driver pages must not show an older copy after them. */
+const CHANGES = /^(save|set|mutate|end|complete|update|reopen|accept|create|delete|prepare|fail|ensure|submit)[A-Z]/;
 
 /*
  * Use this instead of Firebase's own httpsCallable: most callables are

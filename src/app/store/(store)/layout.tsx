@@ -35,12 +35,12 @@ import {
 import {customerLogoutService} from "@/services/auth/customerLogoutService";
 import {auth} from "@/lib/firebase";
 import {useStoreWording} from "@/hooks/useStoreWording";
-import {StoreHeadStart} from "@/components/store/StoreHeadStart";
+import {HeadStart} from "@/components/auth/HeadStart";
 import {StoreMobileBar} from "@/components/store/StoreMobileBar";
 import {StoreSidebar} from "@/components/store/StoreSidebar";
 import type {WorkspaceSidebarItem} from "@/components/workspace/WorkspaceSidebar";
 import {useCollapsedSidebar} from "@/hooks/useCollapsedSidebar";
-import {wakeStorePages} from "@/services/store/storeHeadStart";
+import {startStorePage, wakeStorePages} from "@/services/store/storeHeadStart";
 
 interface StoreData {
   id: string;
@@ -313,7 +313,7 @@ export default function StoreLayout({
   children: React.ReactNode;
 }) {
   return (
-    <StoreHeadStart>
+    <HeadStart start={startStorePage}>
       <RoleGuard
         allowedAccountTypes={[
           "store_owner",
@@ -326,6 +326,6 @@ export default function StoreLayout({
           </StoreLayoutContent>
         </StoreWorkspaceProvider>
       </RoleGuard>
-    </StoreHeadStart>
+    </HeadStart>
   );
 }

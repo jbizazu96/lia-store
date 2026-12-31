@@ -3,6 +3,7 @@
 import {WorkspaceLogin} from "@/components/auth/WorkspaceLogin";
 import type {AccountType} from "@/components/auth/RoleGuard";
 import {syncEmailVerification} from "@/services/auth/syncEmailVerification";
+import {STORE_SIGN_IN} from "@/services/store/storeHeadStart";
 
 const STORE_ACCOUNTS: AccountType[] = ["store_owner", "store_staff"];
 
@@ -18,6 +19,7 @@ export default function StoreLoginPage() {
       movedNote="Stores and restaurants now have their own address. Please sign in here."
       registerLabel="Open a store on LIA"
       onSignedIn={syncEmailVerification}
+      wakes={STORE_SIGN_IN}
     />
   );
 }

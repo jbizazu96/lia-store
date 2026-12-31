@@ -4,9 +4,11 @@ import {useEffect, useState} from "react";
 import {Clock3, LogOut, RefreshCw, ShieldAlert, ShieldCheck} from "lucide-react";
 import {doc, onSnapshot} from "firebase/firestore";
 import {useRouter} from "next/navigation";
+import {HeadStart} from "@/components/auth/HeadStart";
 import {RoleGuard} from "@/components/auth/RoleGuard";
 import {auth, db} from "@/lib/firebase";
 import {accountLogoutService} from "@/services/auth/customerLogoutService";
+import {startDriverPage} from "@/services/driver/driverHeadStart";
 import {driverWorkspaceClientService} from "@/services/driver/driverWorkspaceClientService";
 
 type DriverState = {status: "pending_review" | "rejected" | "suspended"; reason: string | null};
@@ -69,5 +71,5 @@ function DriverPendingApprovalContent() {
 }
 
 export default function DriverPendingApprovalPage() {
-  return <RoleGuard allowedAccountTypes={["driver"]}><DriverPendingApprovalContent /></RoleGuard>;
+  return <HeadStart start={startDriverPage}><RoleGuard allowedAccountTypes={["driver"]}><DriverPendingApprovalContent /></RoleGuard></HeadStart>;
 }

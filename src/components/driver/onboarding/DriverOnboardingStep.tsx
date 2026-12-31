@@ -34,6 +34,8 @@ import {
 } from "next/navigation";
 
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
+import {HeadStart} from "@/components/auth/HeadStart";
+import {startDriverPage} from "@/services/driver/driverHeadStart";
 import {
   RoleGuard,
 } from "@/components/auth/RoleGuard";
@@ -198,11 +200,13 @@ export function DriverOnboardingStep({
   step: DriverOnboardingStepName;
 }) {
   return (
-    <RoleGuard allowedAccountTypes={["driver"]}>
-      <ProtectedRoute>
-        <DriverOnboardingStepContent step={step} />
-      </ProtectedRoute>
-    </RoleGuard>
+    <HeadStart start={startDriverPage}>
+      <RoleGuard allowedAccountTypes={["driver"]}>
+        <ProtectedRoute>
+          <DriverOnboardingStepContent step={step} />
+        </ProtectedRoute>
+      </RoleGuard>
+    </HeadStart>
   );
 }
 

@@ -1,7 +1,7 @@
 /*
  * The server publishes most callables in groups. The website and the app ask
  * for a callable by its own name, and this list says which group holds it.
- * The server's side is functions/src/callable/groups.ts; a test compares them.
+ * The server's side is functions/src/callable/groups; a test compares them.
  */
 export const FUNCTION_GROUPS: Readonly<Record<string, readonly string[]>> = {
   adminSettings: [

@@ -11,7 +11,6 @@
 */
 
 import * as admin from "firebase-admin";
-import Stripe from "stripe";
 import {
   AggregateField,
   type DocumentData,
@@ -921,6 +920,8 @@ export const getStoreWorkspaceFinancials = onCall({
   let stripeAvailableBalance: number | null = null;
   let stripePendingBalance: number | null = null;
   if (stripeAccountId && data.stripeIsReady === true) {
+    /* Loaded here, because only Earnings needs it and it is large. */
+    const {default: Stripe} = await import("stripe");
     const balance = await new Stripe(stripeSecretKey.value()).balance.retrieve(
       {},
       {stripeAccount: stripeAccountId},

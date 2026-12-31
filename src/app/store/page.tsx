@@ -14,7 +14,8 @@ import {auth} from "@/lib/firebase";
 import {
   storeWorkspaceClientService,
 } from "@/services/store/storeWorkspaceClientService";
-import {StoreHeadStart} from "@/components/store/StoreHeadStart";
+import {HeadStart} from "@/components/auth/HeadStart";
+import {startStorePage} from "@/services/store/storeHeadStart";
 import { BrandedLoader } from "@/components/ui/BrandedLoader";
 import {
   RoleGuard,
@@ -69,7 +70,7 @@ function StorePageContent() {
 
 export default function StorePage() {
   return (
-    <StoreHeadStart>
+    <HeadStart start={startStorePage}>
       <RoleGuard
         allowedAccountTypes={[
           "store_owner",
@@ -78,6 +79,6 @@ export default function StorePage() {
       >
         <StorePageContent />
       </RoleGuard>
-    </StoreHeadStart>
+    </HeadStart>
   );
 }

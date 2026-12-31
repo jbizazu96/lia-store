@@ -13,6 +13,7 @@
 
 import {httpsCallable} from "@/lib/serverFunctions";
 import { functions } from "@/lib/firebase";
+import {loadStoreData} from "@/services/store/storeData";
 import { mapDriverOnboardingDraft } from "@/mappers/driverOnboardingMapper";
 import { driverImageService, type DriverImageField } from "./driverImageService";
 import type { DeliveryMethod, DriverAddress, DriverOnboardingDraft, DriverOnboardingStep, DriverVehicle } from "@/types/driverOnboarding";
@@ -25,15 +26,14 @@ async function callDraft(name: string, data?: unknown): Promise<DriverOnboarding
 }
 
 export const driverOnboardingService = {
-  getDraft: (driverId?: string) => {
-    void driverId;
-    return callDraft("getDriverOnboardingDraft");
-  },
+  /** With `fresh`, never an answer that was asked for earlier. */
+  getDraft: (fresh = false) =>
+    loadStoreData("driver-draft", () => callDraft("getDriverOnboardingDraft"), fresh),
 
   async savePersonalInformation(_driverId: string, input: { firstName: string; middleName: string; lastName: string; phone: string; email: string; dateOfBirth: string; profilePhoto: File | null }) {
     const draft = await callDraft("saveDriverPersonalInformation", input);
     if (input.profilePhoto) await driverImageService.uploadOriginalImage({ driverId: draft.driverId, field: "profile-photo", file: input.profilePhoto });
-    return this.getDraft();
+    return this.getDraft(true);
   },
 
   saveAddressAndServiceArea(_driverId: string, input: { address: Omit<DriverAddress, "formattedAddress" | "latitude" | "longitude">; serviceArea: { city: string; state: string; preferredRadiusMiles: number | null } }) {

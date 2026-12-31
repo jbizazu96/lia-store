@@ -18,6 +18,8 @@ import {
 import {
   BrandedLoader,
 } from "@/components/ui/BrandedLoader";
+import {HeadStart} from "@/components/auth/HeadStart";
+import {startDriverPage} from "@/services/driver/driverHeadStart";
 import {
   driverWorkspaceClientService,
   DriverWorkspaceClientError,
@@ -69,5 +71,6 @@ function DriverPageContent() {
 }
 
 export default function DriverPage() {
-  return <DriverPageContent />;
+  /* Also asks for the dashboard, which opens next. */
+  return <HeadStart start={startDriverPage}><DriverPageContent /></HeadStart>;
 }

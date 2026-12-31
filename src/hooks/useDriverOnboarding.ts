@@ -33,12 +33,12 @@ export function useDriverOnboarding() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
+  const load = useCallback(async (fresh: boolean) => {
     if (!user) return;
 
     setLoading(true);
     try {
-      setDraft(await driverOnboardingService.getDraft(user.uid));
+      setDraft(await driverOnboardingService.getDraft(fresh));
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load driver onboarding.");
@@ -56,8 +56,10 @@ export function useDriverOnboarding() {
       return;
     }
 
-    void refresh();
-  }, [authLoading, refresh, user]);
+    void load(false);
+  }, [authLoading, load, user]);
+
+  const refresh = useCallback(() => load(true), [load]);
 
   return {
     user,

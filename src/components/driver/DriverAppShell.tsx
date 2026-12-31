@@ -12,6 +12,7 @@ import {
   driverWorkspaceClientService,
   DriverWorkspaceClientError,
 } from "@/services/driver/driverWorkspaceClientService";
+import {loadDriverPages, wakeDriverPage} from "@/services/driver/driverHeadStart";
 import { BrandedLoader } from "@/components/ui/BrandedLoader";
 import { DriverNotificationBell } from "@/components/driver/DriverNotificationBell";
 import {auth, db} from "@/lib/firebase";
@@ -36,7 +37,11 @@ export function DriverAppShell({ children }: { children: React.ReactNode }) {
     setError("");
     setReady(false);
     driverWorkspaceClientService.getSummary()
-      .then(() => { if (active) setReady(true); })
+      .then(() => {
+        if (!active) return;
+        setReady(true);
+        loadDriverPages();
+      })
       .catch((reason: unknown) => {
         if (
           reason instanceof DriverWorkspaceClientError &&
@@ -78,6 +83,10 @@ export function DriverAppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setSidebarOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (ready) wakeDriverPage(pathname);
+  }, [pathname, ready]);
 
   /*
    * Signing out clears the Firebase session before navigating away, so a

@@ -8,6 +8,7 @@ import type {AccountType} from "@/components/auth/RoleGuard";
 import {LoginForm} from "@/components/login/LoginForm";
 import {PasswordResetModal} from "@/components/login/PasswordResetModal";
 import {auth} from "@/lib/firebase";
+import {wakeFunction} from "@/lib/serverFunctions";
 import {appleAuthenticationService} from "@/services/auth/appleAuthenticationService";
 import {authEmailService} from "@/services/auth/authEmailService";
 import {googleAuthenticationService} from "@/services/auth/googleAuthenticationService";
@@ -29,6 +30,8 @@ interface WorkspaceLoginProps {
   socialSignIn?: boolean;
   /** Runs after signing in, before the first page opens. */
   onSignedIn?: () => Promise<unknown>;
+  /** Server functions that signing in uses. They wake up while someone types. Must be stable. */
+  wakes?: readonly string[];
 }
 
 function errorCode(error: unknown): string {
@@ -44,7 +47,7 @@ function signInMessage(error: unknown): string {
 }
 
 /** The sign-in page of the admin, store and driver sites, shown at /login there. */
-export function WorkspaceLogin({title, subtitle, tagline, accountTypes, refusal, movedNote, registerLabel, socialSignIn = true, onSignedIn}: WorkspaceLoginProps) {
+export function WorkspaceLogin({title, subtitle, tagline, accountTypes, refusal, movedNote, registerLabel, socialSignIn = true, onSignedIn, wakes}: WorkspaceLoginProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -62,6 +65,8 @@ export function WorkspaceLogin({title, subtitle, tagline, accountTypes, refusal,
       setNote("Your account deletion request is under review. Account access will remain unavailable unless the request is rejected or reinstated.");
     }
   }, [movedNote]);
+
+  useEffect(() => wakes?.forEach((name) => wakeFunction(name, 10 * 60_000)), [wakes]);
 
   /* Why this person can't come in, or null when they can. */
   const problemWith = async (user: User): Promise<string | null> => {

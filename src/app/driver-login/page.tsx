@@ -2,6 +2,7 @@
 
 import {WorkspaceLogin} from "@/components/auth/WorkspaceLogin";
 import type {AccountType} from "@/components/auth/RoleGuard";
+import {DRIVER_SIGN_IN} from "@/services/driver/driverHeadStart";
 import {syncEmailVerification} from "@/services/auth/syncEmailVerification";
 
 const DRIVER_ACCOUNTS: AccountType[] = ["driver"];
@@ -18,6 +19,7 @@ export default function DriverLoginPage() {
       movedNote="Drivers now have their own address. Please sign in here."
       registerLabel="Apply to drive"
       onSignedIn={syncEmailVerification}
+      wakes={DRIVER_SIGN_IN}
     />
   );
 }

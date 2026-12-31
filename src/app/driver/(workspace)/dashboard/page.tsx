@@ -6,7 +6,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { PageContentSkeleton } from "@/components/ui/PageContentSkeleton";
 import { auth, db } from "@/lib/firebase";
-import { driverWorkspaceClientService } from "@/services/driver/driverWorkspaceClientService";
+import { driverWorkspaceClientService, lastDriverPage } from "@/services/driver/driverWorkspaceClientService";
 import type { DriverWorkspaceSummary } from "@/types/driverWorkspace";
 
 const money = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
@@ -29,6 +29,7 @@ export default function DriverDashboardPage() {
       }
 
       setError("");
+      setSummary((current) => current ?? lastDriverPage.summary());
       void driverWorkspaceClientService.getSummary()
         .then(setSummary)
         .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Unable to load the dashboard."));

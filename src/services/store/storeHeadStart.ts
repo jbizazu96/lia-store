@@ -18,6 +18,9 @@ const WOKEN_AT = "lia:store-woken-at";
 
 const quietly = (requests: Promise<unknown>[]) => requests.forEach((request) => void request.catch(() => undefined));
 
+/** What signing in needs, one after another. */
+export const STORE_SIGN_IN = ["getCurrentAccount", "syncEmailVerification", "getStoreWorkspaceEntry", "getStoreWorkspaceDashboard"];
+
 /** Asks for the data of the page at this address while the account is still being checked. */
 export function startStorePage(pathname: string): void {
   const [, page, id] = pathname.split("/");

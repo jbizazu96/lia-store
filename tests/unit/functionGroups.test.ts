@@ -12,9 +12,19 @@ const request = (data: unknown) => ({data, auth: {uid: "one"}}) as unknown as Re
 const callable = (run: (request: Request) => unknown, endpoint: object = {}) => ({run: async (input: Request) => run(input), __endpoint: endpoint}) as unknown as Group;
 
 function serverGroups(): Record<string, string[]> {
-  const source = read("functions/src/callable/groups.ts");
+  const source = readdirSync("functions/src/callable/groups").map((file) => read(`functions/src/callable/groups/${file}`)).join("\n");
   return Object.fromEntries([...source.matchAll(/export const (\w+) = groupCallables\(\{([^}]*)\}\)/g)]
     .map(([, name, members]) => [name, members.split(/[,\s]+/).filter(Boolean)]));
+}
+
+/* What functions/src/index.ts publishes: groups, and single functions with their file. */
+function published() {
+  const [groups, single] = read("functions/src/index.ts").split("const GROUPS = [")[1].split("const FUNCTIONS");
+  const names = (text: string) => [...text.matchAll(/"(\w+)"/g)].map(([, name]) => name);
+  return {
+    groups: names(groups),
+    single: [...single.matchAll(/"(\.\/[^"]+)": \[([^\]]+)\]/g)].flatMap(([, file, list]) => names(list).map((name) => ({name, file}))),
+  };
 }
 
 describe("function groups", () => {
@@ -28,10 +38,17 @@ describe("function groups", () => {
   });
 
   it("publishes every group, and no grouped callable by itself", () => {
-    const index = read("functions/src/index.ts");
-    const exported = new Set([...index.matchAll(/export \{([^}]*)\}/g)].flatMap(([, names]) => names.split(/[,\s]+/).filter(Boolean)));
-    expect(Object.keys(FUNCTION_GROUPS).filter((group) => !exported.has(group))).toEqual([]);
-    expect(Object.values(FUNCTION_GROUPS).flat().filter((name) => exported.has(name))).toEqual([]);
+    const {groups, single} = published();
+    expect(groups.toSorted()).toEqual(Object.keys(FUNCTION_GROUPS).toSorted());
+    expect(Object.values(FUNCTION_GROUPS).flat().filter((name) => single.some((entry) => entry.name === name))).toEqual([]);
+  });
+
+  /* Functions load only when Firebase asks for them, so TypeScript doesn't check these names. */
+  it("finds every published function in the file the list names", () => {
+    const {groups, single} = published();
+    const all = [...groups.map((name) => ({name, file: `./callable/groups/${name}`})), ...single];
+    expect(new Set(all.map(({name}) => name)).size).toBe(all.length);
+    expect(all.filter(({name, file}) => !new RegExp(`export const ${name}\\b`).test(read(`functions/src/${file}.ts`)))).toEqual([]);
   });
 
   it("sends a grouped callable to its group, and others as they are", () => {

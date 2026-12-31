@@ -1,7 +1,7 @@
 import {auth} from "@/lib/firebase";
 
 /*
- * What the store pages loaded last, so that a page opens at once while newer
+ * What the store and driver pages loaded last, so that a page opens at once while newer
  * data loads. Only in memory, and only for the account that is signed in.
  */
 

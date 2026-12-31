@@ -99,8 +99,10 @@ There were 310; the goal is about 90. **Step 1 is done and published (2026-12-29
 - One function reacts to each kind of document (`functions/src/triggers/documentChanges.ts`); one failing task doesn't stop the others. Add new reactions there, not as new functions. Settlements, refunds, Shipday approval and picture deletion keep their own.
 - Timers: `dailyCleanup`, `hourlyReminders`, `syncShipday`. Money timers stay apart.
 - Approved account deletions run once a week, Monday at 5 AM Chicago time (the owner's choice), and so do their retries.
-- **Step 2 is published (2026-12-29): 95.** 205 callables are published as 36 groups, such as `adminOrders`. The code of each callable, with its own permission check, is unchanged; `functions/src/callable/groups.ts` lists the groups and `shared/config/functionGroups.ts` tells the website and app which group to call. Checkout, sign-in, order status and public ones stay single.
-- To add a callable: write it as usual, then add its name to a group in both files. Call it by its own name with `httpsCallable` from `@/lib/serverFunctions` (website) or `callFunction` (app). Deploy the group's name.
+- **Step 2 is published (2026-12-29): 95.** 205 callables are published as 36 groups, such as `adminOrders`. The code of each callable, with its own permission check, is unchanged; `functions/src/callable/groups/` has one file per group and `shared/config/functionGroups.ts` tells the website and app which group to call. Checkout, sign-in, order status and public ones stay single.
+- To add a callable: write it as usual, then add its name to its group's file and to `functionGroups.ts`. A new group or single function also goes in the list in `functions/src/index.ts`. Call it by its own name with `httpsCallable` from `@/lib/serverFunctions` (website) or `callFunction` (app). Deploy the group's name.
+- A function loads only its own file, when Firebase asks for it by name (`functions/src/index.ts`), so it wakes faster. Never import `index.ts`, and don't import something large, such as Stripe, in a file many functions share.
+- Keep functions that need a secret key apart from those that don't: a group gets the keys of all its members.
 - When a callable moves to another group: deploy the group, release the website, then delete the old function. Don't call hundreds of functions at once to test them; Google answers "Rate exceeded".
 - Only the website uses `getCustomerOrderMetrics`, `customerOrderMetricsSync`, `getCustomerFavoriteStores`, `getCustomerTermsStatus` and `saveCustomerRecentSearch`. They stay until step 10 decides whether the new website needs them: without them, 90.
 
@@ -147,14 +149,16 @@ A store puts its own products on sale at `/promotions` on the store site and pay
 - Home shows one card per store (`SaleCard`), which opens `/store/[storeId]/sale`. The preview's `onSale` stops at 20 products; `getCustomerStoreProducts` with `onSale: true` gives all of them in pages.
 - Product promotions with an id like "promotion-…" are from before; a new sale takes their place.
 
-## Speed of the store site
+## Speed of the store and driver sites
 
-LIA's server functions sleep after about 15 minutes without use and take 3 to 6 seconds to wake up (measured 2026-12-31); awake they answer in 0.1 to 0.4. So the store site never waits for them one after another.
-- `StoreHeadStart` asks for the page's data while `RoleGuard` still checks the account. Once the store is open, `wakeStorePages` loads the main pages in the background. Add a new main page to both (`services/store/storeHeadStart.ts`).
+LIA's server functions sleep after about 15 minutes without use and take 3 to 6 seconds to wake up (measured 2026-12-31); awake they answer in 0.1 to 0.4. So these sites never wait for them one after another.
+- `HeadStart` (`components/auth`) asks for the page's data while `RoleGuard` still checks the account. Once the store is open, `wakeStorePages` loads the main pages in the background. Add a new main page to both (`services/store/storeHeadStart.ts`).
 - `wakeFunction` wakes a function without running or reading anything, by sending only the check a browser sends before a call. `NEXT_ON_PAGE` in the same file lists what someone may need next on a page, such as accepting an order. Add a function there when it has a group of its own.
 - `services/store/storeData.ts` keeps what each page showed last, in memory and per account. A page shows it at once and always loads it again. Everything is forgotten after any call whose name starts with a word such as save, update or delete (`CHANGES` in `src/lib/serverFunctions.ts`): name a new call that changes something that way.
+- The driver site works the same way (`services/driver/driverHeadStart.ts`, `lastDriverPage`). Its settings show an older copy, but Edit waits for the new one.
+- The sign-in page wakes what signing in needs while someone types (`wakes` on `WorkspaceLogin`).
 - Forms (settings, a product, a sale) don't show an older copy, because a refresh would replace what is being typed, or old values could be saved over new ones.
-- Still to do: one function for the store's main pages and for order status, loading only its own code; then keeping it awake when real stores join (a monthly cost).
+- One function for all store pages was rejected (2026-12-31): it would give every page the Stripe, Shipday and Google keys. Later, keep the main functions awake when real stores join (a monthly cost).
 
 ## Order ticket
 
