@@ -1,11 +1,13 @@
 "use client";
 
 import {useCallback, useState} from "react";
-import Link from "next/link";
 import {useSearchParams} from "next/navigation";
-import {ArrowLeft, LoaderCircle, Tag} from "lucide-react";
+import {LoaderCircle, Tag} from "lucide-react";
+import {BackLink} from "@/components/admin/BackLink";
 import {AdminList} from "@/components/admin/list/AdminList";
 import {AdminSearchForm, type AdminSearch} from "@/components/admin/list/AdminSearchForm";
+import {OrangeTop} from "@/components/admin/OrangeTop";
+import {requestCardClass} from "@/components/admin/requests/RequestParts";
 import {SALE_STATUS, SALE_STATUSES, SaleStatusBadge} from "@/components/store/promotions/SaleParts";
 import {focusRing} from "@/components/store/StoreFormFields";
 import {FilterTabs} from "@/components/workspace/FilterTabs";
@@ -58,22 +60,19 @@ export function AdminStoreSalesView() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <Link href="/promotions" className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 ${focusRing}`}>
-        <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Home promotions
-      </Link>
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Store sales</h1>
-        <p className="mt-1 text-sm text-slate-500">Stores put their own products on sale and pay for the discount. You get a notification for each one.</p>
-      </header>
+      <BackLink href="/promotions" label="Home promotions" />
+      <OrangeTop label="Store sales" title="What stores put on sale" text="Stores choose their own products and pay for the discount. You get a notification for each new sale." />
 
       {error && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">{error}</p>}
-      <AdminSearchForm label="Search sales" placeholder="Store or sale" value={search} busy={list.loading} onSearch={(next) => { list.firstPage(); setSearch(next); }} />
-      <FilterTabs
-        label="Filter sales by status"
-        tabs={[{value: "all", label: "All"}, ...SALE_STATUSES.map((status) => ({...SALE_STATUS[status], value: status}))]}
-        value={filter}
-        onChange={(value) => { list.firstPage(); setFilter(value); }}
-      />
+      <section aria-label="Find a sale" className={`space-y-4 p-4 sm:p-5 ${requestCardClass}`}>
+        <AdminSearchForm label="Search sales" placeholder="Store or sale" value={search} busy={list.loading} onSearch={(next) => { list.firstPage(); setSearch(next); }} />
+        <FilterTabs
+          label="Filter sales by status"
+          tabs={[{value: "all", label: "All"}, ...SALE_STATUSES.map((status) => ({...SALE_STATUS[status], value: status}))]}
+          value={filter}
+          onChange={(value) => { list.firstPage(); setFilter(value); }}
+        />
+      </section>
 
       <AdminList
         list={list}
@@ -87,15 +86,15 @@ export function AdminStoreSalesView() {
           const more = sale.productIds.length - sale.productNames.length;
           const news = saleNewsText(sale);
           return (
-            <div className={`flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:gap-5 sm:px-5 ${sale.id === opened ? "bg-orange-50/70" : ""}`}>
+            <div className={`flex flex-col gap-4 px-4 py-5 sm:flex-row sm:items-center sm:gap-5 sm:px-5 ${sale.id === opened ? "bg-orange-50/70" : ""}`}>
+              <p className={`shrink-0 rounded-2xl px-3 py-2.5 text-lg font-extrabold leading-6 sm:flex sm:h-20 sm:w-28 sm:items-center sm:justify-center sm:text-center ${sale.status === "live" ? "bg-orange-50 text-orange-700" : "bg-slate-100 text-slate-600"}`}>{saleOfferText(sale)}</p>
               <div className="min-w-0 flex-1">
-                <p className="text-sm text-slate-600">{sale.storeName}</p>
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="min-w-0 break-words text-sm font-semibold text-slate-900">{sale.name}</span>
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="min-w-0 break-words font-semibold text-slate-900">{sale.storeName}</span>
                   <SaleStatusBadge status={sale.status} />
                 </p>
-                <p className="mt-1 text-sm text-slate-700">{saleOfferText(sale)} on {sale.productNames.map(formatProductName).join(", ")}{more > 0 && ` and ${more} more`}</p>
-                <p className="mt-1 text-xs text-slate-500">{saleDatesText(sale, sale.status)}{news && ` · ${news}`}</p>
+                <p className="mt-0.5 text-sm text-slate-700">{sale.name}: {sale.productNames.map(formatProductName).join(", ")}{more > 0 && ` and ${more} more`}</p>
+                <p className="mt-1 text-sm text-slate-600">{saleDatesText(sale, sale.status)}{news && ` · ${news}`}</p>
               </div>
               {writable && sale.status !== "ended" && (
                 <button

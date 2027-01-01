@@ -1,8 +1,9 @@
 "use client";
 
 import {useState} from "react";
+import {AdminFormCard} from "@/components/admin/AdminFormCard";
 import {bannerBackground, BannerPicture} from "@/components/admin/promotions/BannerParts";
-import {focusRing, FormCard} from "@/components/store/StoreFormFields";
+import {focusRing} from "@/components/store/StoreFormFields";
 import {PROMOTION_IDEAS, type PromotionIdea} from "@/utils/promotionIdeas";
 import {PROMOTION_PICTURES} from "../../../../shared/config/promotionLooks";
 
@@ -11,14 +12,14 @@ export function PromotionIdeas({picked, onPick}: {picked: PromotionIdea | null; 
   const [open, setOpen] = useState(true);
   if (picked && !open) {
     return (
-      <section aria-label="Ready promotion" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 sm:px-5">
+      <section aria-label="Ready promotion" className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/80 bg-white p-4 sm:px-5">
         <p className="text-sm text-slate-600">Filled in from <span className="font-semibold text-slate-900">{picked.name}</span>. Change anything you like.</p>
         <button type="button" onClick={() => setOpen(true)} className={`h-11 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 ${focusRing}`}>Pick another</button>
       </section>
     );
   }
   return (
-    <FormCard title="Pick a promotion" description="LIA fills in the form for you. Or write your own title below.">
+    <AdminFormCard title="Pick a promotion" description="LIA fills in the form for you. Or write your own title below.">
       {PROMOTION_IDEAS.map(({group, ideas}) => (
         <div key={group}>
           <h3 className="mb-2 text-sm font-medium text-slate-700">{group}</h3>
@@ -38,6 +39,6 @@ export function PromotionIdeas({picked, onPick}: {picked: PromotionIdea | null; 
           </div>
         </div>
       ))}
-    </FormCard>
+    </AdminFormCard>
   );
 }

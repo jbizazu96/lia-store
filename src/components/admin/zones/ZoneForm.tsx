@@ -71,7 +71,7 @@ export function ZoneForm({initial, writable, isNew = false, onSave}: ZoneFormPro
 
   return (
     <form noValidate onSubmit={(event) => void save(event)} aria-labelledby="details-heading" className={reviewCardClass}>
-      <h2 id="details-heading" className="text-base font-semibold text-slate-900">Zone details</h2>
+      <h2 id="details-heading" className="text-lg font-semibold text-slate-900">Zone details</h2>
       <fieldset disabled={!writable || saving} className="mt-5 min-w-0 space-y-5">
         <FormField id="zone-name" label="Name" error={errors.name}>
           {(control) => <input {...control} value={name} maxLength={80} placeholder="Iowa City Area" onChange={(event) => { setName(event.target.value); setErrors({...errors, name: undefined}); }} className={inputClass} />}

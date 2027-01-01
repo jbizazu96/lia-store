@@ -1,8 +1,9 @@
 "use client";
 
 import {useState} from "react";
+import {AdminFormCard} from "@/components/admin/AdminFormCard";
 import {NumberSelect} from "@/components/admin/promotions/NumberSelect";
-import {focusRing, FormCard} from "@/components/store/StoreFormFields";
+import {focusRing} from "@/components/store/StoreFormFields";
 import {useSuccessToast} from "@/context/SuccessToastContext";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import {PROMOTION_LAYOUT_LIMITS, type HomePromotionLayout} from "@/types/homePromotion";
@@ -45,7 +46,7 @@ export function PromotionLayoutCard({saved, live, writable, onSaved}: PromotionL
   };
 
   return (
-    <FormCard title="How the cards move" description="The cards in a row take turns by themselves. Customers can swipe them too.">
+    <AdminFormCard title="How the cards move" description="The cards in a row take turns by themselves. Customers can swipe them too.">
       <fieldset disabled={!writable || saving} className="grid min-w-0 gap-5 sm:grid-cols-2">
         <NumberSelect id="layout-seconds" label="Change cards every" limits={PROMOTION_LAYOUT_LIMITS.cardSeconds} value={layout.cardSeconds} words={(seconds) => `${seconds} seconds`} onChange={(cardSeconds) => setLayout({...layout, cardSeconds})} />
         <NumberSelect id="layout-row" label="Cards in one row" limits={PROMOTION_LAYOUT_LIMITS.cardsPerRow} value={layout.cardsPerRow} words={(cards) => cards === 1 ? "1 card, without moving" : `${cards} cards`} onChange={(cardsPerRow) => setLayout({...layout, cardsPerRow})} />
@@ -58,6 +59,6 @@ export function PromotionLayoutCard({saved, live, writable, onSaved}: PromotionL
           <button type="button" disabled={saving} onClick={() => { setLayout(saved); setError(""); }} className={`h-11 rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 ${focusRing}`}>Discard</button>
         </div>
       )}
-    </FormCard>
+    </AdminFormCard>
   );
 }

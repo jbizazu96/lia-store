@@ -69,8 +69,8 @@ export function ZoneCitiesCard({zone, writable, onSaved}: ZoneCitiesCardProps) {
 
   return (
     <section aria-labelledby="cities-heading" className={reviewCardClass}>
-      <h2 id="cities-heading" className="text-base font-semibold text-slate-900">Cities <span className="font-normal tabular-nums text-slate-500">({zone.cities.length})</span></h2>
-      <p className="mt-0.5 text-sm text-slate-500">A city can be in only one zone.</p>
+      <h2 id="cities-heading" className="text-lg font-semibold text-slate-900">Cities <span className="font-normal tabular-nums text-slate-500">({zone.cities.length})</span></h2>
+      <p className="mt-0.5 text-sm text-slate-600">A city can be in only one zone.</p>
       {writable && (
         <form noValidate onSubmit={(event) => void add(event)} className="mt-4">
           <div className="flex flex-wrap gap-3">
@@ -90,10 +90,10 @@ export function ZoneCitiesCard({zone, writable, onSaved}: ZoneCitiesCardProps) {
       {zone.cities.length === 0 ? <p className="mt-4 text-sm text-slate-500">No cities yet.</p> : (
         <ul className="mt-4 flex flex-wrap gap-2">
           {zone.cities.map((city) => (
-            <li key={city.key} className={`inline-flex min-h-10 max-w-full items-center rounded-full border border-slate-200 bg-slate-50 pl-3.5 text-sm text-slate-800 ${writable ? "" : "pr-3.5"}`}>
+            <li key={city.key} className={`inline-flex min-h-10 max-w-full items-center rounded-full bg-orange-50 pl-4 text-sm font-medium text-orange-950 ${writable ? "" : "pr-3.5"}`}>
               <span className="min-w-0 break-words">{city.name}{city.stateCode !== zone.primaryStateCode && `, ${city.stateCode}`}</span>
               {writable && (
-                <button type="button" disabled={busy !== ""} onClick={() => void remove(city)} aria-label={`Remove ${city.name}, ${city.stateCode}`} className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-red-50 hover:text-red-700 disabled:opacity-50 ${focusRing}`}>
+                <button type="button" disabled={busy !== ""} onClick={() => void remove(city)} aria-label={`Remove ${city.name}, ${city.stateCode}`} className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-orange-900/60 transition-colors hover:bg-red-100 hover:text-red-700 disabled:opacity-50 ${focusRing}`}>
                   {busy === city.key ? <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" /> : <X aria-hidden="true" className="h-4 w-4" />}
                 </button>
               )}

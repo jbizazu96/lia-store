@@ -30,7 +30,7 @@ export function TopCardStoreRow({store, on, status, draft, problem, writable, on
   return (
     <li className="px-4 py-4 sm:px-5">
       <div className="flex items-center gap-3 sm:gap-4">
-        <span aria-hidden="true" className="relative flex h-11 w-11 shrink-0 items-center justify-center self-start overflow-hidden rounded-xl bg-orange-50 font-semibold text-orange-700">
+        <span aria-hidden="true" className="relative flex h-11 w-11 shrink-0 items-center justify-center self-start overflow-hidden rounded-full bg-orange-50 font-semibold text-orange-700">
           {store.logoUrl ? <Image src={store.logoUrl} alt="" fill sizes="44px" className="object-cover" /> : store.name.charAt(0).toUpperCase()}
         </span>
         <div className="min-w-0 flex-1">

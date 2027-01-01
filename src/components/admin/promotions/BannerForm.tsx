@@ -1,15 +1,17 @@
 "use client";
 
-import {useEffect, useState, type FormEvent} from "react";
+import {useEffect, useState, type FormEvent, type ReactNode} from "react";
 import {LoaderCircle} from "lucide-react";
-import {BANNER_COLORS, bannerBackground, BannerPicture, BannerPreview} from "@/components/admin/promotions/BannerParts";
+import {AdminFormCard} from "@/components/admin/AdminFormCard";
+import {BANNER_COLORS, bannerBackground, BannerPicture, BannerPreview, BannerStatusBadge} from "@/components/admin/promotions/BannerParts";
 import {BannerStores} from "@/components/admin/promotions/BannerStores";
 import {PromotionIdeas} from "@/components/admin/promotions/PromotionIdeas";
-import {focusRing, FormCard, FormField, inputClass, SwitchField} from "@/components/store/StoreFormFields";
+import {requestCardClass} from "@/components/admin/requests/RequestParts";
+import {focusRing, FormField, inputClass, SwitchField} from "@/components/store/StoreFormFields";
 import {HOME_PROMOTION_PICTURES, MOST_PROMOTION_STORES, type HomePromotionPicture, type HomePromotionTheme} from "@/types/homePromotion";
 import {getTopCardStores} from "@/services/admin/adminBannerService";
 import type {AdminTopCardStore} from "@/types/adminWorkspace";
-import {datesProblem, fromLocalInput, isAboutFirstOrder, pageFromLink, pictureForTitle, timeZoneNote, toLocalInput, type BannerDraft} from "@/utils/homeBanners";
+import {bannerStatus, datesProblem, datesText, fromLocalInput, isAboutFirstOrder, pageFromLink, pictureForTitle, timeZoneNote, toLocalInput, type BannerDraft} from "@/utils/homeBanners";
 import {promisesIn, STORE_BLANK, withAmount, type PromotionIdea} from "@/utils/promotionIdeas";
 import {numberProblem, numberToText, textToNumber, type NumberRule} from "@/utils/settingsNumbers";
 import {PROMOTION_PICTURES} from "../../../../shared/config/promotionLooks";
@@ -23,6 +25,8 @@ interface BannerFormProps {
   writable: boolean;
   /** Resolves to false when the admin changes their mind. Should throw when saving fails. */
   onSave: (draft: BannerDraft) => Promise<boolean>;
+  /** More to do with it, below Save. */
+  children?: ReactNode;
 }
 
 const THEMES = Object.keys(BANNER_COLORS) as HomePromotionTheme[];
@@ -39,7 +43,7 @@ function destinationOf(path: string | null): Destination {
   return pageFromLink(path) ? "page" : "saved";
 }
 
-export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) {
+export function BannerForm({initial, isNew, writable, onSave, children}: BannerFormProps) {
   const savedDestination = initial.storeIds.length ? "some" : destinationOf(initial.targetPath);
   const [title, setTitle] = useState(initial.title);
   const [message, setMessage] = useState(initial.subtitle);
@@ -195,17 +199,27 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
     }
   };
 
+  const dates = {startsAt: fromLocalInput(starts), endsAt: fromLocalInput(ends)};
+  const after = bannerStatus({...dates, isActive});
+  const ending = (
+    <>
+      {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800">{error}</p>}
+      {writable && (
+        <button type="submit" disabled={saving} className={`mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-6 text-sm font-semibold text-white transition-colors hover:bg-orange-700 disabled:opacity-60 ${focusRing}`}>
+          {saving && <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />} {isNew ? "Add promotion" : "Save changes"}
+        </button>
+      )}
+      {children && <div className="mt-2">{children}</div>}
+    </>
+  );
+
   return (
-    <form noValidate onSubmit={(event) => void save(event)} className="space-y-5">
+    <form noValidate onSubmit={(event) => void save(event)} className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="min-w-0 space-y-5">
       {isNew && writable && <PromotionIdeas picked={idea} onPick={pick} />}
       {idea?.note && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-900">{idea.note}</p>}
-      <section aria-label="Preview">
-        <BannerPreview banner={{title, subtitle: message, ctaLabel: button, theme, picture, targetPath: destination === "none" ? null : ""}} />
-        <p className="mt-2 text-sm text-slate-500">How it looks in the app</p>
-      </section>
-
       <fieldset disabled={!writable || saving} className="min-w-0 space-y-5">
-        <FormCard title="What it says">
+        <AdminFormCard title="What it says">
           <FormField id="banner-title" label="Title" error={errors.title}>
             {(control) => <input {...control} value={title} maxLength={80} placeholder="Fresh plantains are here" onChange={(event) => { setTitle(event.target.value); setErrors({...errors, title: undefined}); }} className={inputClass} />}
           </FormField>
@@ -213,13 +227,13 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
             {(control) => <textarea {...control} rows={2} value={message} maxLength={180} onChange={(event) => { setMessage(event.target.value); setErrors({...errors, message: undefined}); }} className={`${inputClass} !h-auto py-3 leading-6`} />}
           </FormField>
           {promises.discount && <p className="rounded-xl bg-amber-50 p-3.5 text-sm text-amber-900">Checkout can’t take this off by itself. LIA only gives free delivery, and stores set their own sale prices.</p>}
-        </FormCard>
+        </AdminFormCard>
 
         {promises.freeDelivery && promises.firstOrder && !offer.on && !errors.amount ? (
-          <FormCard title="What customers get">
+          <AdminFormCard title="What customers get">
             <p className="text-sm text-slate-600">Checkout gives free delivery on a first order by itself, so there is nothing to fill in here. Keep it on in Customer prices.</p>
-          </FormCard>
-        ) : (promises.freeDelivery || offer.on || errors.amount) && <FormCard title="What customers get">
+          </AdminFormCard>
+        ) : (promises.freeDelivery || offer.on || errors.amount) && <AdminFormCard title="What customers get">
           <SwitchField label="Free delivery on big orders" description="While this promotion shows, the app and checkout use this amount in place of the usual one, in every zone and at every store. LIA covers the delivery." checked={offer.on} onChange={(on) => { setAmount({on, text: offer.text || numberToText(written, AMOUNT)}); setErrors({...errors, amount: undefined}); }} />
           {offer.on ? (
             <FormField id="banner-amount" label="Free delivery from" hint={written === null ? "Say this amount in your message too." : "The amount in your message changes with it."} error={errors.amount}>
@@ -231,9 +245,9 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
               )}
             </FormField>
           ) : errors.amount && <p id="banner-amount" tabIndex={-1} role="alert" className="text-sm font-medium text-red-700">{errors.amount}</p>}
-        </FormCard>}
+        </AdminFormCard>}
 
-        <FormCard title="How it looks">
+        <AdminFormCard title="Picture and color">
           <fieldset>
             <legend className="mb-1.5 text-sm font-medium text-slate-700">Picture</legend>
             <p className="mb-3 text-sm text-slate-500">
@@ -260,9 +274,9 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
               ))}
             </div>
           </fieldset>
-        </FormCard>
+        </AdminFormCard>
 
-        <FormCard title="Button">
+        <AdminFormCard title="Button">
           <FormField id="banner-destination" label="Where it goes" hint={destination === "saved" ? "This page may not open in the app." : undefined}>
             {(control) => (
               <select {...control} value={destination} onChange={(event) => chooseDestination(event.target.value as Destination)} className={inputClass}>
@@ -299,9 +313,9 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
               {(control) => <input {...control} value={button} maxLength={40} placeholder="Shop now" onChange={(event) => setButton(event.target.value)} className={inputClass} />}
             </FormField>
           )}
-        </FormCard>
+        </AdminFormCard>
 
-        <FormCard title="When it shows" description={`It turns off by itself when it ends. Leave a date empty for no limit. ${timeZoneNote()}`}>
+        <AdminFormCard title="When it shows" description={`It turns off by itself when it ends. Leave a date empty for no limit. ${timeZoneNote()}`}>
           <div className="grid gap-5 lg:grid-cols-2">
             <FormField id="banner-starts" label="Starts" optional>
               {(control) => <input {...control} type="datetime-local" value={starts} onChange={(event) => { setStarts(event.target.value); setErrors({...errors, ends: undefined}); }} className={inputClass} />}
@@ -312,14 +326,19 @@ export function BannerForm({initial, isNew, writable, onSave}: BannerFormProps) 
           </div>
           {(promises.firstOrder || firstOrderOnly) && <SwitchField label="Only for a first order" description="It disappears for a customer once they have ordered." checked={firstOrderOnly} onChange={setFirstOrder} />}
           <SwitchField label="Show this promotion" description="Turn it off to keep it without showing it." checked={isActive} onChange={setIsActive} />
-        </FormCard>
+        </AdminFormCard>
       </fieldset>
-      {error && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">{error}</p>}
-      {writable && (
-        <button type="submit" disabled={saving} className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-6 text-sm font-semibold text-white transition-colors hover:bg-orange-700 disabled:opacity-60 sm:h-11 sm:w-auto ${focusRing}`}>
-          {saving && <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />} {isNew ? "Add promotion" : "Save changes"}
-        </button>
-      )}
+      </div>
+
+      {/* Phones: the preview comes first, and Save at the end. */}
+      <aside className={`order-first p-4 sm:p-5 lg:sticky lg:top-20 lg:order-last ${requestCardClass}`}>
+        <h2 className="text-lg font-semibold text-slate-900">How it looks</h2>
+        <div className="mt-3"><BannerPreview wide banner={{title, subtitle: message, ctaLabel: button, theme, picture, targetPath: destination === "none" ? null : ""}} /></div>
+        <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600"><BannerStatusBadge status={after} /> {datesText(dates, after)}</p>
+        {writable && <p className="mt-1 text-sm text-slate-600">This is how it will be once you save.</p>}
+        <div className="hidden lg:block">{ending}</div>
+      </aside>
+      <div className="lg:hidden">{ending}</div>
     </form>
   );
 }

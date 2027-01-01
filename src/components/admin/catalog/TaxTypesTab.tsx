@@ -1,10 +1,12 @@
 "use client";
 
-import {useRef, useState} from "react";
+import {useRef, useState, type ReactNode} from "react";
 import {BadgeDollarSign, Pencil, Plus, SearchX, Trash2} from "lucide-react";
 import {ApplyTaxCard} from "@/components/admin/catalog/ApplyTaxCard";
-import {Badge, EmptyList, iconButton, ListSkeleton, listClass, LoadProblem, primaryButton, SearchBox, Spinner} from "@/components/admin/catalog/CatalogParts";
+import {Badge, EmptyList, iconButton, ListSkeleton, listClass, primaryButton, SearchBox, Spinner} from "@/components/admin/catalog/CatalogParts";
 import {TaxTypeDialog} from "@/components/admin/catalog/TaxTypeDialog";
+import {OrangeTop} from "@/components/admin/OrangeTop";
+import {LoadFailed} from "@/components/admin/requests/RequestParts";
 import {StorePagination} from "@/components/store/StorePagination";
 import {useConfirmation} from "@/context/ConfirmationContext";
 import {useApplicationReview} from "@/hooks/useApplicationReview";
@@ -16,7 +18,7 @@ import {listPage} from "@/utils/listPage";
 
 const PAGE_SIZE = 15;
 
-export function TaxTypesTab({writable}: {writable: boolean}) {
+export function TaxTypesTab({writable, children}: {writable: boolean; children: ReactNode}) {
   const {confirm} = useConfirmation();
   const {application: catalog, failed, busy, error, setError, reload, run} = useApplicationReview(getAdminCatalog);
   const [search, setSearch] = useState("");
@@ -49,14 +51,19 @@ export function TaxTypesTab({writable}: {writable: boolean}) {
   };
 
   return (
-    <div className="space-y-5">
-      <p className="text-sm text-slate-600">These tell Stripe how much sales tax to charge on each product.</p>
+    <>
+      <OrangeTop
+        label="Catalog"
+        title={!catalog ? "Tax types" : `${catalog.taxTypes.length} ${catalog.taxTypes.length === 1 ? "tax type" : "tax types"}`}
+        text="They tell Stripe how much sales tax to charge on each product."
+      />
+      {children}
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="min-w-0 flex-1"><SearchBox label="Search tax types" placeholder="Name, description or Stripe code" value={search} onChange={(value) => { setSearch(value); setRequestedPage(1); }} /></div>
         {writable && <button type="button" disabled={!catalog} onClick={() => setEditing("new")} className={`${primaryButton} shrink-0`}><Plus aria-hidden="true" className="h-4 w-4" /> Add tax type</button>}
       </div>
       <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-20">
-        {failed && <LoadProblem message="The tax types didn’t load. Check your connection and try again." onRetry={() => void reload()} />}
+        {failed && <LoadFailed text="The tax types didn’t load. Check your connection and try again." onRetry={() => void reload()} />}
         {error && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">{error}</p>}
         {!catalog ? !failed && <ListSkeleton label="Loading tax types" /> : current.items.length === 0
           ? <EmptyList icon={search ? SearchX : BadgeDollarSign} title={search ? "No matching tax types" : "No tax types yet"} note={search ? "Try another word or code." : "Stores can’t sell products until you add one."} />
@@ -65,15 +72,18 @@ export function TaxTypesTab({writable}: {writable: boolean}) {
               {current.items.map((type) => {
                 const categories = usedBy(type.id);
                 return (
-                  <li key={type.id} className="flex items-start gap-2 px-4 py-4 sm:px-5">
+                  <li key={type.id} className="flex items-start gap-2 px-4 py-5 sm:px-6">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <h3 className="min-w-0 break-words text-sm font-semibold text-slate-900">{type.name}</h3>
+                        <h3 className="min-w-0 break-words font-semibold text-slate-900">{type.name}</h3>
                         {!type.isActive && <Badge color="bg-slate-200 text-slate-800">Off</Badge>}
                         {type.requiresStoreConfirmation && <Badge color="bg-amber-100 text-amber-900">Store confirms</Badge>}
                       </div>
                       <p className="mt-1 break-words text-sm leading-6 text-slate-600">{type.description}</p>
-                      <p className="mt-1 break-words text-xs leading-5 text-slate-500">{type.stripeTaxCode} · {categories.length > 0 ? `Used by ${categories.join(", ")}` : "Not used by any category"}</p>
+                      {categories.length > 0 ? (
+                        <p className="mt-2.5 flex flex-wrap items-center gap-1.5 text-sm text-slate-600">Used by {categories.map((name) => <span key={name} className="rounded-full bg-orange-50 px-2.5 py-0.5 text-xs font-medium text-orange-900">{name}</span>)}</p>
+                      ) : <p className="mt-2 text-sm text-slate-600">Not used by any category</p>}
+                      <p className="mt-2 text-xs text-slate-500">Stripe code {type.stripeTaxCode}</p>
                     </div>
                     {writable && (
                       <div className="-mr-2 -mt-2 flex shrink-0">
@@ -90,6 +100,6 @@ export function TaxTypesTab({writable}: {writable: boolean}) {
       </div>
       {writable && catalog && catalog.taxTypes.length > 0 && <ApplyTaxCard />}
       {editing && <TaxTypeDialog taxType={editing === "new" ? null : editing} onSaved={reload} onClose={() => setEditing(null)} />}
-    </div>
+    </>
   );
 }

@@ -53,10 +53,10 @@ export function BannerStatusBadge({status}: {status: BannerStatus}) {
   return <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${color}`}>{label}</span>;
 }
 
-/** The promotion as customers see it on the app's Home. */
-export function BannerPreview({banner}: {banner: Pick<BannerDraft, "title" | "subtitle" | "ctaLabel" | "targetPath" | "theme" | "picture">}) {
+/** The promotion as customers see it on the app's Home. `wide` fills the space it is in. */
+export function BannerPreview({banner, wide = false}: {wide?: boolean; banner: Pick<BannerDraft, "title" | "subtitle" | "ctaLabel" | "targetPath" | "theme" | "picture">}) {
   return (
-    <div style={bannerBackground(banner.theme)} className="flex min-h-[172px] w-full max-w-[380px] items-center gap-2.5 rounded-3xl p-[18px] pr-3.5 text-white">
+    <div style={bannerBackground(banner.theme)} className={`flex min-h-[172px] w-full ${wide ? "h-full" : "max-w-[380px]"} items-center gap-2.5 rounded-3xl p-[18px] pr-3.5 text-white`}>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-3 break-words text-[23px] font-extrabold leading-[26px] tracking-tight">{banner.title || "Your title"}</span>
         <span className="mt-1 line-clamp-5 break-words text-sm font-medium leading-[19px]">{banner.subtitle || "Your message"}</span>

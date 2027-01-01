@@ -1,8 +1,10 @@
 "use client";
 
-import {useRef, useState} from "react";
+import {useRef, useState, type ReactNode} from "react";
 import {Pencil, Plus, Ruler, Trash2} from "lucide-react";
-import {EmptyList, FormDialog, iconButton, ListSkeleton, listClass, LoadProblem, primaryButton, secondaryButton, Spinner} from "@/components/admin/catalog/CatalogParts";
+import {CatalogHelp, EmptyList, FormDialog, iconButton, ListSkeleton, primaryButton, Spinner} from "@/components/admin/catalog/CatalogParts";
+import {OrangeTop} from "@/components/admin/OrangeTop";
+import {LoadFailed, requestCardClass} from "@/components/admin/requests/RequestParts";
 import {FormField, inputClass} from "@/components/store/StoreFormFields";
 import {StorePagination} from "@/components/store/StorePagination";
 import {useConfirmation} from "@/context/ConfirmationContext";
@@ -56,7 +58,7 @@ function SizeDialog({size, onSaved, onClose}: {size: SizeUnit | null; onSaved: (
 
 const fetchSizes = async () => (await adminWorkspaceClientService.getProductSizeUnits()).units;
 
-export function SizesTab({writable}: {writable: boolean}) {
+export function SizesTab({writable, children}: {writable: boolean; children: ReactNode}) {
   const {confirm} = useConfirmation();
   const {showSuccess} = useSuccessToast();
   const {application: sizes, failed, busy, error, setError, reload, run} = useApplicationReview(fetchSizes);
@@ -91,27 +93,30 @@ export function SizesTab({writable}: {writable: boolean}) {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-slate-600">The units stores can pick for a product, like ounce or pack.</p>
-        {writable && <button type="button" disabled={!sizes} onClick={() => setEditing("new")} className={`${primaryButton} shrink-0`}><Plus aria-hidden="true" className="h-4 w-4" /> Add size</button>}
-      </div>
-      {failed && <LoadProblem message="The sizes didn’t load. Check your connection and try again." onRetry={() => void reload()} />}
+    <>
+      <OrangeTop label="Catalog" title={!sizes ? "Sizes" : `${sizes.length} ${sizes.length === 1 ? "size" : "sizes"}`} text="The units stores pick for a product, such as ounce or pack." />
+      {children}
+      {failed && <LoadFailed text="The sizes didn’t load. Check your connection and try again." onRetry={() => void reload()} />}
       {error && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">{error}</p>}
       {!sizes ? !failed && <ListSkeleton label="Loading sizes" /> : (
-        <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-20">
+        <div ref={topRef} className="scroll-mt-20 space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">All sizes</h2>
+              <p className="text-sm text-slate-600">Customers see the short code next to the number.</p>
+            </div>
+            {writable && <button type="button" onClick={() => setEditing("new")} className={`${primaryButton} shrink-0`}><Plus aria-hidden="true" className="h-4 w-4" /> Add size</button>}
+          </div>
           {sizes.length === 0 ? <EmptyList icon={Ruler} title="No sizes yet" note="Add one, or let LIA add the common ones below." /> : (
-            <ul className={listClass}>
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {current.items.map((size) => (
-                <li key={size.id} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
-                  <span className="min-w-0 flex-1 py-1">
-                    <span className="block break-words text-sm font-semibold text-slate-900">{size.label}</span>
-                    <span className="block text-sm text-slate-500">Code: {size.id}</span>
-                  </span>
+                <li key={size.id} className={`flex min-w-0 items-center gap-3 p-3 ${requestCardClass}`}>
+                  <span className="flex h-14 min-w-16 max-w-28 shrink-0 items-center justify-center rounded-2xl bg-orange-50 px-2.5 text-sm font-bold text-orange-700"><span className="truncate">12 {size.id}</span></span>
+                  <span className="min-w-0 flex-1 break-words text-sm font-semibold text-slate-900">{size.label}</span>
                   {writable && (
-                    <span className="flex">
-                      <button type="button" disabled={busy !== ""} onClick={() => setEditing(size)} aria-label={`Edit ${size.label}`} className={`${iconButton} hover:bg-slate-100 hover:text-slate-900`}><Pencil aria-hidden="true" className="h-4 w-4" /></button>
-                      <button type="button" disabled={busy !== ""} onClick={() => void remove(size)} aria-label={`Delete ${size.label}`} className={`${iconButton} hover:bg-red-50 hover:text-red-700`}>{busy === size.id ? <Spinner /> : <Trash2 aria-hidden="true" className="h-4 w-4" />}</button>
+                    <span className="flex shrink-0">
+                      <button type="button" disabled={busy !== ""} onClick={() => setEditing(size)} aria-label={`Edit ${size.label}`} className={`${iconButton} !w-9 hover:bg-slate-100 hover:text-slate-900`}><Pencil aria-hidden="true" className="h-4 w-4" /></button>
+                      <button type="button" disabled={busy !== ""} onClick={() => void remove(size)} aria-label={`Delete ${size.label}`} className={`${iconButton} !w-9 hover:bg-red-50 hover:text-red-700`}>{busy === size.id ? <Spinner /> : <Trash2 aria-hidden="true" className="h-4 w-4" />}</button>
                     </span>
                   )}
                 </li>
@@ -121,16 +126,8 @@ export function SizesTab({writable}: {writable: boolean}) {
           {sizes.length > PAGE_SIZE && <StorePagination label="Size pages" page={current.page} pageSize={PAGE_SIZE} visibleCount={current.items.length} totalCount={sizes.length} hasNext={current.hasNext} disabled={false} onPrevious={() => goToPage(current.page - 1)} onNext={() => goToPage(current.page + 1)} />}
         </div>
       )}
-      {writable && sizes && (
-        <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">Is a size missing?</h2>
-            <p className="mt-0.5 text-sm text-slate-500">LIA can add the common sizes and any others your products use.</p>
-          </div>
-          <button type="button" disabled={finding || busy !== ""} onClick={() => void findMissing()} className={`${secondaryButton} shrink-0`}>{finding && <Spinner />} {finding ? "Checking…" : "Check products"}</button>
-        </section>
-      )}
+      {writable && sizes && <CatalogHelp id="missing-heading" title="Is a size missing?" text="LIA can add the common sizes and any others your products use." button="Check products" busyButton="Checking…" busy={finding} disabled={busy !== ""} onClick={() => void findMissing()} />}
       {editing && <SizeDialog size={editing === "new" ? null : editing} onSaved={reload} onClose={() => setEditing(null)} />}
-    </div>
+    </>
   );
 }

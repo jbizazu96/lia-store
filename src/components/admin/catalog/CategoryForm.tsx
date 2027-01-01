@@ -4,8 +4,11 @@ import {useEffect, useState, type FormEvent} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {ImagePlus} from "lucide-react";
+import {AdminFormCard} from "@/components/admin/AdminFormCard";
 import {primaryButton, Spinner} from "@/components/admin/catalog/CatalogParts";
-import {FieldError, focusRing, FormCard, FormField, inputClass, SwitchField} from "@/components/store/StoreFormFields";
+import {CategoryTile} from "@/components/admin/catalog/CategoryTile";
+import {requestCardClass} from "@/components/admin/requests/RequestParts";
+import {FieldError, focusRing, FormField, inputClass, SwitchField} from "@/components/store/StoreFormFields";
 import {categoryStoreKinds, STORE_KINDS, type StoreKind} from "@/config/storeKinds";
 import type {AdminCategory} from "@/types/adminCatalog";
 import type {ProductTaxClassification} from "@/types/productTaxClassification";
@@ -76,9 +79,9 @@ export function CategoryForm({category, taxTypes, writable, onSave}: CategoryFor
   const image = picture?.url || category?.iconUrl;
 
   return (
-    <form noValidate onSubmit={(event) => void save(event)}>
+    <form noValidate onSubmit={(event) => void save(event)} className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]">
       <fieldset disabled={!writable || saving} className="min-w-0 space-y-5">
-        <FormCard title="Name and picture">
+        <AdminFormCard title="Name and picture">
           <FormField id="category-name" label="Name" error={errors.name}>
             {(control) => <input {...control} value={name} maxLength={100} placeholder="Snacks" onChange={(event) => { setName(event.target.value); setErrors({...errors, name: undefined}); }} className={inputClass} />}
           </FormField>
@@ -95,9 +98,9 @@ export function CategoryForm({category, taxTypes, writable, onSave}: CategoryFor
             </label>
             {errors.picture && <FieldError id="picture-error">{errors.picture}</FieldError>}
           </div>
-        </FormCard>
+        </AdminFormCard>
 
-        <FormCard title="Who can use it" description={category ? "Products already in this category stay in it." : undefined}>
+        <AdminFormCard title="Who can use it" description={category ? "Products already in this category stay in it." : undefined}>
           <div>
             <div className="grid gap-3 lg:grid-cols-2">
               {STORE_KINDS.map((kind) => (
@@ -110,9 +113,9 @@ export function CategoryForm({category, taxTypes, writable, onSave}: CategoryFor
             {errors.kinds && <FieldError id="kinds-error">{errors.kinds}</FieldError>}
           </div>
           <SwitchField label="Freshness guarantee" description="Customers see LIA’s freshness promise on these products." checked={fresh} onChange={setFresh} />
-        </FormCard>
+        </AdminFormCard>
 
-        <FormCard title="Sales tax" description="Pick one tax type and LIA uses it for every product here. Pick more and each store chooses for its product.">
+        <AdminFormCard title="Sales tax" description="Pick one tax type and LIA uses it for every product here. Pick more and each store chooses for its product.">
           {removed.length > 0 && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-950">{removed.map((type) => type.name).join(", ")} {removed.length === 1 ? "is" : "are"} turned off and will be removed when you save.</p>}
           {active.length === 0 ? (
             <p className="text-sm text-slate-600">There are no tax types yet. <Link href="/product-categories?tab=tax" className={`rounded font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>Add one first</Link></p>
@@ -132,10 +135,17 @@ export function CategoryForm({category, taxTypes, writable, onSave}: CategoryFor
               {(control) => <select {...control} value={defaultId ?? ""} onChange={(event) => setPreferred(event.target.value)} className={inputClass}>{active.filter((type) => allowed.includes(type.id)).map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}</select>}
             </FormField>
           )}
-        </FormCard>
+        </AdminFormCard>
       </fieldset>
-      {error && <p role="alert" className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">{error}</p>}
-      {writable && <button type="submit" disabled={saving} className={`${primaryButton} mt-5 w-full px-6 sm:w-auto`}>{saving && <Spinner />} {category ? "Save changes" : "Add category"}</button>}
+      <aside className={`p-5 text-center sm:p-6 lg:sticky lg:top-20 ${requestCardClass}`}>
+        <h2 className="text-lg font-semibold text-slate-900">In the app</h2>
+        <div className="mt-5 flex justify-center"><CategoryTile name={name.trim()} image={image || undefined} local={Boolean(picture)} /></div>
+        <p className={`mt-5 rounded-2xl px-3.5 py-2.5 text-sm ${allowed.length > 0 ? "bg-green-50 text-green-900" : "bg-amber-50 text-amber-950"}`}>
+          {allowed.length === 0 ? "Stores can’t sell in it yet. Pick a tax type." : kinds.length === 0 ? "Choose who can use it." : `${kinds.length > 1 ? "Grocery stores and restaurants" : KIND_TEXT[kinds[0]].label} can sell in it.`}
+        </p>
+        {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800">{error}</p>}
+        {writable && <button type="submit" disabled={saving} className={`${primaryButton} mt-5 w-full`}>{saving && <Spinner />} {category ? "Save changes" : "Add category"}</button>}
+      </aside>
     </form>
   );
 }

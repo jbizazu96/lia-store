@@ -1,7 +1,7 @@
 "use client";
 
 import {useState} from "react";
-import {secondaryButton, Spinner} from "@/components/admin/catalog/CatalogParts";
+import {CatalogHelp} from "@/components/admin/catalog/CatalogParts";
 import {useConfirmation} from "@/context/ConfirmationContext";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 
@@ -49,14 +49,7 @@ export function ApplyTaxCard() {
   };
 
   return (
-    <section aria-labelledby="apply-tax-heading" className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h2 id="apply-tax-heading" className="text-base font-semibold text-slate-900">Changed a tax type?</h2>
-          <p className="mt-0.5 text-sm text-slate-500">Products keep their old tax type until you update them.</p>
-        </div>
-        <button type="button" disabled={running} onClick={() => void apply()} className={`${secondaryButton} shrink-0`}>{running && <Spinner />} {running ? "Updating products…" : "Update products"}</button>
-      </div>
+    <CatalogHelp id="apply-tax-heading" title="Changed a tax type?" text="Products keep their old tax type until you update them." button="Update products" busyButton="Updating products…" busy={running} disabled={false} onClick={() => void apply()}>
       {error && <p role="alert" className="mt-4 text-sm font-medium text-red-700">{error}</p>}
       {totals && (
         <div role="status" className="mt-5 border-t border-slate-100 pt-5">
@@ -66,6 +59,6 @@ export function ApplyTaxCard() {
           </dl>
         </div>
       )}
-    </section>
+    </CatalogHelp>
   );
 }

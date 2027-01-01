@@ -1,12 +1,11 @@
 "use client";
 
 import {useState} from "react";
-import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {ArrowLeft} from "lucide-react";
+import {BackLink} from "@/components/admin/BackLink";
 import {BannerForm} from "@/components/admin/promotions/BannerForm";
 import {BannerStatusBadge} from "@/components/admin/promotions/BannerParts";
-import {ActionButton, reviewCardClass} from "@/components/admin/review/ReviewParts";
+import {LoadFailed, requestCardClass} from "@/components/admin/requests/RequestParts";
 import {focusRing} from "@/components/store/StoreFormFields";
 import {useAdminAccess} from "@/context/AdminAccessContext";
 import {useConfirmation} from "@/context/ConfirmationContext";
@@ -76,46 +75,35 @@ export function AdminBannerView({bannerId}: {bannerId: string | null}) {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <Link href={LIST_HREF} className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 ${focusRing}`}>
-        <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Promotion cards
-      </Link>
+    <div className="mx-auto max-w-6xl space-y-5">
+      <BackLink href={LIST_HREF} label="Promotion cards" />
       {ready && (
         <>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">{!banner ? "Add a promotion" : writable ? "Edit promotion" : "Promotion"}</h1>
             {banner && <BannerStatusBadge status={bannerStatus(banner, loaded.loadedAt)} />}
           </div>
-          <BannerForm initial={banner ?? blank} isNew={!banner} writable={writable} onSave={save} />
-          {banner && writable && (
-            <section aria-labelledby="delete-heading" className={reviewCardClass}>
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <h2 id="delete-heading" className="text-base font-semibold text-slate-900">Delete this promotion</h2>
-                  <p className="mt-0.5 text-sm text-slate-500">To keep it for later, turn it off instead.</p>
-                </div>
-                <div className="shrink-0 lg:w-40"><ActionButton label="Delete promotion" tone="danger" busy={deleting} disabled={false} onClick={() => void remove()} /></div>
+          <BannerForm initial={banner ?? blank} isNew={!banner} writable={writable} onSave={save}>
+            {banner && writable && (
+              <div className="text-center">
+                <button type="button" disabled={deleting} onClick={() => void remove()} className={`min-h-11 rounded-xl px-4 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50 ${focusRing}`}>{deleting ? "Deleting…" : "Delete this promotion"}</button>
+                {deleteError && <p role="alert" className="mt-2 text-sm font-medium text-red-700">{deleteError}</p>}
               </div>
-              {deleteError && <p role="alert" className="mt-4 text-sm font-medium text-red-700">{deleteError}</p>}
-            </section>
-          )}
+            )}
+          </BannerForm>
         </>
       )}
-      {failed && !loaded && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
-          <p className="text-sm font-medium text-red-800">This page didn’t load. Check your connection and try again.</p>
-          <button data-admin-read-action type="button" onClick={() => void reload()} className={`h-11 rounded-xl border border-red-200 bg-white px-4 text-sm font-semibold text-red-800 hover:bg-red-100 ${focusRing}`}>Try again</button>
-        </div>
-      )}
+      {failed && !loaded && <LoadFailed text="This page didn’t load. Check your connection and try again." onRetry={() => void reload()} />}
       {loaded && !ready && (
-        <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center">
+        <div className={`px-6 py-16 text-center ${requestCardClass}`}>
           <h1 className="text-lg font-semibold text-slate-900">{bannerId === null ? "You can’t add promotions" : "This promotion doesn’t exist"}</h1>
-          <p className="mt-1 text-sm text-slate-500">{bannerId === null ? "Your account can only view them." : "It may have been deleted."}</p>
+          <p className="mt-1 text-sm text-slate-600">{bannerId === null ? "Your account can only view them." : "It may have been deleted."}</p>
         </div>
       )}
       {!loaded && !failed && (
-        <div role="status" aria-label="Loading promotion" className="animate-pulse space-y-5">
-          <div className="h-9 w-48 rounded-lg bg-slate-200/70" /><div className="h-[172px] rounded-2xl bg-slate-200/70" /><div className="h-80 rounded-2xl bg-slate-200/50" />
+        <div role="status" aria-label="Loading promotion" className="animate-pulse space-y-5 motion-reduce:animate-none">
+          <div className="h-9 w-48 rounded-lg bg-slate-200/70" />
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]"><div className="h-96 rounded-3xl bg-slate-200/50" /><div className="h-72 rounded-3xl bg-slate-200/50" /></div>
         </div>
       )}
     </div>

@@ -3,9 +3,13 @@
 import {useRef, useState} from "react";
 import Link from "next/link";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
-import {ArrowDown, ArrowLeft, ArrowUp, ChevronRight, Megaphone, Plus} from "lucide-react";
-import {BANNER_STATUS, bannerBackground, BannerPicture, BannerStatusBadge} from "@/components/admin/promotions/BannerParts";
+import {ArrowLeft, ArrowRight, Megaphone} from "lucide-react";
+import {BackLink} from "@/components/admin/BackLink";
+import {EmptyList} from "@/components/admin/catalog/CatalogParts";
+import {OrangeTop} from "@/components/admin/OrangeTop";
+import {BANNER_STATUS, BannerPreview, BannerStatusBadge} from "@/components/admin/promotions/BannerParts";
 import {PromotionLayoutCard} from "@/components/admin/promotions/PromotionLayoutCard";
+import {LoadFailed, requestCardClass} from "@/components/admin/requests/RequestParts";
 import {focusRing} from "@/components/store/StoreFormFields";
 import {StorePagination} from "@/components/store/StorePagination";
 import {FilterTabs} from "@/components/workspace/FilterTabs";
@@ -19,7 +23,7 @@ import {listPage} from "@/utils/listPage";
 
 const PAGE_SIZE = 15;
 const STATUSES = Object.keys(BANNER_STATUS) as BannerStatus[];
-const moveButton = `flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-30 ${focusRing}`;
+const moveButton = `inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:pointer-events-none disabled:opacity-30 ${focusRing}`;
 
 export function AdminBannersView() {
   const router = useRouter();
@@ -50,35 +54,19 @@ export function AdminBannersView() {
 
   const move = (id: string, step: -1 | 1) => run("move", () => Promise.all(movedBanners(banners, id, step).map(saveHomeBanner)), "Order saved.");
 
+  const live = banners.filter((banner) => statusOf(banner) === "live").length;
+
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <Link href="/promotions" className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 ${focusRing}`}>
-        <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Home promotions
-      </Link>
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Promotion cards</h1>
-          <p className="mt-1 text-sm text-slate-500">Colorful cards on Home, in this order. They start below “Stores near you”.</p>
-        </div>
-        {writable && <Link href="/promotions/new" className={`inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-700 ${focusRing}`}><Plus aria-hidden="true" className="h-4 w-4" /> Add promotion</Link>}
-      </header>
+      <BackLink href="/promotions" label="Home promotions" />
+      <OrangeTop
+        label="Promotion cards"
+        title={!loaded ? "Cards on Home" : live === 0 ? "No card shows now" : live === 1 ? "1 card shows now" : `${live} cards show now`}
+        text="They take turns below “Stores near you”, in the order you see here."
+        action={writable ? {href: "/promotions/new", label: "Add a promotion"} : null}
+      />
 
-      {loaded && (
-        <PromotionLayoutCard
-          key={`${loaded.layout.cardSeconds}-${loaded.layout.cardsPerRow}`}
-          saved={loaded.layout}
-          live={banners.filter((banner) => statusOf(banner) === "live").length}
-          writable={writable}
-          onSaved={reload}
-        />
-      )}
-
-      {failed && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
-          <p className="text-sm font-medium text-red-800">The promotions didn’t load. Check your connection and try again.</p>
-          <button data-admin-read-action type="button" onClick={() => void reload()} className={`h-11 rounded-xl border border-red-200 bg-white px-4 text-sm font-semibold text-red-800 hover:bg-red-100 ${focusRing}`}>Try again</button>
-        </div>
-      )}
+      {failed && <LoadFailed text="The promotions didn’t load. Check your connection and try again." onRetry={() => void reload()} />}
       {error && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">{error}</p>}
 
       {banners.length > 0 && (
@@ -90,51 +78,46 @@ export function AdminBannersView() {
         />
       )}
 
-      <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-20">
+      <div ref={topRef} className="scroll-mt-20 space-y-5">
         {!loaded ? !failed && (
-          <div role="status" aria-label="Loading promotions" className="animate-pulse divide-y divide-slate-100 rounded-2xl border border-slate-200/80 bg-white">
-            {Array.from({length: 3}, (_, index) => <div key={index} className="flex items-center gap-4 px-5 py-6"><span className="h-11 w-11 rounded-xl bg-slate-100" /><span className="h-4 w-1/2 rounded bg-slate-100" /></div>)}
+          <div role="status" aria-label="Loading promotions" className="grid animate-pulse gap-5 motion-reduce:animate-none sm:grid-cols-2">
+            {Array.from({length: 2}, (_, index) => <div key={index} className="h-72 rounded-3xl bg-slate-200/60" />)}
           </div>
         ) : current.items.length > 0 ? (
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+          <ol className="grid gap-5 sm:grid-cols-2">
             {current.items.map((banner, index) => {
               const place = (current.page - 1) * PAGE_SIZE + index;
               const status = statusOf(banner);
               return (
-                <li key={banner.id} className="flex items-center">
-                  <Link href={`/promotions/${banner.id}`} className="group flex min-w-0 flex-1 items-center gap-3 py-4 pl-4 pr-3 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500 sm:gap-4 sm:pl-5">
-                    <span aria-hidden="true" style={bannerBackground(banner.theme)} className="flex h-11 w-11 shrink-0 items-center justify-center self-start rounded-xl"><BannerPicture picture={banner.picture} className="h-8 w-8" /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="min-w-0 break-words text-sm font-semibold text-slate-900">{banner.title}</span>
-                        <BannerStatusBadge status={status} />
-                      </span>
-                      <span className="mt-0.5 block break-words text-sm text-slate-600">{banner.subtitle}</span>
-                      <span className="mt-1 block text-xs text-slate-500">{datesText(banner, status)}{banner.freeDeliveryFromCents !== null && ` · Free delivery from ${formatCents(banner.freeDeliveryFromCents)}`}</span>
+                <li key={banner.id} className={`flex min-w-0 flex-col p-3 ${requestCardClass}`}>
+                  <Link href={`/promotions/${banner.id}`} className={`group flex flex-1 flex-col rounded-3xl ${focusRing}`}>
+                    <span className={`block transition-opacity group-hover:opacity-90 ${status === "off" || status === "ended" ? "opacity-50" : ""}`}><BannerPreview wide banner={banner} /></span>
+                    <span className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-2">
+                      <BannerStatusBadge status={status} />
+                      <span className="text-sm font-semibold text-orange-700 group-hover:text-orange-800">{writable ? "Change" : "See it"}</span>
                     </span>
-                    <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-300 group-hover:text-slate-500" />
+                    <span className="mt-1.5 block px-2 pb-1 text-sm text-slate-600">{datesText(banner, status)}{banner.freeDeliveryFromCents !== null && `. Free delivery from ${formatCents(banner.freeDeliveryFromCents)}`}{banner.firstOrderOnly && ". Only for a first order"}</span>
                   </Link>
                   {movable && (
-                    <span className="flex shrink-0 flex-col pr-2">
-                      <button type="button" disabled={busy !== "" || place === 0} onClick={() => void move(banner.id, -1)} aria-label={`Move ${banner.title} up`} className={moveButton}><ArrowUp aria-hidden="true" className="h-4 w-4" /></button>
-                      <button type="button" disabled={busy !== "" || place === banners.length - 1} onClick={() => void move(banner.id, 1)} aria-label={`Move ${banner.title} down`} className={moveButton}><ArrowDown aria-hidden="true" className="h-4 w-4" /></button>
-                    </span>
+                    <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                      <button type="button" disabled={busy !== "" || place === 0} onClick={() => void move(banner.id, -1)} aria-label={`Move ${banner.title} earlier`} className={moveButton}><ArrowLeft aria-hidden="true" className="h-4 w-4" /> Earlier</button>
+                      <span className="text-sm tabular-nums text-slate-600">{place + 1} of {banners.length}</span>
+                      <button type="button" disabled={busy !== "" || place === banners.length - 1} onClick={() => void move(banner.id, 1)} aria-label={`Move ${banner.title} later`} className={moveButton}>Later <ArrowRight aria-hidden="true" className="h-4 w-4" /></button>
+                    </div>
                   )}
                 </li>
               );
             })}
-          </ul>
+          </ol>
         ) : (
-          <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center">
-            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-orange-50 text-orange-600"><Megaphone aria-hidden="true" className="h-7 w-7" /></span>
-            <h2 className="mt-4 text-lg font-semibold text-slate-900">{banners.length === 0 ? "No promotions yet" : filter === "live" ? "Customers see no promotions now" : "Nothing here"}</h2>
-            <p className="mt-1 text-sm text-slate-500">{banners.length === 0 ? "Add one to share news or an offer on Home." : "Choose All to see every promotion."}</p>
-          </div>
+          <EmptyList icon={Megaphone} title={banners.length === 0 ? "No promotions yet" : filter === "live" ? "Customers see no promotions now" : "Nothing here"} note={banners.length === 0 ? "Add one to share news or an offer on Home." : "Choose All to see every promotion."} />
         )}
         {shown.length > PAGE_SIZE && (
           <StorePagination label="Promotion pages" page={current.page} pageSize={PAGE_SIZE} visibleCount={current.items.length} totalCount={shown.length} hasNext={current.hasNext} disabled={busy !== ""} onPrevious={() => goToPage(current.page - 1)} onNext={() => goToPage(current.page + 1)} />
         )}
       </div>
+
+      {loaded && <PromotionLayoutCard key={`${loaded.layout.cardSeconds}-${loaded.layout.cardsPerRow}`} saved={loaded.layout} live={live} writable={writable} onSaved={reload} />}
     </div>
   );
 }
