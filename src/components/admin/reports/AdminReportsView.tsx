@@ -19,20 +19,15 @@ export function AdminReportsView() {
   const [version, setVersion] = useState(0);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Reports</h1>
-          <p className="mt-1 text-sm text-slate-500">Orders, sales and new customers across LIA</p>
-        </div>
+    <div className="mx-auto max-w-6xl space-y-5">
+      <ReportContent key={`${days}:${version}`} days={days}>
         <FilterTabs
           label="Choose the days"
           tabs={REPORT_PERIODS.map((period) => ({value: String(period), label: `${period} days`}))}
           value={String(days)}
           onChange={(value) => router.replace(Number(value) === FIRST_PERIOD ? pathname : `${pathname}?days=${value}`, {scroll: false})}
         />
-      </header>
-      <ReportContent key={`${days}:${version}`} days={days} />
+      </ReportContent>
       {writable && <RecountCard onDone={() => setVersion((current) => current + 1)} />}
     </div>
   );

@@ -45,10 +45,10 @@ export function RecountCard({onDone}: {onDone: () => void}) {
   };
 
   return (
-    <section aria-labelledby="recount-heading" className="flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
+    <section aria-labelledby="recount-heading" className="flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
       <div className="min-w-0">
-        <h2 id="recount-heading" className="text-base font-semibold text-slate-900">Numbers look wrong?</h2>
-        <p className="mt-0.5 text-sm text-slate-500">Reports update by themselves. If something is missing, count every order and customer again.</p>
+        <h2 id="recount-heading" className="text-lg font-semibold text-slate-900">Numbers look wrong?</h2>
+        <p className="mt-0.5 text-sm text-slate-600">Reports update by themselves. If something is missing, count every order and customer again.</p>
         {progress && <p role="status" className={`mt-2 flex items-center gap-1.5 text-sm font-medium ${busy ? "text-slate-700" : "text-green-700"}`}>{!busy && <CheckCircle aria-hidden="true" className="h-4 w-4" />} {progress}</p>}
         {error && <p role="alert" className="mt-2 text-sm font-medium text-red-700">{error}</p>}
       </div>

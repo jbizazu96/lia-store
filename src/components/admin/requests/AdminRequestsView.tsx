@@ -5,6 +5,7 @@ import Link from "next/link";
 import {useRouter, useSearchParams} from "next/navigation";
 import {Coffee, RefreshCw} from "lucide-react";
 import {OrangeTop} from "@/components/admin/OrangeTop";
+import {Segments} from "@/components/admin/Segments";
 import {LoadFailed, requestCardClass, RequestRow} from "@/components/admin/requests/RequestParts";
 import {focusRing} from "@/components/store/StoreFormFields";
 import {StorePagination} from "@/components/store/StorePagination";
@@ -159,11 +160,7 @@ export function AdminRequestsView() {
             onChange={(value) => go({type: kinds.find(({type}) => type === value)?.type ?? null})}
           />
         )}
-        <div role="group" aria-label="Waiting or answered" className="flex shrink-0 rounded-xl bg-slate-200/60 p-1">
-          {([[false, "Waiting"], [true, "Answered"]] as const).map(([answered, label]) => (
-            <button key={label} data-admin-read-action type="button" aria-pressed={view.answered === answered} onClick={() => go({answered})} className={`h-9 flex-1 rounded-lg px-4 text-sm font-semibold transition-colors ${focusRing} ${view.answered === answered ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>{label}</button>
-          ))}
-        </div>
+        <Segments label="Waiting or answered" options={[{value: "waiting", label: "Waiting"}, {value: "answered", label: "Answered"}]} value={view.answered ? "answered" : "waiting"} onChange={(value) => go({answered: value === "answered"})} />
       </div>
 
       <List key={requestsAddress(view)} view={view} onRefresh={() => { load(); reloadCounts(); }} />

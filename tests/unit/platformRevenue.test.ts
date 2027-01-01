@@ -1,8 +1,8 @@
 import {describe, expect, it} from "vitest";
 import type {AdminDailyFinanceReport} from "@/types/adminWorkspace";
-import {dayResult, daysCsv, filterDays, lastFullDay, liaLines, reportDayLabel, revenueLines, storeLines, type StoreRevenue} from "@/utils/platformRevenue";
+import {dayResult, daysCsv, filterDays, lastFullDay, liaLines, reportDayLabel, revenueParts, storeLines, type StoreRevenue} from "@/utils/platformRevenue";
 
-const sum = (lines: Array<{amount: number; total?: boolean}>) => lines.filter(({total}) => !total).reduce((all, {amount}) => all + amount, 0);
+const sum = (lines: Array<{amount: number}>) => lines.reduce((all, {amount}) => all + amount, 0);
 const store: StoreRevenue = {
   storeId: "s", storeName: "S", orderCount: 2, grossCustomerPayments: 12000, grossProductSales: 10000, salesTaxCollected: 600, storeCommission: 1500, storeAllocation: 9000,
   storeRefundReversals: 800, netStoreAllocation: 8200, driverAllocation: 900, driverTips: 200, customerRefunds: 1000, liaRevenue: 2100, liaRefundImpact: 200, stripeProcessingFees: 380, netLiaRevenue: 1520,
@@ -15,9 +15,10 @@ const day = (date: string, orderCount: number, discrepancyAmount: number): Admin
 describe("platform revenue", () => {
   it("adds up to what LIA and the store keep", () => {
     const revenue = {grossCustomerPayments: 110334, grossPlatformRevenue: 19899, refundAmount: 0, platformRefundImpact: 0, stripeProcessingFees: 3731, netPlatformRevenue: 16168, salesTaxCollected: 5127, driverTipsCollected: 3200, participantTransfersCompleted: 90435};
-    const lines = revenueLines({window: {allocationCount: 22, limited: false}, revenue, stores: []});
-    expect(sum(lines)).toBe(revenue.netPlatformRevenue);
-    expect(lines[1].amount).toBe(-revenue.participantTransfersCompleted);
+    const parts = revenueParts({window: {allocationCount: 22, limited: false}, revenue, stores: []});
+    expect(sum(parts)).toBe(revenue.grossCustomerPayments);
+    expect(parts[0].amount).toBe(revenue.participantTransfersCompleted);
+    expect(parts.find(({lia}) => lia)?.amount).toBe(revenue.netPlatformRevenue);
     expect(sum(storeLines(store))).toBe(store.netStoreAllocation);
     expect(storeLines(store)[1]).toEqual({label: "LIA commission", amount: -1600});
     expect(sum(liaLines(store))).toBe(store.netLiaRevenue);

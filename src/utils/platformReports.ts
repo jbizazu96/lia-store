@@ -14,14 +14,14 @@ export function reportDate(day: string, options: Intl.DateTimeFormatOptions): st
 }
 
 /** One column per day, or per 7 days for 90 days so the columns stay readable on phones. */
-export function reportColumns(days: ReportDay[]): ChartColumn[] {
+export function reportColumns(days: ReportDay[], amount: "orders" | "grossSalesAmount" = "orders"): ChartColumn[] {
   if (days.length <= 31) return days.map((day, index) => {
     const fromEnd = days.length - 1 - index;
     return {
       key: day.date,
       label: reportDate(day.date, {weekday: "short", month: "short", day: "numeric"}),
       tick: days.length <= 7 ? reportDate(day.date, {weekday: "short"}) : fromEnd % 7 === 3 ? reportDate(day.date, {month: "short", day: "numeric"}) : "",
-      value: day.orders,
+      value: day[amount],
     };
   });
 
@@ -36,7 +36,7 @@ export function reportColumns(days: ReportDay[]): ChartColumn[] {
       label: `${name(week[0])} – ${name(week[week.length - 1])}`,
       tick: position % 3 === 1 ? name(week[0]) : "",
       minorTick: position % 2 === 0,
-      value: week.reduce((total, day) => total + day.orders, 0),
+      value: week.reduce((total, day) => total + day[amount], 0),
     });
   }
   return columns;

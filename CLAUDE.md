@@ -185,7 +185,8 @@ Each part is shown to the owner before the next one starts. Page addresses stay 
   - A store, driver or customer page is an `AccountPage`: parts that open one at a time, and a card beside them that stays in view. `ReviewDocuments` shows what to check large, with what to look for; the rest is one line each.
   - A store counts as approved only when LIA approved it, not when just its documents are.
   - Customers opens with who asks to order from another area (`getAdminAreaRequests`), also on Home and in the menu; everyone else still needs a search or a filter.
-- [ ] 5. Money · 6. Marketplace · 7. Settings
+- [x] **5. Money** (2027-01-01): Payouts & refunds opens with what failed or is stuck (`FixFirst`), with the reason and "Try again" for who may use System status (`RetryDialog`, shared with it); the rest is found by a search or a status, and a status lists the payments day by day. LIA revenue shows where the money customers paid went (`revenueParts`, which adds up to all of it); Daily check doesn't load the revenue. Reports has one chart for orders or money. `Segments` is the switch between two to four ways to see the same thing.
+- [ ] 6. Marketplace · 7. Settings
 
 ## Support chat
 

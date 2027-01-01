@@ -1,6 +1,7 @@
 "use client";
 
 import {useState} from "react";
+import {requestCardClass} from "@/components/admin/requests/RequestParts";
 import {focusRing} from "@/components/store/StoreFormFields";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import type {AdminFinanceTotals} from "@/types/adminWorkspace";
@@ -22,20 +23,25 @@ export function FinanceTotals() {
     }
   };
 
-  if (totals) return (
-    <dl className="grid grid-cols-2 gap-3 sm:gap-4">
-      {[["Paid to stores and drivers", totals.sentAmount], ["Waiting to be paid", totals.waitingAmount]].map(([label, amount]) => (
-        <div key={label} className="flex flex-col-reverse rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5">
-          <dt className="mt-0.5 text-sm text-slate-500">{label}</dt>
-          <dd className="break-words text-lg font-bold tracking-tight tabular-nums text-slate-900 sm:text-2xl">{formatCents(Number(amount))}</dd>
-        </div>
-      ))}
-    </dl>
-  );
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <button data-admin-read-action type="button" disabled={state === "loading"} onClick={() => void load()} className={`h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 disabled:opacity-50 ${focusRing}`}>{state === "loading" ? "Adding up…" : "Show payout totals"}</button>
-      {state === "failed" && <p role="alert" className="text-sm font-medium text-red-700">The totals didn’t load. Please try again.</p>}
-    </div>
+    <section aria-labelledby="totals-heading" className={`flex flex-col items-start p-5 sm:p-6 ${requestCardClass}`}>
+      <h2 id="totals-heading" className="text-lg font-semibold text-slate-900">All payouts together</h2>
+      {totals ? (
+        <dl className="mt-3 w-full space-y-2">
+          {[["Paid to stores and drivers", totals.sentAmount], ["Waiting to be paid", totals.waitingAmount]].map(([label, amount]) => (
+            <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <dt className="text-sm text-slate-600">{label}</dt>
+              <dd className="break-words text-xl font-bold tracking-tight tabular-nums text-slate-900">{formatCents(Number(amount))}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <>
+          <p className="mb-4 mt-1 text-sm text-slate-600">What stores and drivers got since the start, and what still waits.</p>
+          <button data-admin-read-action type="button" disabled={state === "loading"} onClick={() => void load()} className={`mt-auto h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 disabled:opacity-50 ${focusRing}`}>{state === "loading" ? "Adding up…" : "Add them up"}</button>
+          {state === "failed" && <p role="alert" className="mt-3 text-sm font-medium text-red-700">The totals didn’t load. Please try again.</p>}
+        </>
+      )}
+    </section>
   );
 }

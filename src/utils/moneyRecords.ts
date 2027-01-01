@@ -10,8 +10,9 @@ export interface MoneyRecord {
   orderId: string;
   orderNumber: string | null;
   kind: "store" | "driver" | "order" | "refund";
+  /** Who gets the money, or the order's number. */
   title: string;
-  /** More about it, such as why it was refunded. */
+  /** What it is, such as why it was refunded. */
   detail: string;
   amount: string;
   status: MoneyStatus;
@@ -61,13 +62,26 @@ export function moneyRecord(view: MoneyView, item: AdminMoneyRecord, now: number
   const amount = formatCents(item.amount, item.currency);
   if (view === "refunds") return {
     ...base, kind: "refund", amount, status,
-    title: item.scope === "partial" ? "Partial refund" : "Full refund",
-    detail: [item.customerName, sentenceLabel(item.reason)].filter(Boolean).join(" · "),
+    title: item.customerName ?? "Customer",
+    detail: `${item.scope === "partial" ? "Partial refund" : "Full refund"} · ${sentenceLabel(item.reason)}`,
   };
   const driver = item.recipientType === "driver";
   return {
     ...base, kind: driver ? "driver" : "store", amount, status,
-    title: driver ? "Driver payout" : "Store payout",
-    detail: (driver ? item.driverName : item.storeName) ?? "",
+    title: (driver ? item.driverName : item.storeName) ?? (driver ? "Driver" : "Store"),
+    detail: driver ? "Driver payout" : "Store payout",
   };
+}
+
+/** The day something happened, for the headings of a list: "Today", "Yesterday" or "Monday, December 28". */
+export function moneyDay(date: string | null, now: number): string {
+  if (!date) return "No date";
+  const day = new Date(date);
+  const today = new Date(now);
+  const yesterday = new Date(now);
+  yesterday.setDate(today.getDate() - 1);
+  if (day.toDateString() === today.toDateString()) return "Today";
+  if (day.toDateString() === yesterday.toDateString()) return "Yesterday";
+  const year = day.getFullYear() === today.getFullYear() ? {} : {year: "numeric"} as const;
+  return day.toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric", ...year});
 }

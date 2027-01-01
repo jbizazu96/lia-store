@@ -8,12 +8,17 @@ interface ColumnChartProps {
   title: string;
   columns: ChartColumn[];
   className?: string;
+  /** The columns are money in cents instead of orders. */
+  money?: boolean;
 }
 
 const count = new Intl.NumberFormat("en-US");
+const dollars = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD"});
+const shortDollars = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD", notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1});
 
-/** Orders per day, month or hour. Point at or tap a column for its exact count. */
-export function ColumnChart({title, columns, className = "h-48"}: ColumnChartProps) {
+/** Orders or money per day, month or hour. Point at or tap a column for its exact number. */
+export function ColumnChart({title, columns, className = "h-48", money = false}: ColumnChartProps) {
+  const exact = (value: number) => money ? dollars.format(value / 100) : count.format(value);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const axisMax = chartAxisMax(columns.map((column) => column.value));
   const highest = Math.max(...columns.map((column) => column.value));
@@ -29,8 +34,8 @@ export function ColumnChart({title, columns, className = "h-48"}: ColumnChartPro
   return (
     <>
       <div aria-hidden="true" className="flex gap-3">
-        <div className={`flex w-6 shrink-0 flex-col justify-between text-right text-xs tabular-nums text-slate-500 ${className}`}>
-          {[axisMax, axisMax / 2, 0].map((tick) => <span key={tick} className="-my-2 leading-4">{count.format(tick)}</span>)}
+        <div className={`flex ${money ? "w-10" : "w-6"} shrink-0 flex-col justify-between text-right text-xs tabular-nums text-slate-500 ${className}`}>
+          {[axisMax, axisMax / 2, 0].map((tick) => <span key={tick} className="-my-2 leading-4">{money ? shortDollars.format(tick / 100) : count.format(tick)}</span>)}
         </div>
         <div className="min-w-0 flex-1">
           <div
@@ -56,7 +61,7 @@ export function ColumnChart({title, columns, className = "h-48"}: ColumnChartPro
                 className="pointer-events-none absolute bottom-full z-10 mb-1 whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-xs text-white shadow-lg"
                 style={{left: `${position}%`, transform: `translateX(-${position}%)`}}
               >
-                <span className="font-semibold tabular-nums">{count.format(active.value)} {active.value === 1 ? "order" : "orders"}</span>
+                <span className="font-semibold tabular-nums">{exact(active.value)}{!money && (active.value === 1 ? " order" : " orders")}</span>
                 <span className="ml-2 text-slate-300">{active.label}</span>
               </div>
             )}
@@ -73,9 +78,9 @@ export function ColumnChart({title, columns, className = "h-48"}: ColumnChartPro
       {/* The box is hidden, not the table: a table never gets narrower than its words and would widen the page. */}
       <div className="sr-only">
         <table>
-          <caption>{title}. Highest: {count.format(highest)}.</caption>
-          <thead><tr><th scope="col">Time</th><th scope="col">Orders</th></tr></thead>
-          <tbody>{columns.map((column) => <tr key={column.key}><th scope="row">{column.label}</th><td>{column.value}</td></tr>)}</tbody>
+          <caption>{title}. Highest: {exact(highest)}.</caption>
+          <thead><tr><th scope="col">Time</th><th scope="col">{money ? "Money paid" : "Orders"}</th></tr></thead>
+          <tbody>{columns.map((column) => <tr key={column.key}><th scope="row">{column.label}</th><td>{exact(column.value)}</td></tr>)}</tbody>
         </table>
       </div>
     </>

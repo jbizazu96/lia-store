@@ -12,6 +12,7 @@ describe("platform reports", () => {
     expect(weeks).toHaveLength(13);
     expect(weeks.reduce((total, {value}) => total + value, 0)).toBe(90);
     expect(weeks[0].value).toBe(6);
+    expect(reportColumns(days(90), "grossSalesAmount")[0].value).toBe(600);
     expect(weeks.at(-1)?.label).toBe("Dec 23 – Dec 29");
   });
   it("leaves pickups out of the average trip", () => {

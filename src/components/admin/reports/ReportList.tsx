@@ -27,10 +27,10 @@ export function ReportList<Item>({title, note, empty, items, itemKey, children}:
 
   return (
     <section ref={topRef} className="min-w-0 scroll-mt-20 space-y-4 md:scroll-mt-20">
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+      <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white">
         <div className="p-5 pb-4 sm:px-6">
-          <h2 className="text-base font-semibold text-slate-900">{title}</h2>
-          <p className="mt-0.5 text-sm text-slate-500">{note}</p>
+          <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
+          <p className="mt-0.5 text-sm text-slate-600">{note}</p>
         </div>
         {items.length === 0
           ? <p className="border-t border-slate-100 px-5 py-10 text-center text-sm text-slate-500 sm:px-6">{empty}</p>

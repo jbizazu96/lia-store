@@ -9,22 +9,27 @@ export interface MoneyLine {
   note?: string;
   /** In cents. */
   amount: number;
-  /** A running result, shown stronger. */
-  total?: boolean;
 }
 
-/** From what customers paid down to what LIA keeps. Every line adds up to the next total. */
-export function revenueLines({revenue}: AdminLiaFinanceReport): MoneyLine[] {
+export interface RevenuePart {
+  label: string;
+  note: string;
+  /** In cents. */
+  amount: number;
+  lia?: boolean;
+}
+
+/** Where the money customers paid went. The parts add up to all of it. */
+export function revenueParts({revenue}: AdminLiaFinanceReport): RevenuePart[] {
   return [
-    {label: "Customers paid", amount: revenue.grossCustomerPayments},
     {
       label: "Stores and drivers",
-      note: `Includes ${formatCents(revenue.salesTaxCollected)} sales tax and ${formatCents(revenue.driverTipsCollected)} tips`,
-      amount: revenue.grossPlatformRevenue - revenue.grossCustomerPayments,
+      note: `With ${formatCents(revenue.salesTaxCollected)} sales tax and ${formatCents(revenue.driverTipsCollected)} tips`,
+      amount: revenue.grossCustomerPayments - revenue.grossPlatformRevenue,
     },
-    {label: "LIA’s share", amount: revenue.grossPlatformRevenue, total: true},
-    {label: "Stripe fees", amount: -revenue.stripeProcessingFees},
-    {label: "Refunds", note: "LIA’s part only", amount: -revenue.platformRefundImpact},
+    {label: "Stripe", note: "Fees for taking card payments", amount: revenue.stripeProcessingFees},
+    {label: "Refunds", note: "The part LIA paid", amount: revenue.platformRefundImpact},
+    {label: "LIA", note: "What LIA keeps", amount: revenue.netPlatformRevenue, lia: true},
   ];
 }
 
