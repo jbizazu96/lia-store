@@ -173,7 +173,7 @@ export async function cleanupResolvedSupportRequests(): Promise<void> {
   const controls = await operationalControls(); const cutoff = Timestamp.fromMillis(Date.now() - controls.resolvedSupportRetentionDays * 86400000);
   const snapshot = await db.collection("accountSupportRequests").where("status", "==", "resolved").where("updatedAt", "<", cutoff).limit(100).get();
   for (const request of snapshot.docs) {
-    const messages = await request.ref.collection("messages").limit(400).get(); const batch = db.batch(); messages.docs.forEach((message) => batch.delete(message.ref)); if (messages.size < 400) batch.delete(request.ref); await batch.commit();
+    const messages = await request.ref.collection("messages").limit(400).get(); const batch = db.batch(); messages.docs.forEach((message) => batch.delete(message.ref)); if (messages.size < 400) { batch.delete(request.ref); batch.delete(db.collection("supportSignals").doc(request.id)); } await batch.commit();
   }
   console.info("Resolved support retention cleanup completed.", {deleted: snapshot.size, retentionDays: controls.resolvedSupportRetentionDays});
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import {ArrowRight, BarChart3, ChevronRight, ShoppingBag, Store, Truck, UsersRound, type LucideIcon} from "lucide-react";
-import {Road} from "@/components/auth/AuthPage";
+import {BarChart3, ChevronRight, ShoppingBag, Store, Truck, UsersRound, type LucideIcon} from "lucide-react";
+import {OrangeTop} from "@/components/admin/OrangeTop";
 import {ColumnChart} from "@/components/store/analytics/ColumnChart";
 import {focusRing} from "@/components/store/StoreFormFields";
 import {HOME_DAYS, type useAdminHome} from "@/hooks/useAdminHome";
@@ -16,9 +16,6 @@ const number = new Intl.NumberFormat("en-US");
 const cardClass = "min-w-0 rounded-3xl border border-slate-200/80 bg-white";
 const linkClass = `rounded-md text-sm font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`;
 
-/* Wide screens: the road keeps to the right of the words. */
-const WIDE_ROAD = "M-20 268 C 360 292 560 268 700 180 S 900 -10 1080 -20";
-
 /** The orange top: how much is waiting, and the first thing to do. */
 function Hero({firstName, todos}: {firstName: string; todos: AdminTodo[]}) {
   const now = new Date();
@@ -26,23 +23,12 @@ function Hero({firstName, todos}: {firstName: string; todos: AdminTodo[]}) {
   const [first] = todos;
 
   return (
-    <section className="relative overflow-hidden rounded-3xl bg-orange-700 px-5 py-7 text-white sm:px-8 sm:py-9">
-      {/* Phones and tablets: under the words, along the bottom. */}
-      <svg viewBox="0 0 600 320" preserveAspectRatio="none" aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-28 w-full overflow-visible lg:hidden"><Road /></svg>
-      <svg viewBox="0 0 1040 296" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" className="pointer-events-none absolute inset-0 hidden h-full w-full lg:block"><Road path={WIDE_ROAD} /></svg>
-      <div className={`relative flex flex-col items-start ${first ? "min-h-52 lg:min-h-44" : "min-h-36"}`}>
-        <p className="text-sm font-medium text-orange-50">{new Intl.DateTimeFormat("en-US", {weekday: "long", month: "long", day: "numeric"}).format(now)}</p>
-        <h1 className="mt-1 max-w-xl text-balance text-3xl font-bold tracking-tight sm:text-4xl">{greeting(now.getHours())}{firstName && `, ${firstName}`}</h1>
-        <p className="mt-2 max-w-sm text-orange-50">
-          {waiting === 0 ? "You’re all caught up. Nothing is waiting for you." : `${number.format(waiting)} ${waiting === 1 ? "thing is" : "things are"} waiting for you.`}
-        </p>
-        {first && (
-          <Link href={first.href} className="mt-auto inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-6 py-2.5 font-semibold text-orange-700 shadow-lg shadow-orange-950/20 outline-none transition-colors hover:bg-orange-50 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-orange-700">
-            {todos.length === 1 ? "Open" : "Start with"} {first.title.toLowerCase()} <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0" />
-          </Link>
-        )}
-      </div>
-    </section>
+    <OrangeTop
+      label={new Intl.DateTimeFormat("en-US", {weekday: "long", month: "long", day: "numeric"}).format(now)}
+      title={`${greeting(now.getHours())}${firstName && `, ${firstName}`}`}
+      text={waiting === 0 ? "You’re all caught up. Nothing is waiting for you." : `${number.format(waiting)} ${waiting === 1 ? "thing is" : "things are"} waiting for you.`}
+      action={first && {href: first.href, label: `${todos.length === 1 ? "Open" : "Start with"} ${first.title.toLowerCase()}`}}
+    />
   );
 }
 

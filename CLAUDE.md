@@ -132,7 +132,7 @@ They are at `customer.liamarketplace.com`, `store.liamarketplace.com`, `driver.l
 ## Admin lists
 
 Admin pages read only what the administrator asks for, 15 rows at a time.
-- Orders, Payouts & refunds and Customers load no list when they open; it takes a search or a filter. To-do lists (applications, claims, deletions) open with what is waiting.
+- Orders, Payouts & refunds and Customers load no list when they open; it takes a search or a filter. To-do lists (applications, requests) open with what is waiting.
 - On the server use `listRows` in `functions/src/admin/adminLists.ts`. Put the filter in the query, with an index. `accept` is for what the database can't filter; it stops after 300 records and the page shows "Keep looking".
 - On the page use `usePagedList`, `AdminList` and `AdminSearchForm` (`components/admin/list`). Searches run with the button or Enter, never while typing.
 - `searchedOrders` finds orders by number, customer, store or driver. Payouts and refunds are found through their orders.
@@ -174,10 +174,24 @@ Later, a big project of its own: a LIA Driver phone app together with driver man
 
 ## Admin redesign
 
-Each part is shown to the owner before the next one starts. Page addresses stay the same.
-- [x] **1. Menu and top bar** (2027-01-01): nine rows, four of them groups that open (`src/config/adminNavigation.ts`, `components/admin/shell`). A group with one page left for an administrator shows that page. Notifications are the bell. Use the menu's names for the pages everywhere. The search at the top (⌘K) goes to pages and settings while typing, and looks in LIA only when asked (`searchAdminWorkspace`, for administrators with System status)
+Each part is shown to the owner before the next one starts. Page addresses stay the same, and an old one leads to its new page.
+- [x] **1. Menu and top bar** (2027-01-01): nine rows, three of them groups that open (`src/config/adminNavigation.ts`, `components/admin/shell`). A group with one page left for an administrator shows that page. Notifications are the bell. Use the menu's names for the pages everywhere. The search at the top (⌘K) goes to pages and settings while typing, and looks in LIA only when asked (`searchAdminWorkspace`, for administrators with System status)
 - [x] **2. Home** (2027-01-01): what waits for this administrator, in the order to do it (`utils/adminHome.ts`), the orders under way as stops on the road, the last 7 days and totals. `getAdminWorkspaceOverview` answers in two parts, because every page asks for the first: `queue` (the menu's counts) and `home`. Add a new kind of waiting work to both `queue` and `adminTodos`
-- [ ] 3. Orders and Requests · 4. Stores, Drivers and Customers · 5. Money · 6. Marketplace · 7. Settings
+- [x] **3. Orders and Requests** (2027-01-01): on Orders, the five stops on the road are the filter, with the same counts as Home (`useOrdersUnderWay`). `utils/orderWords.ts` says where an order is in plain words; use it in the admin instead of `ORDER_STATUS_CONFIG` labels. An order page starts with `OrderHero`.
+  - Requests is one page, `/requests`, for support, refund claims and account deletions (`config/requestTypes.ts`), whoever waits longest first (`getAdminRequests`). Each request has its own page, `/requests/<support|refund|deletion>/<id>`, and each kind its own permission (`mayOpen`). The old addresses lead there; keep them, because saved notifications use them. A request is shown as late after 3 days (`utils/waitingTime.ts`).
+  - `OrangeTop` is the orange top with the road, shared with Home.
+  - Not used by the website anymore: `getAdminRefundClaims`, `getAdminAccountDeletionRequests` and `getAdminAccountSupportRequests`. Remove them the next time their groups are published.
+- [ ] 4. Stores, Drivers and Customers · 5. Money · 6. Marketplace · 7. Settings
+
+## Support chat
+
+Support with a store or driver is a chat on both sides (the owner's choice): `SupportRequestView` in the admin, `SupportChat` in the store's Settings and the driver's Help, with the same bubbles and box (`components/support/chat`) and `useSupportChat`. Customers and website visitors have no chat; they get every answer by email.
+- Messages come only from callables (`functions/src/callable/accountSupport.ts`). Stores and drivers never get private notes or an administrator's name.
+- New messages arrive without a timer: the browser follows `supportSignals/<id>`, a tiny document with only times, and asks for the messages when `messageAt` is newer. `ownerSeenAt` shows "Seen" to LIA. Never put text in it.
+- `updatedAt` of a request means since when it waits. Notes, assigning and more messages from a store that already waits don't change it, because the list is sorted by it.
+- Administrators are told only about the first message after their answer. Stores and drivers get a notification for every answer, and an email at most once per 15 minutes.
+- A message is shown at once; `unsavedLines` in `utils/chat.ts` drops it when the server has it, so "Try again" never sends it twice.
+- Help with one order (`orderSupportRequests`) is still separate: it is on the order's page, not in Requests.
 
 ## Order ticket
 

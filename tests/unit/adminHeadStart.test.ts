@@ -37,8 +37,11 @@ it.each([
   ["/store-applications/s1", ["getAdminStoreApplication"]],
   ["/orders/o1", ["getAdminOrder"]],
   ["/finance", ["getAdminFinanceOverview"]],
+  ["/requests", ["getAdminRequests"]],
+  ["/requests/support/q1", ["getAdminRequests", "getAdminAccountSupportConversation"]],
+  ["/requests/refund/r1", ["getAdminRequests", "getAdminRefundClaim"]],
   /* These load nothing until the administrator searches. */
-  ["/orders", []],
+  ["/orders", ["getAdminWorkspaceOverview"]],
   ["/customers", []],
 ])("asks early for what %s shows, and nothing else", async (pathname, expected) => {
   startAdminPage(pathname);

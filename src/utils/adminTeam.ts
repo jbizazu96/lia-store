@@ -1,4 +1,5 @@
-import {ADMIN_MENU, isAdminGroup} from "@/config/adminNavigation";
+import {ADMIN_MENU, isAdminGroup, type AdminPage} from "@/config/adminNavigation";
+import {REQUEST_TYPES} from "@/config/requestTypes";
 import type {AdminAccessLevel, AdminPermission, AdminPermissions, ManagedAdminUser} from "@/types/adminAccess";
 
 export interface AdminArea {
@@ -12,11 +13,14 @@ export interface AdminArea {
 /** Everything a staff admin can be given, in the menu's order and groups. */
 export const ADMIN_AREA_SECTIONS: {section: string; areas: AdminArea[]}[] = (() => {
   const sections: {section: string; areas: AdminArea[]}[] = [];
-  const pages = ADMIN_MENU.flatMap((entry) => isAdminGroup(entry)
+  const pages = ADMIN_MENU.flatMap((entry): {name: string; permission: AdminPage["permission"]; section: string}[] => isAdminGroup(entry)
     ? entry.pages.map((page) => ({...page, section: entry.name}))
-    : [{...entry, section: "Every day"}]);
+    : entry.permission === "requests"
+      /* One page, but each kind of request is given on its own. */
+      ? REQUEST_TYPES.map(({name, permission}) => ({name, permission, section: entry.name}))
+      : [{...entry, section: "Every day"}]);
   for (const {name, section, permission} of pages) {
-    if (permission === "any" || permission === "master") continue;
+    if (permission === "any" || permission === "master" || permission === "requests") continue;
     /* One permission can open more than one page. */
     const known = sections.flatMap(({areas}) => areas).find((area) => area.permission === permission);
     if (known) {

@@ -1,5 +1,4 @@
-import {AlertTriangle, CalendarClock, CheckCircle, Clock, LoaderCircle, MessageSquareMore, RotateCcw, XCircle, type LucideIcon} from "lucide-react";
-import type {AdminAccountDeletionRequestDetail, AdminAccountDeletionStatus} from "@/types/adminWorkspace";
+import type {AdminAccountDeletionRequestDetail} from "@/types/adminWorkspace";
 import {sentenceLabel} from "@/utils/adminOrders";
 
 type OwnerType = AdminAccountDeletionRequestDetail["ownerType"];
@@ -7,32 +6,22 @@ type OwnerType = AdminAccountDeletionRequestDetail["ownerType"];
 interface DeletionStatus {
   label: string;
   color: string;
-  icon: LucideIcon;
 }
 
-/** The statuses an administrator can filter by, in the order they happen. */
-export const DELETION_STATUSES: Array<DeletionStatus & {value: AdminAccountDeletionStatus; empty: string}> = [
-  {value: "pending_review", label: "To review", color: "bg-orange-100 text-orange-800", icon: Clock, empty: "Nothing to review"},
-  {value: "more_information_required", label: "Waiting for a reply", color: "bg-amber-100 text-amber-900", icon: MessageSquareMore, empty: "Not waiting for anyone"},
-  {value: "approved", label: "Scheduled", color: "bg-blue-100 text-blue-800", icon: CalendarClock, empty: "Nothing scheduled"},
-  {value: "failed", label: "Didn’t finish", color: "bg-red-100 text-red-800", icon: AlertTriangle, empty: "No problems"},
-  {value: "completed", label: "Deleted", color: "bg-slate-200 text-slate-800", icon: CheckCircle, empty: "No deleted accounts"},
-  {value: "rejected", label: "Rejected", color: "bg-slate-200 text-slate-800", icon: XCircle, empty: "No rejected requests"},
-];
-
-/* The server can also return these for one request, but has no list for them. */
-const OTHER_STATUSES: Record<string, DeletionStatus> = {
-  scheduled: {label: "Scheduled", color: "bg-blue-100 text-blue-800", icon: CalendarClock},
-  processing: {label: "Deleting now", color: "bg-blue-100 text-blue-800", icon: LoaderCircle},
-  cancelled: {label: "Account kept", color: "bg-green-100 text-green-800", icon: RotateCcw},
+const STATUSES: Record<string, DeletionStatus> = {
+  pending_review: {label: "To review", color: "bg-orange-100 text-orange-800"},
+  more_information_required: {label: "Waiting for a reply", color: "bg-amber-100 text-amber-900"},
+  approved: {label: "Scheduled", color: "bg-blue-100 text-blue-800"},
+  failed: {label: "Didn’t finish", color: "bg-red-100 text-red-800"},
+  completed: {label: "Deleted", color: "bg-slate-200 text-slate-800"},
+  rejected: {label: "Rejected", color: "bg-slate-200 text-slate-800"},
+  scheduled: {label: "Scheduled", color: "bg-blue-100 text-blue-800"},
+  processing: {label: "Deleting now", color: "bg-blue-100 text-blue-800"},
+  cancelled: {label: "Account kept", color: "bg-green-100 text-green-800"},
 };
 
 export function deletionStatus(status: string): DeletionStatus {
-  return DELETION_STATUSES.find(({value}) => value === status) ?? OTHER_STATUSES[status] ?? {label: sentenceLabel(status), color: "bg-slate-200 text-slate-800", icon: Clock};
-}
-
-export function deletionStatusFrom(value: string | null | undefined): AdminAccountDeletionStatus | null {
-  return DELETION_STATUSES.find((status) => status.value === value)?.value ?? null;
+  return STATUSES[status] ?? {label: sentenceLabel(status), color: "bg-slate-200 text-slate-800"};
 }
 
 const REASONS: Record<string, string> = {

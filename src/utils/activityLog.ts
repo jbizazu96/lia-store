@@ -58,7 +58,9 @@ const PAGES: Record<string, string> = {
   customer: "/customers",
   deliveryZone: "/delivery-zones",
   legal_document: "/legal-documents",
-  account_deletion_request: "/deletion-requests",
+  account_deletion_request: "/requests/deletion",
+  account_support_request: "/requests/support",
+  refund_claim: "/requests/refund",
   admin_user: "/users",
 };
 

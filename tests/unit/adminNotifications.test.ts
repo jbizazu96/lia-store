@@ -21,6 +21,12 @@ describe("admin notification links", () => {
     expect(adminNotificationPath({...about(null), deepLink: "https://example.com/admin"}, everything)).toBeNull();
   });
 
+  it("leads to one request, for who may answer that kind", () => {
+    const request = {...about(null), deepLink: "/admin/requests/support/q1"};
+    expect(adminNotificationPath(request, {isMaster: false, can: (permission) => permission === "support"})).toBe("/requests/support/q1");
+    expect(adminNotificationPath(request, {isMaster: false, can: (permission) => permission === "refunds"})).toBeNull();
+  });
+
   it("has no link to a page the administrator can't open", () => {
     const ordersOnly = {isMaster: false, can: (permission: string) => permission === "orders"};
     expect(adminNotificationPath(about("order"), ordersOnly)).toBe("/orders/a1");

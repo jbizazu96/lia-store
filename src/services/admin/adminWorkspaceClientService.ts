@@ -28,10 +28,7 @@ import type {
   AdminMoneyRecord,
   AdminLiaFinanceReport,
   AdminCommissionSettings,
-  AdminAccountDeletionRequestCounts,
   AdminAccountDeletionRequestDetail,
-  AdminAccountDeletionRequestListItem,
-  AdminAccountDeletionStatus,
   AdminDriverApplicationDetail,
   AdminStoreApplicationDetail,
   AdminWorkspaceEntry,
@@ -45,7 +42,8 @@ import type {
   AdminPlatformReport,
   AdminAuditLog,
   AdminRefundClaimDetail,
-  AdminRefundClaimListItem,
+  AdminRequestListItem,
+  AdminRequestType,
   AdminOperationsOverview,
   AdminSearchResult,
   AdminOperationalControls,
@@ -298,12 +296,6 @@ export const adminWorkspaceClientService = {
     approvedRadiusMiles,
   }),
 
-  getAccountDeletionRequests: adminRead<[status?: AdminAccountDeletionStatus, cursor?: string], {
-    requests: AdminAccountDeletionRequestListItem[];
-    counts: AdminAccountDeletionRequestCounts;
-    nextCursor: string | null;
-  }>(call, "getAdminAccountDeletionRequests", (status = "pending_review", cursor) => ({status, ...(cursor ? {cursor} : {})})),
-
   getAccountDeletionRequest: adminRead<[requestId: string], AdminAccountDeletionRequestDetail>(
     call, "getAdminAccountDeletionRequest", (requestId) => ({requestId}),
   ),
@@ -465,11 +457,9 @@ export const adminWorkspaceClientService = {
     serviceZoneIds?: string[];
     orderZoneIds?: string[];
   }) => call<{success: boolean}>("setAdminAccountZoneAssignment", input),
-  getRefundClaims: adminRead<[status?: string, cursor?: string], {
-    claims: AdminRefundClaimListItem[];
-    counts: {pending_review: number; approved: number; rejected: number};
-    nextCursor: string | null;
-  }>(call, "getAdminRefundClaims", (status = "pending_review", cursor) => ({status, ...(cursor ? {cursor} : {})})),
+  getRequests: adminRead<[view?: {type: AdminRequestType | null; answered: boolean}, cursor?: string], {requests: AdminRequestListItem[]; nextCursor: string | null}>(
+    call, "getAdminRequests", (view, cursor) => ({...(view?.answered ? {view: "answered"} : {}), ...(view?.type ? {type: view.type} : {}), ...(cursor ? {cursor} : {})}),
+  ),
   getRefundClaim: adminRead<[claimId: string], AdminRefundClaimDetail>(call, "getAdminRefundClaim", (claimId) => ({claimId})),
   decideRefundClaim: (input: {
     claimId: string;

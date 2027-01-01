@@ -4,11 +4,11 @@ import {useState, type FormEvent} from "react";
 import Link from "next/link";
 import {LoaderCircle} from "lucide-react";
 import {focusRing, inputClass} from "@/components/store/StoreFormFields";
-import {ORDER_STATUS_CONFIG} from "@/config/orderStatus";
 import {useConfirmation} from "@/context/ConfirmationContext";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import type {AdminRefundClaimDetail} from "@/types/adminWorkspace";
 import {adminOrderStatus, formatCents} from "@/utils/adminOrders";
+import {orderWords} from "@/utils/orderWords";
 import {partialRefund, REFUND_PARTS, type RefundPart} from "@/utils/refundClaims";
 
 type Decision = Parameters<typeof adminWorkspaceClientService.decideRefundClaim>[0];
@@ -70,13 +70,13 @@ export function ClaimDecisionForm({claim, busy, error, onDecide}: ClaimDecisionF
   };
 
   return (
-    <form noValidate onSubmit={(event) => void approve(event)} className="space-y-5 border-t border-slate-100 p-4 sm:p-5">
+    <form noValidate onSubmit={(event) => void approve(event)} className="mt-4 space-y-5">
       {refundable ? (
         <fieldset disabled={Boolean(busy)}>
-          <legend className="text-base font-semibold text-slate-900">How much to give back</legend>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <legend className="text-sm font-medium text-slate-700">How much to give back</legend>
+          <div className="mt-1.5 grid gap-2">
             {([["full", "Everything", formatCents(pricing.totalAmount, currency)], ["partial", "Only part", "You choose the amounts"]] as const).map(([value, label, detail]) => (
-              <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-orange-500 has-[:focus-visible]:ring-offset-2 ${scope === value ? "border-orange-500 bg-orange-50" : "border-slate-200 hover:bg-slate-50"}`}>
+              <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-orange-500 has-[:focus-visible]:ring-offset-2 ${scope === value ? "border-orange-500 bg-orange-50" : "border-slate-200 hover:bg-slate-50"}`}>
                 <input type="radio" name="refund-scope" value={value} checked={scope === value} onChange={() => { setScope(value); setProblem(""); }} className="mt-0.5 h-4 w-4 shrink-0 accent-orange-600 outline-none" />
                 <span className="min-w-0"><span className="block text-sm font-semibold text-slate-900">{label}</span><span className="block text-sm text-slate-600">{detail}</span></span>
               </label>
@@ -84,7 +84,7 @@ export function ClaimDecisionForm({claim, busy, error, onDecide}: ClaimDecisionF
           </div>
           {scope === "partial" && (
             <div className="mt-4 rounded-xl bg-slate-50 p-4">
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4">
                 {REFUND_PARTS.filter(({key}) => pricing[key] > 0).map(({key, label}) => {
                   const partError = tried || (typed[key] ?? "") ? part.errors[key] : undefined;
                   return (
@@ -105,7 +105,7 @@ export function ClaimDecisionForm({claim, busy, error, onDecide}: ClaimDecisionF
         </fieldset>
       ) : (
         <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
-          This claim can’t be approved here, because the order is “{ORDER_STATUS_CONFIG[adminOrderStatus(status)].label}” and only completed orders can be refunded. <Link href={`/orders/${claim.order.id}`} className={`rounded font-semibold underline ${focusRing}`}>Open the order</Link>
+          This claim can’t be approved here, because the order is “{orderWords(adminOrderStatus(status), "delivery").label}” and only completed orders can be refunded. <Link href={`/orders/${claim.order.id}`} className={`rounded font-semibold underline ${focusRing}`}>Open the order</Link>
         </p>
       )}
 
@@ -116,7 +116,7 @@ export function ClaimDecisionForm({claim, busy, error, onDecide}: ClaimDecisionF
       </label>
 
       {(problem || error) && <p role="alert" className="text-sm font-medium text-red-700">{problem || error}</p>}
-      <div className="flex flex-col gap-3 sm:flex-row">
+      <div className="flex flex-col gap-2.5">
         {refundable && (
           <button type="submit" disabled={Boolean(busy)} className={`inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-orange-700 disabled:opacity-60 sm:h-11 ${focusRing}`}>
             {busy === "approved" && <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />} {amount > 0 && !invalid ? `Refund ${formatCents(amount, currency)}` : "Approve refund"}

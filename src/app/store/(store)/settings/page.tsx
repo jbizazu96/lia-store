@@ -28,7 +28,7 @@ const SecuritySection = dynamic(() => import("@/components/store/settings/Securi
 const SettingsActivitySection = dynamic(() => import("@/components/store/settings/SettingsActivitySection").then((module) => module.SettingsActivitySection), {loading});
 const StoreStaffSection = dynamic(() => import("@/components/store/settings/StoreStaffSection").then((module) => module.StoreStaffSection), {loading});
 const DangerSection = dynamic(() => import("@/components/store/settings/DangerSection").then((module) => module.DangerSection), {loading});
-const AccountSupportForm = dynamic(() => import("@/components/support/AccountSupportForm").then((module) => module.AccountSupportForm), {loading});
+const SupportChat = dynamic(() => import("@/components/support/SupportChat").then((module) => module.SupportChat), {loading});
 
 const SAVE_MESSAGES: Record<SavableSettingsSection, string> = {
   profile: "Customers will see your updated details.",
@@ -168,7 +168,7 @@ export default function SettingsPage() {
     notifications: () => <NotificationsSection {...editable} />,
     security: () => <SecuritySection />,
     activity: () => <SettingsActivitySection />,
-    support: () => <AccountSupportForm accountLabel="store" />,
+    support: () => <SupportChat />,
     users: () => <StoreStaffSection />,
     danger: () => <DangerSection />,
   };

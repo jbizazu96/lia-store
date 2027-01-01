@@ -4,13 +4,11 @@ import {
   ChartNoAxesCombined,
   CircleDollarSign,
   ClipboardList,
-  Headphones,
   House,
   Inbox,
   Landmark,
   ListTree,
   MapPinned,
-  RotateCcw,
   Scale,
   Settings,
   SlidersHorizontal,
@@ -19,7 +17,6 @@ import {
   Tag,
   Truck,
   UserCog,
-  UserRoundX,
   UsersRound,
   Wallet,
   type LucideIcon,
@@ -30,8 +27,8 @@ export interface AdminPage {
   name: string;
   href: string;
   icon: LucideIcon;
-  /** "any" is open to every administrator, "master" only to the master admin. */
-  permission: AdminPermission | "master" | "any";
+  /** "any" is open to every administrator, "master" only to the master admin, "requests" to who may answer some kind. */
+  permission: AdminPermission | "master" | "any" | "requests";
 }
 
 /** A menu row that opens to show its own pages. */
@@ -51,11 +48,7 @@ export const ADMIN_MENU: AdminMenuEntry[] = [
   {name: "Stores", href: "/store-applications", icon: Store, permission: "stores"},
   {name: "Drivers", href: "/driver-applications", icon: Truck, permission: "drivers"},
   {name: "Customers", href: "/customers", icon: UsersRound, permission: "customers"},
-  {name: "Requests", icon: Inbox, pages: [
-    {name: "Support", href: "/support", icon: Headphones, permission: "support"},
-    {name: "Refund claims", href: "/refund-claims", icon: RotateCcw, permission: "refunds"},
-    {name: "Account deletions", href: "/deletion-requests", icon: UserRoundX, permission: "deletion_requests"},
-  ]},
+  {name: "Requests", href: "/requests", icon: Inbox, permission: "requests"},
   {name: "Money", icon: Wallet, pages: [
     {name: "Payouts & refunds", href: "/finance", icon: CircleDollarSign, permission: "finance"},
     {name: "LIA revenue", href: "/lia-finance", icon: Landmark, permission: "finance"},

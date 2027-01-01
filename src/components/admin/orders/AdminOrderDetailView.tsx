@@ -2,21 +2,22 @@
 
 import {useCallback, useEffect, useState, type ReactNode} from "react";
 import Link from "next/link";
-import {AlertTriangle, ArrowLeft, Bike, CalendarClock, Clock, Mail, MapPin, Phone, Printer, Route, XCircle, type LucideIcon} from "lucide-react";
+import {AlertTriangle, ArrowLeft, Bike, Clock, Mail, MapPin, Phone, Printer, Route, type LucideIcon} from "lucide-react";
 import {AdminDeliveryProofCard} from "@/components/admin/orders/AdminDeliveryProofCard";
 import {AdminOrderSupportCard} from "@/components/admin/orders/AdminOrderSupportCard";
+import {OrderHero} from "@/components/admin/orders/OrderHero";
 import {focusRing} from "@/components/store/StoreFormFields";
 import {OrderDetailSkeleton} from "@/components/store/orders/OrderDetailSkeleton";
-import {OrderTimeline} from "@/components/store/orders/OrderTimeline";
-import {StatusBadge} from "@/components/store/orders/StatusBadge";
+import {ORDER_STATUS_CONFIG} from "@/config/orderStatus";
 import {useDeliveryChecks} from "@/hooks/useDeliveryChecks";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import type {AdminOrderDetail} from "@/types/adminWorkspace";
-import {adminOrderStatus, formatCents, openOrderIssues, scheduledWindowLabel, sentenceLabel} from "@/utils/adminOrders";
-import {displayOrderNumber, formatOrderDate} from "@/utils/orderDisplay";
+import {adminOrderStatus, formatCents, openOrderIssues, sentenceLabel} from "@/utils/adminOrders";
+import {formatOrderDate} from "@/utils/orderDisplay";
+import {orderWords} from "@/utils/orderWords";
 import {formatProductName} from "@/utils/productDisplay";
 
-const cardClass = "rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 print:break-inside-avoid";
+const cardClass = "rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 print:break-inside-avoid";
 const contactLink = "rounded font-medium text-orange-700 outline-none hover:text-orange-800 focus-visible:ring-2 focus-visible:ring-orange-500";
 const dateLabel = (value: string | null) => formatOrderDate(value ? new Date(value) : null);
 
@@ -123,7 +124,10 @@ function DeliveryCard({order}: {order: AdminOrderDetail}) {
   );
 }
 
-function ActivityCard({history}: {history: AdminOrderDetail["history"]}) {
+/** The same names as the stops on the road; older delivery steps keep their own. */
+const activityLabel = (status: string, pickup: boolean) => status in ORDER_STATUS_CONFIG ? orderWords(adminOrderStatus(status), pickup ? "pickup" : "delivery").label : sentenceLabel(status);
+
+function ActivityCard({history, pickup}: {history: AdminOrderDetail["history"]; pickup: boolean}) {
   return (
     <section className={cardClass}>
       <h2 className="text-base font-semibold text-slate-900">Activity</h2>
@@ -135,7 +139,7 @@ function ActivityCard({history}: {history: AdminOrderDetail["history"]}) {
               <span aria-hidden="true" className={`relative mt-1.5 h-3 w-3 shrink-0 rounded-full ${event.status === "cancelled" ? "bg-red-600" : "bg-orange-600"}`} />
               <div className="min-w-0 flex-1 sm:flex sm:items-start sm:justify-between sm:gap-4">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900">{sentenceLabel(event.status)}</p>
+                  <p className="text-sm font-semibold text-slate-900">{activityLabel(event.status, pickup)}</p>
                   {event.note && <p className="mt-0.5 break-words text-sm text-slate-600">{event.note}</p>}
                 </div>
                 <p className="mt-0.5 shrink-0 text-xs text-slate-500">{dateLabel(event.timestamp)}</p>
@@ -152,61 +156,26 @@ function OrderDetails({order}: {order: AdminOrderDetail}) {
   const status = adminOrderStatus(order.status);
   const isPickup = order.fulfillmentType === "pickup";
   const issues = openOrderIssues(order);
-  const scheduled = scheduledWindowLabel(order);
   const cancelled = status === "cancelled";
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      <header>
-        <BackLink />
-        <div className="mt-3 flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <h1 className="break-all text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{displayOrderNumber(order.orderNumber)}</h1>
-              <StatusBadge status={status} size="sm" />
-            </div>
-            <p className="mt-1.5 text-sm text-slate-500">{isPickup ? "Pickup" : "Delivery"} · {dateLabel(order.createdAt)}</p>
-          </div>
-          <button data-admin-read-action type="button" onClick={() => window.print()} aria-label="Print order" className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 print:hidden sm:px-4 ${focusRing}`}>
+      <BackLink />
+      <OrderHero
+        order={order}
+        action={(
+          <button data-admin-read-action type="button" onClick={() => window.print()} aria-label="Print order" className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-white/15 px-3.5 text-sm font-semibold text-white outline-none transition-colors hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white print:hidden sm:px-4">
             <Printer aria-hidden="true" className="h-4 w-4" /> <span className="hidden sm:inline">Print</span>
           </button>
-        </div>
-      </header>
-
-      {cancelled ? (
-        <section className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 text-red-900">
-          <XCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
-          <div>
-            <h2 className="font-semibold">This order was cancelled</h2>
-            {order.delivery.cancellationReason && <p className="mt-1 text-sm">Reason: {order.delivery.cancellationReason}</p>}
-          </div>
-        </section>
-      ) : (
-        <OrderTimeline order={{
-          status,
-          fulfillmentType: order.fulfillmentType,
-          statusHistory: order.history.flatMap((event) => event.timestamp
-            ? [{status: adminOrderStatus(event.status), timestamp: new Date(event.timestamp)}]
-            : []),
-        }} />
-      )}
+        )}
+      />
 
       {issues.length > 0 && (
-        <section className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-950">
+        <section className="flex items-start gap-3 rounded-3xl border border-amber-200 bg-amber-50 p-5 text-amber-950">
           <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
           <div>
             <h2 className="font-semibold">Needs a look: {issues.join(", ").toLowerCase()}</h2>
             {!cancelled && order.delivery.cancellationReason && <p className="mt-1 text-sm">Reason: {order.delivery.cancellationReason}</p>}
-          </div>
-        </section>
-      )}
-
-      {scheduled && (
-        <section className="flex items-start gap-3 rounded-2xl border border-slate-200/80 bg-white p-5">
-          <CalendarClock aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-orange-600" />
-          <div>
-            <h2 className="font-semibold text-slate-900">Scheduled {isPickup ? "pickup" : "delivery"}</h2>
-            <p className="mt-0.5 text-sm text-slate-600">{scheduled}</p>
           </div>
         </section>
       )}
@@ -230,7 +199,7 @@ function OrderDetails({order}: {order: AdminOrderDetail}) {
           </PersonCard>
           <DeliveryCard order={order} />
         </div>
-        <div className="min-w-0 lg:col-span-2 lg:row-start-2"><ActivityCard history={order.history} /></div>
+        <div className="min-w-0 lg:col-span-2 lg:row-start-2"><ActivityCard history={order.history} pickup={isPickup} /></div>
       </div>
     </div>
   );

@@ -282,12 +282,13 @@ export const getAdminWorkspaceOverview = onCall(
     /* What waits for a decision. Every admin page asks for it, for the menu. */
     if (part === "queue") {
       const [
-        pendingStoreApplications, pendingDriverApplications, pendingDeletionRequests, failedTransfers,
+        pendingStoreApplications, pendingDriverApplications, newDeletionRequests, failedDeletions, failedTransfers,
         failedRefunds, refundClaims, openSupport, supportInReview,
       ] = await Promise.all([
         countCollection("stores", "status", "pending_review"),
         countCollection("drivers", "status", "pending_review"),
         countCollection("accountDeletionRequests", "status", "pending_review"),
+        countCollection("accountDeletionRequests", "status", "failed"),
         countCollection("paymentTransfers", "status", "failed"),
         countCollection("paymentRefunds", "status", "failed"),
         countCollection("refundClaims", "status", "pending_review"),
@@ -295,7 +296,7 @@ export const getAdminWorkspaceOverview = onCall(
         countCollection("accountSupportRequests", "status", "in_review"),
       ]);
       return {reviewQueue: {
-        pendingStoreApplications, pendingDriverApplications, pendingDeletionRequests, failedTransfers,
+        pendingStoreApplications, pendingDriverApplications, pendingDeletionRequests: newDeletionRequests + failedDeletions, failedTransfers,
         failedRefunds, refundClaims, supportRequests: openSupport + supportInReview,
       }};
     }

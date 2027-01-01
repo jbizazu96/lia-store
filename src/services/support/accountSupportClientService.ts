@@ -1,10 +1,18 @@
 import {httpsCallable} from "@/lib/serverFunctions";
 import {functions} from "@/lib/firebase";
 import {adminRead} from "@/services/admin/adminRead";
+import type {SUPPORT_TOPICS} from "@/config/supportStatus";
 
-export type AccountSupportReason = "account" | "orders" | "payments" | "delivery" | "technical" | "other";
+export type AccountSupportReason = typeof SUPPORT_TOPICS[number]["value"];
+
+/** A conversation as administrators see it. */
 export interface AccountSupportRequest {id: string; ownerId: string; ownerType: string; ownerName: string; ownerEmail: string; reason: string; message: string; status: string; createdAt: string | null; updatedAt: string | null; assignedTo: {uid: string; name: string; email: string} | null; adminResponse: {message: string; respondedAt: string | null} | null}
 export interface AccountSupportMessage {id: string; visibility: "customer" | "internal"; senderType: string; senderName: string; message: string; createdAt: string | null}
+export interface AdminConversation {request: AccountSupportRequest; messages: AccountSupportMessage[]}
+
+/** A store's or driver's own conversation with LIA. */
+export interface OwnConversation {id: string; reason: string; closed: boolean; createdAt: string | null; updatedAt: string | null; lastMessage: {fromLia: boolean; text: string}}
+export interface OwnConversationMessages {conversation: OwnConversation; messages: {id: string; fromLia: boolean; message: string; createdAt: string | null}[]}
 
 async function call<T>(name: string, data: unknown = {}): Promise<T> {
   const result = await httpsCallable<unknown, T>(functions, name)(data);
@@ -13,9 +21,14 @@ async function call<T>(name: string, data: unknown = {}): Promise<T> {
 
 export const accountSupportClientService = {
   create: (input: {reason: AccountSupportReason; message: string}) => call<{success: boolean; requestId: string}>("createAccountSupportRequest", input),
-  listAdmin: adminRead<[status?: string, cursor?: string], {requests: AccountSupportRequest[]; nextCursor: string | null}>(call, "getAdminAccountSupportRequests", (status = "all", cursor) => ({status, ...(cursor ? {cursor} : {})})),
-  respondAdmin: (input: {requestId: string; message: string; status: "in_review" | "responded" | "resolved"}) => call<{success: boolean; emailed: boolean}>("respondAdminAccountSupportRequest", input),
-  getConversation: (requestId: string) => call<{request: AccountSupportRequest; messages: AccountSupportMessage[]}>("getAdminAccountSupportConversation", {requestId}),
+  getOwnConversations: (cursor?: string) => call<{conversations: OwnConversation[]; nextCursor: string | null}>("getAccountSupportConversations", cursor ? {cursor} : {}),
+  getOwnConversation: (requestId: string) => call<OwnConversationMessages>("getAccountSupportConversation", {requestId}),
+  sendOwnMessage: (requestId: string, message: string) => call<{success: boolean}>("sendAccountSupportMessage", {requestId, message}),
+
+  getConversation: adminRead<[requestId: string], AdminConversation>(call, "getAdminAccountSupportConversation", (requestId) => ({requestId})),
+  /** `emailed` is false when an email was needed and couldn't be sent. */
+  answer: (requestId: string, message: string) => call<{success: boolean; emailed: boolean}>("respondAdminAccountSupportRequest", {requestId, message}),
+  setDone: (requestId: string, done: boolean) => call<{success: boolean}>("setAdminAccountSupportStatus", {requestId, done}),
   assignAdmin: (requestId: string, assigneeId: string) => call<{success: boolean}>("assignAdminAccountSupportRequest", {requestId, assigneeId}),
   getAssignees: adminRead<[], {assignees: Array<{uid: string; name: string; email: string}>}>(call, "getAdminSupportAssignees"),
   addInternalNote: (requestId: string, message: string) => call<{success: boolean}>("addAdminAccountSupportInternalNote", {requestId, message}),

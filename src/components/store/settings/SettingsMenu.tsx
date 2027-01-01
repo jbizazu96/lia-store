@@ -28,7 +28,7 @@ export function settingsGroups(wording: StoreWording): Array<{title: string; ite
       {id: "notifications", label: "Notifications", description: "What LIA tells you about", icon: Bell},
       {id: "security", label: "Security", description: "Your password and sign-in", icon: Shield},
       {id: "activity", label: "Recent changes", description: "The last 25 settings updates", icon: History},
-      {id: "support", label: "LIA Support", description: "Send us a question", icon: Headphones},
+      {id: "support", label: "LIA Support", description: "Chat with us", icon: Headphones},
       {id: "danger", label: "Delete account", description: `Close your ${wording.business} on LIA`, icon: Trash2},
     ]},
   ];

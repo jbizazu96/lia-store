@@ -2,11 +2,11 @@
 
 import {useState} from "react";
 import Link from "next/link";
+import {OrderStatusPill} from "@/components/admin/orders/OrderStatusPill";
 import {reviewCardClass} from "@/components/admin/review/ReviewParts";
 import {StorePagination} from "@/components/store/StorePagination";
-import {StatusBadge} from "@/components/store/orders/StatusBadge";
 import type {AdminCustomerDetail} from "@/types/adminWorkspace";
-import {adminOrderStatus, formatCents} from "@/utils/adminOrders";
+import {formatCents} from "@/utils/adminOrders";
 import {listPage} from "@/utils/listPage";
 import {displayOrderNumber, formatOrderDateOnly} from "@/utils/orderDisplay";
 
@@ -31,7 +31,7 @@ export function CustomerOrdersCard({orders, linked}: {orders: AdminCustomerDetai
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1.5">
                   <span className="text-sm font-semibold tabular-nums text-slate-900">{formatCents(order.totalAmount, order.currency)}</span>
-                  <StatusBadge status={adminOrderStatus(order.status)} size="sm" />
+                  <OrderStatusPill status={order.status} />
                 </span>
               </>
             );

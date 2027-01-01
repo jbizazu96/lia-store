@@ -76,6 +76,16 @@ service cloud.firestore {
         ).data.email == request.auth.token.email;
     }
 
+    /* Any active administrator who may open Support, not only the master. */
+    function canAnswerSupport() {
+      let administrator = /databases/$(database)/documents/admins/$(request.auth.uid);
+      return signedIn() && exists(administrator) &&
+        get(administrator).data.isActive == true &&
+        get(administrator).data.email == request.auth.token.email &&
+        (get(administrator).data.role == "master_admin" ||
+          get(administrator).data.get(["permissions", "support"], "") in ["read", "write"]);
+    }
+
     function isStoreOwnerAccount() {
       return isOperationalAccount(request.auth.uid) &&
         userAccountType(request.auth.uid) == "store_owner";
@@ -623,6 +633,17 @@ service cloud.firestore {
      */
     match /publicSignals/{signalId} {
       allow get: if true;
+      allow list, write: if false;
+    }
+
+    /*
+     * Tells an open support chat that there is a new message. It holds only
+     * times; the messages come from callables. A chat from before this
+     * collection has no document yet, and may still be watched.
+     */
+    match /supportSignals/{requestId} {
+      allow get: if canAnswerSupport() || (signedIn() &&
+        (resource == null || resource.data.ownerId == request.auth.uid));
       allow list, write: if false;
     }
 

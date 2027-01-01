@@ -18,11 +18,12 @@ import {AdminSearchDialog} from "@/components/admin/shell/AdminSearchDialog";
 import {AdminSidebar, type AdminBadge} from "@/components/admin/shell/AdminSidebar";
 import {AdminTopBar} from "@/components/admin/shell/AdminTopBar";
 import {ADMIN_NOTIFICATIONS, isAdminGroup, visibleAdminMenu} from "@/config/adminNavigation";
+import {REQUEST_TYPES} from "@/config/requestTypes";
 import {useAdminAccess} from "@/context/AdminAccessContext";
 import {AdminOverviewProvider, useAdminOverview} from "@/context/AdminOverviewContext";
 import {useAdminUnreadCount} from "@/hooks/useAdminUnreadCount";
 import {useCollapsedSidebar} from "@/hooks/useCollapsedSidebar";
-import {requiredAdminPermission} from "@/services/admin/adminAccessRoutes";
+import {mayOpen, requiredAdminPermission} from "@/services/admin/adminAccessRoutes";
 import {wakeAdminPages} from "@/services/admin/adminHeadStart";
 import {accountLogoutService} from "@/services/auth/customerLogoutService";
 
@@ -44,23 +45,20 @@ function AdminFrame({children}: {children: React.ReactNode}) {
   const badges = {
     "/store-applications": waiting(queue?.pendingStoreApplications),
     "/driver-applications": waiting(queue?.pendingDriverApplications),
-    "/deletion-requests": waiting(queue?.pendingDeletionRequests),
-    "/refund-claims": waiting(queue?.refundClaims),
-    "/support": waiting(queue?.supportRequests, "to answer"),
+    "/requests": waiting(queue && REQUEST_TYPES.reduce((sum, type) => sum + (can(type.permission) ? queue[type.queue] : 0), 0), "to answer"),
     "/finance": waiting(queue && queue.failedTransfers + queue.failedRefunds, "failed payments"),
   };
-  const menu = visibleAdminMenu((permission) => permission === "any" || (permission === "master" ? isMaster : can(permission)));
+  const menu = visibleAdminMenu((permission) => mayOpen(permission === "any" ? null : permission, {isMaster, can}));
 
   /* Without Home, the first page this administrator can work in is home. */
   const first = menu[0];
   const homeHref = !first ? ADMIN_NOTIFICATIONS.href : isAdminGroup(first) ? first.pages[0].href : first.href;
 
   const requiredPermission = requiredAdminPermission(pathname);
-  const hasAccess = requiredPermission === null ||
-    (requiredPermission === "master" ? isMaster : can(requiredPermission));
-  /* Overview only shows counts, so there is nothing to be limited from. */
+  const hasAccess = mayOpen(requiredPermission, {isMaster, can});
+  /* Overview and the list of requests only show things, so there is nothing to be limited from. */
   const isReadOnly = hasAccess && requiredPermission !== null && requiredPermission !== "master" &&
-    requiredPermission !== "overview" && !canWrite(requiredPermission);
+    requiredPermission !== "overview" && requiredPermission !== "requests" && !canWrite(requiredPermission);
 
   useEffect(() => {
     if (pathname === "/" && homeHref !== "/") router.replace(homeHref);
@@ -107,7 +105,7 @@ function AdminFrame({children}: {children: React.ReactNode}) {
         onLogout={() => void signOut()}
       />
 
-      <div className={`min-w-0 transition-[margin] duration-300 ease-out motion-reduce:transition-none ${collapsed ? "md:ml-[5.5rem]" : "md:ml-[16.75rem]"} print:ml-0`}>
+      <div className={`min-w-0 transition-[margin] duration-300 ease-out motion-reduce:transition-none ${collapsed ? "md:ml-[5.5rem]" : "md:ml-[16.75rem]"} print:ml-0 print:transition-none`}>
         <AdminTopBar
           pathname={pathname}
           homeHref={homeHref}

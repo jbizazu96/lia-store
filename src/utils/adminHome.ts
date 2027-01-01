@@ -20,11 +20,11 @@ type Rule = Omit<AdminTodo, "note" | "count" | "urgent"> & {one: string; many: s
 const RULES: Rule[] = [
   {id: "failedTransfers", title: "Failed payouts", one: "A store or driver didn’t get their money", many: "Stores or drivers didn’t get their money", href: "/finance?status=failed", icon: CreditCard, permission: "finance", urgent: true},
   {id: "failedRefunds", title: "Failed refunds", one: "A customer didn’t get their money back", many: "Customers didn’t get their money back", href: "/finance?view=refunds&status=failed", icon: CreditCard, permission: "finance", urgent: true},
-  {id: "refundClaims", title: "Refund claims", one: "A customer asks for their money back", many: "Customers ask for their money back", href: "/refund-claims", icon: RotateCcw, permission: "refunds"},
-  {id: "supportRequests", title: "Support", one: "Someone is waiting for your answer", many: "People are waiting for your answer", href: "/support", icon: Headphones, permission: "support"},
+  {id: "refundClaims", title: "Refund claims", one: "A customer asks for their money back", many: "Customers ask for their money back", href: "/requests?type=refund", icon: RotateCcw, permission: "refunds"},
+  {id: "supportRequests", title: "Support", one: "Someone is waiting for your answer", many: "People are waiting for your answer", href: "/requests?type=support", icon: Headphones, permission: "support"},
   {id: "pendingStoreApplications", title: "New stores", one: "A store wants to join LIA", many: "Stores want to join LIA", href: "/store-applications?status=pending_review", icon: Store, permission: "stores"},
   {id: "pendingDriverApplications", title: "New drivers", one: "A driver wants to join LIA", many: "Drivers want to join LIA", href: "/driver-applications?status=pending_review", icon: Truck, permission: "drivers"},
-  {id: "pendingDeletionRequests", title: "Account deletions", one: "Someone asks to delete their account", many: "People ask to delete their account", href: "/deletion-requests?status=pending_review", icon: UserRoundX, permission: "deletion_requests"},
+  {id: "pendingDeletionRequests", title: "Account deletions", one: "Someone asks to delete their account", many: "People ask to delete their account", href: "/requests?type=deletion", icon: UserRoundX, permission: "deletion_requests"},
 ];
 
 /** What waits for this administrator. Leaves out what is done, and what they can't open. */

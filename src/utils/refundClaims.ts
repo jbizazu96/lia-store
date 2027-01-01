@@ -1,11 +1,10 @@
-import {CheckCircle, Clock, XCircle, type LucideIcon} from "lucide-react";
 import type {AdminRefundClaimDetail} from "@/types/adminWorkspace";
 import {formatCents, sentenceLabel} from "@/utils/adminOrders";
 
-export const CLAIM_STATUSES: Array<{value: string; label: string; color: string; icon: LucideIcon}> = [
-  {value: "pending_review", label: "To review", color: "bg-amber-100 text-amber-900", icon: Clock},
-  {value: "approved", label: "Approved", color: "bg-green-100 text-green-800", icon: CheckCircle},
-  {value: "rejected", label: "Rejected", color: "bg-red-100 text-red-800", icon: XCircle},
+export const CLAIM_STATUSES: Array<{value: string; label: string; color: string}> = [
+  {value: "pending_review", label: "To review", color: "bg-amber-100 text-amber-900"},
+  {value: "approved", label: "Approved", color: "bg-green-100 text-green-800"},
+  {value: "rejected", label: "Rejected", color: "bg-red-100 text-red-800"},
 ];
 
 const REASON_LABELS: Record<string, string> = {

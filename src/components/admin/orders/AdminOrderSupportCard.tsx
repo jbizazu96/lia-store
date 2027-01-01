@@ -71,7 +71,7 @@ export function AdminOrderSupportCard({orderId}: {orderId: string}) {
   const resolved = request.status === "resolved";
 
   return (
-    <section className={`rounded-2xl border bg-white p-5 sm:p-6 print:hidden ${resolved ? "border-slate-200/80" : "border-orange-300"}`}>
+    <section className={`rounded-3xl border bg-white p-5 sm:p-6 print:hidden ${resolved ? "border-slate-200/80" : "border-orange-300"}`}>
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
           <Headphones aria-hidden="true" className="h-5 w-5" />

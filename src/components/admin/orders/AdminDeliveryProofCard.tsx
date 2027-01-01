@@ -36,7 +36,7 @@ export function AdminDeliveryProofCard({orderId}: {orderId: string}) {
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 print:break-inside-avoid">
+    <section className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 print:break-inside-avoid">
       <h2 className="text-base font-semibold text-slate-900">Proof of delivery</h2>
       {failed ? (
         <p className="mt-2 text-sm text-slate-600">

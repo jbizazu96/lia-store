@@ -157,6 +157,8 @@ export const FUNCTION_GROUPS: Readonly<Record<string, readonly string[]>> = {
     "assignAdminAccountSupportRequest",
     "getAdminSupportAssignees",
     "addAdminAccountSupportInternalNote",
+    "setAdminAccountSupportStatus",
+    "getAdminRequests",
   ],
   storeOnboarding: [
     "acceptStoreMerchantAgreement",
@@ -291,6 +293,9 @@ export const FUNCTION_GROUPS: Readonly<Record<string, readonly string[]>> = {
     "createAccountSupportRequest",
     "createPublicSupportRequest",
     "createCustomerOrderZoneRequest",
+    "getAccountSupportConversations",
+    "getAccountSupportConversation",
+    "sendAccountSupportMessage",
   ],
 };
 

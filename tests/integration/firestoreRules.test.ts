@@ -65,6 +65,26 @@ afterAll(async () => {
 });
 
 describe("Firestore account isolation", () => {
+  it("lets only the owner and support administrators watch a support chat", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await db.doc("supportSignals/chat-1").set({ownerId: "store-owner"});
+      await db.doc("admins/support-admin").set({email: "support@lia.test", isActive: true, role: "staff_admin", permissions: {support: "read"}});
+      await db.doc("admins/orders-admin").set({email: "orders@lia.test", isActive: true, role: "staff_admin", permissions: {orders: "write"}});
+    });
+    const as = (uid: string, email?: string) => testEnv.authenticatedContext(uid, email ? {email} : {}).firestore();
+    await assertSucceeds(as("store-owner").doc("supportSignals/chat-1").get());
+    await assertSucceeds(as("store-owner").doc("supportSignals/older-chat").get());
+    await assertSucceeds(as("support-admin", "support@lia.test").doc("supportSignals/chat-1").get());
+    await assertSucceeds(as("master-admin", "master@lia.test").doc("supportSignals/chat-1").get());
+    await assertFails(as("other-store-owner").doc("supportSignals/chat-1").get());
+    await assertFails(as("orders-admin", "orders@lia.test").doc("supportSignals/chat-1").get());
+    await assertFails(testEnv.unauthenticatedContext().firestore().doc("supportSignals/chat-1").get());
+    await assertFails(as("store-owner").doc("supportSignals/chat-1").set({ownerId: "store-owner"}));
+    await assertFails(as("store-owner").doc("accountSupportRequests/chat-1").get());
+    await assertFails(as("store-owner").doc("accountSupportRequests/chat-1/messages/one").get());
+  });
+
   it("lets customers read their own profile but not another customer's profile", async () => {
     const db = testEnv.authenticatedContext("customer-1").firestore();
     await assertSucceeds(db.doc("users/customer-1").get());

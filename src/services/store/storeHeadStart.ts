@@ -43,7 +43,7 @@ const NEXT_ON_PAGE: Record<string, string[]> = {
   "dashboard": ["updateOrderStatus"],
   "store-orders": ["updateOrderStatus", "completeCustomerPickup"],
   "products": ["getOwnedStoreProductImages"],
-  "settings": ["getStoreStaffUsers", "getStoreStripeAccountStatus"],
+  "settings": ["getStoreStaffUsers", "getStoreStripeAccountStatus", "getAccountSupportConversations"],
 };
 
 /** Runs on every page someone opens. Everything in it happens at most once per 10 minutes. */

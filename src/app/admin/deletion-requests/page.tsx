@@ -1,6 +1,6 @@
-import {Suspense} from "react";
-import {AdminDeletionsView} from "@/components/admin/deletions/AdminDeletionsView";
+import {redirect} from "next/navigation";
 
-export default function AdminDeletionRequestsPage() {
-  return <Suspense><AdminDeletionsView /></Suspense>;
+/** Now part of Requests. Emails and saved notifications still lead here. */
+export default function OldDeletionRequestsPage() {
+  redirect("/requests?type=deletion");
 }

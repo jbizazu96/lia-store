@@ -121,23 +121,6 @@ export type AdminAccountDeletionStatus =
   | "failed"
   | "completed";
 
-export interface AdminAccountDeletionRequestListItem {
-  id: string;
-  ownerType: "customer" | "store" | "driver";
-  status: AdminAccountDeletionStatus;
-  reasonCode: string;
-  requestedAt: string | null;
-  scheduledDeletionAt: string | null;
-}
-
-export interface AdminAccountDeletionRequestCounts {
-  pending_review: number;
-  more_information_required: number;
-  approved: number;
-  rejected: number;
-  failed: number;
-}
-
 export interface AdminAccountDeletionRequestDetail {
   id: string;
   ownerType: "customer" | "store" | "driver";
@@ -372,14 +355,22 @@ export interface AdminAuditLog {
 |
 */
 
-export interface AdminRefundClaimListItem {
+export type AdminRequestType = "support" | "refund" | "deletion";
+
+/** One row of the Requests page. */
+export interface AdminRequestListItem {
+  type: AdminRequestType;
   id: string;
-  orderNumber: string;
-  customerName: string;
-  reason: string;
   status: string;
-  createdAt: string | null;
-  refundId: string | null;
+  /** Since when it waits for LIA, or when it was asked once it is answered. */
+  date: string | null;
+  reason: string;
+  ownerType: string;
+  /** Empty when the account is gone. */
+  name: string;
+  message: string;
+  orderNumber: string;
+  handledBy: string;
 }
 
 export interface AdminRefundClaimDetail {

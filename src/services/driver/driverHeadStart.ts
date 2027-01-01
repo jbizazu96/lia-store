@@ -36,6 +36,7 @@ export function startDriverPage(pathname: string): void {
 const NEXT_ON_PAGE: Record<string, string[]> = {
   "/settings": ["getDriverStripeAccountStatus", "prepareDriverImageUpload"],
   "/settings/bank": ["getDriverStripeAccountStatus"],
+  "/settings/help": ["getAccountSupportConversations"],
   "/settings/details": ["prepareDriverImageUpload"],
   "/documents": ["prepareDriverImageUpload"],
   "/onboarding/agreement": ["getDriverStripeAccountStatus"],
