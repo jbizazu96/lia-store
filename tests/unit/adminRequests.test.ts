@@ -2,15 +2,17 @@ import {describe, expect, it} from "vitest";
 import type {AdminRequestListItem} from "@/types/adminWorkspace";
 import {nextRequest, requestAddress, requestName, requestsAddress, requestStatus, requestsView, requestWish} from "@/utils/adminRequests";
 
-const request = (changes: Partial<AdminRequestListItem>): AdminRequestListItem => ({type: "support", id: "q1", status: "open", date: null, reason: "payments", ownerType: "store", name: "Sample Market", message: "Where is my money?", orderNumber: "", handledBy: "", ...changes});
+const request = (changes: Partial<AdminRequestListItem>): AdminRequestListItem => ({type: "support", id: "q1", status: "open", date: null, reason: "payments", ownerType: "store", name: "Sample Market", message: "Where is my money?", orderNumber: "", handledBy: "", number: null, ...changes});
 
 describe("requests", () => {
   it("keeps the filters in the address, and ignores unknown ones", () => {
     const view = requestsView(new URLSearchParams("type=refund&view=answered"));
-    expect(view).toEqual({type: "refund", answered: true});
+    expect(view).toEqual({type: "refund", view: "answered"});
     expect(requestsView(new URLSearchParams(requestsAddress(view).split("?")[1]))).toEqual(view);
     expect(requestsAddress(requestsView(new URLSearchParams("type=other&view=x")))).toBe("/requests");
     expect(requestAddress({type: "refund", id: "r1"}, view)).toBe("/requests/refund/r1?view=answered&type=refund");
+    /* The history holds only support. */
+    expect(requestsAddress(requestsView(new URLSearchParams("view=history&type=refund")))).toBe("/requests?view=history");
   });
 
   it("says who asks for what", () => {

@@ -2,8 +2,9 @@
 
 import {useState, type FormEvent, type ReactNode} from "react";
 import {Eye, EyeOff, LoaderCircle} from "lucide-react";
+import {AdminFormCard} from "@/components/admin/AdminFormCard";
 import {AccessPicker} from "@/components/admin/team/AccessPicker";
-import {FieldError, focusRing, FormCard, FormField, inputClass} from "@/components/store/StoreFormFields";
+import {FieldError, focusRing, FormField, inputClass} from "@/components/store/StoreFormFields";
 import {useUnsavedChanges} from "@/hooks/useUnsavedChanges";
 import type {AdminPermissions} from "@/types/adminAccess";
 import {accessSummary, adminPasswordProblem, makeAdminPassword, samePermissions} from "@/utils/adminTeam";
@@ -74,11 +75,11 @@ export function TeamMemberForm({initial, isNew, onSave, side}: TeamMemberFormPro
   };
 
   return (
-    <div className={side ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]" : ""}>
+    <div className={side ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]" : ""}>
       {side && <div className="lg:sticky lg:top-20 lg:order-last">{side}</div>}
       <form noValidate autoComplete="off" onSubmit={(event) => void submit(event)} className="min-w-0 space-y-5">
         <fieldset disabled={saving} className="min-w-0 space-y-5">
-          <FormCard title={isNew ? "Who are you adding?" : "Details"}>
+          <AdminFormCard title={isNew ? "Who are you adding?" : "Details"}>
             <FormField id="team-name" label="Name" error={errors.name}>
               {(control) => <input {...control} value={name} maxLength={100} autoComplete="off" onChange={(event) => { setName(event.target.value); setErrors({...errors, name: undefined}); }} className={inputClass} />}
             </FormField>
@@ -102,10 +103,10 @@ export function TeamMemberForm({initial, isNew, onSave, side}: TeamMemberFormPro
                 </div>
               </>
             )}
-          </FormCard>
+          </AdminFormCard>
 
-          <section id="team-access" tabIndex={-1} aria-labelledby="team-access-heading" className="rounded-2xl border border-slate-200/80 bg-white p-5 outline-none sm:p-6">
-            <h3 id="team-access-heading" className="text-base font-semibold text-slate-900">What they can open</h3>
+          <section id="team-access" tabIndex={-1} aria-labelledby="team-access-heading" className="rounded-3xl border border-slate-200/80 bg-white p-5 outline-none sm:p-6">
+            <h2 id="team-access-heading" className="text-lg font-semibold text-slate-900">What they can open</h2>
             <p className="mt-1 text-sm text-slate-500">View lets them look. Edit also lets them make changes. Every admin can open Notifications, and only the master admin can open Admin users.</p>
             {errors.access && <FieldError id="team-access-message">{errors.access}</FieldError>}
             <div className="mt-5"><AccessPicker value={permissions} onChange={(next) => { setPermissions(next); setErrors({...errors, access: undefined}); }} /></div>

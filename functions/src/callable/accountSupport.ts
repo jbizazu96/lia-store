@@ -1,32 +1,35 @@
 import * as admin from "firebase-admin";
-import {FieldValue, Timestamp, getFirestore} from "firebase-admin/firestore";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {requireAdminPermission} from "../admin/adminAuthorizationService";
 import {writeAdminAuditLog} from "../admin/adminAuditLogService";
 import {cursorDocument, listRows} from "../admin/adminLists";
 import {enforceCallableAbuseProtection} from "../security/callableAbuseProtection";
 import {notifyActiveAdministrators} from "../admin/adminNotificationService";
-import {queueAdminActionEmail} from "../email/emailEventService";
 import {notificationService} from "../services/notificationService";
 import {enqueueEmail} from "../email/emailQueueService";
-import {driverAccountActivityEmail, supportReplyEmail} from "../email/emailTemplates";
+import {supportChannel, supportNumber, supportNumbers, takeSupportNumbers} from "../common/supportRequests";
+import {supportReplyEmail} from "../email/emailTemplates";
 
 if (admin.apps.length === 0) admin.initializeApp();
 const db = getFirestore("default");
 const reasons = new Set(["account", "orders", "payments", "delivery", "technical", "other"]);
 /** A conversation waits for LIA in these, and "updatedAt" is since when. */
 export const WAITING_SUPPORT = ["open", "in_review"];
-/* Several answers in a row send one email; the others are in the chat and the notifications. */
-const EMAIL_AGAIN_MS = 15 * 60_000;
 const MESSAGES_SHOWN = 200;
 type Data = Record<string, unknown>;
 const record = (value: unknown): Data => value && typeof value === "object" && !Array.isArray(value) ? value as Data : {};
 const text = (value: unknown): string => typeof value === "string" ? value.trim() : "";
 const timestamp = (value: unknown): string | null => value && typeof value === "object" && "toDate" in value && typeof value.toDate === "function" ? value.toDate().toISOString() : null;
 
-/** Stores and drivers chat on their own site. Everyone else gets the answers by email. */
-const canChat = (ownerType: string): boolean => ownerType === "store" || ownerType === "driver";
-const supportPage = (ownerType: string): string => ownerType === "driver" ? "/driver/settings/help" : "/store/settings?section=support";
+/** Where someone reads the answers on their own site or in the app. Website visitors have no such page. */
+function supportPage(ownerType: string, requestId: string): string | null {
+  const chat = `chat=${encodeURIComponent(requestId)}`;
+  if (ownerType === "driver") return `/driver/settings/help?${chat}`;
+  if (ownerType === "store") return `/store/settings?section=support&${chat}`;
+  return ownerType === "customer" ? `/contact-support?${chat}` : null;
+}
+const FINISHED = "This chat is finished. Start a new one if you still need help.";
 const conversationId = (value: unknown): string => {
   const id = text(value);
   if (!id || id.includes("/")) throw new HttpsError("invalid-argument", "Support request is required.");
@@ -42,18 +45,27 @@ function signalMessage(batch: FirebaseFirestore.WriteBatch | FirebaseFirestore.T
   (batch as FirebaseFirestore.WriteBatch).set(db.collection("supportSignals").doc(requestId), {ownerId, messageAt: FieldValue.serverTimestamp()}, {merge: true});
 }
 
+/* Tells it that LIA finished the chat, or opened it again. */
+function signalChange(transaction: FirebaseFirestore.Transaction, requestId: string, ownerId: string): void {
+  transaction.set(db.collection("supportSignals").doc(requestId), {ownerId, changedAt: FieldValue.serverTimestamp()}, {merge: true});
+}
+
 function mapRequest(id: string, data: Data) {
   const response = record(data.adminResponse);
   const assigned = record(data.assignedTo);
-  return {id, ownerId: text(data.ownerId), ownerType: text(data.ownerType), ownerName: text(data.ownerName), ownerEmail: text(data.ownerEmail), reason: text(data.reason), message: text(data.message), status: text(data.status) || "open", createdAt: timestamp(data.createdAt), updatedAt: timestamp(data.updatedAt), assignedTo: text(assigned.uid) ? {uid: text(assigned.uid), name: text(assigned.name), email: text(assigned.email)} : null, adminResponse: text(response.message) ? {message: text(response.message), respondedAt: timestamp(response.respondedAt)} : null};
+  return {id, number: supportNumber(data), channel: supportChannel(data), ownerId: text(data.ownerId), ownerType: text(data.ownerType), ownerName: text(data.ownerName), ownerEmail: text(data.ownerEmail), reason: text(data.reason), message: text(data.message), status: text(data.status) || "open", createdAt: timestamp(data.createdAt), updatedAt: timestamp(data.updatedAt), assignedTo: text(assigned.uid) ? {uid: text(assigned.uid), name: text(assigned.name), email: text(assigned.email)} : null, adminResponse: text(response.message) ? {message: text(response.message), respondedAt: timestamp(response.respondedAt)} : null};
 }
 
-async function createRequestWithInitialMessage(reference: FirebaseFirestore.DocumentReference, data: Data): Promise<void> {
-  const messageReference = reference.collection("messages").doc(); const batch = db.batch();
-  batch.create(reference, {...data, lastMessage: lastMessage("owner", text(data.message))});
-  if (canChat(text(data.ownerType))) signalMessage(batch, reference.id, text(data.ownerId));
-  batch.create(messageReference, {visibility: "customer", senderType: data.ownerType === "public" ? "public" : "account", senderId: data.ownerId || null, senderName: data.ownerName, message: data.message, createdAt: FieldValue.serverTimestamp()});
-  await batch.commit();
+async function createRequestWithInitialMessage(data: Data): Promise<{requestId: string; number: number}> {
+  const reference = db.collection("accountSupportRequests").doc();
+  const number = await db.runTransaction(async (transaction) => {
+    const next = await takeSupportNumbers(db, transaction, 1);
+    transaction.create(reference, {...data, number: next, status: "open", lastMessage: lastMessage("owner", text(data.message)), createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
+    if (data.channel === "chat") signalMessage(transaction, reference.id, text(data.ownerId));
+    transaction.create(reference.collection("messages").doc(), {visibility: "customer", senderType: data.ownerType === "public" ? "public" : "account", senderId: data.ownerId || null, senderName: data.ownerName, message: data.message, createdAt: FieldValue.serverTimestamp()});
+    return next;
+  });
+  return {requestId: reference.id, number};
 }
 
 async function account(uid: string): Promise<{ownerType: "store" | "driver" | "customer"; ownerName: string; ownerEmail: string}> {
@@ -82,9 +94,10 @@ export const createAccountSupportRequest = onCall({region: "us-central1"}, async
   if (!reasons.has(reason)) throw new HttpsError("invalid-argument", "Choose a valid support reason.");
   if (message.length < 10 || message.length > 2_000) throw new HttpsError("invalid-argument", "Describe the issue using 10 to 2,000 characters.");
   const owner = await account(request.auth.uid);
-  const reference = db.collection("accountSupportRequests").doc();
-  await createRequestWithInitialMessage(reference, {...owner, ownerId: request.auth.uid, reason, message, status: "open", createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
-  return {success: true, requestId: reference.id};
+  /* The app from before people could choose sends no channel. */
+  const channel = supportChannel({channel: input.channel, ownerType: owner.ownerType});
+  if (channel === "email" && !owner.ownerEmail) throw new HttpsError("failed-precondition", "Your account has no email address. Choose chat.");
+  return {success: true, ...await createRequestWithInitialMessage({...owner, ownerId: request.auth.uid, channel, reason, message})};
 });
 
 export const createPublicSupportRequest = onCall({region: "us-central1"}, async (request) => {
@@ -99,16 +112,14 @@ export const createPublicSupportRequest = onCall({region: "us-central1"}, async 
   if (!reasons.has(reason)) throw new HttpsError("invalid-argument", "Choose a valid question type.");
   if (message.length < 10 || message.length > 2_000) throw new HttpsError("invalid-argument", "Write your question using 10 to 2,000 characters.");
   await enforceCallableAbuseProtection({operation: "public-support-create", uid: email, appCheckVerified: Boolean(request.app), maximumRequests: 3, windowSeconds: 3600});
-  const reference = db.collection("accountSupportRequests").doc();
-  await createRequestWithInitialMessage(reference, {ownerId: "", ownerType: "public", ownerName: name, ownerEmail: email, reason, message, source: "public_website", status: "open", createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
-  return {success: true, requestId: reference.id};
+  return {success: true, ...await createRequestWithInitialMessage({ownerId: "", ownerType: "public", ownerName: name, ownerEmail: email, channel: "email", reason, message, source: "public_website"})};
 });
 
 /* The owner's side never shows private notes, or which administrator answered. */
 function ownerConversation(id: string, data: Data) {
   const last = record(data.lastMessage);
   return {
-    id, reason: text(data.reason), closed: text(data.status) === "resolved", createdAt: timestamp(data.createdAt), updatedAt: timestamp(data.updatedAt),
+    id, number: supportNumber(data), channel: supportChannel(data), reason: text(data.reason), closed: text(data.status) === "resolved", createdAt: timestamp(data.createdAt), updatedAt: timestamp(data.updatedAt),
     lastMessage: {fromLia: last.from === "lia", text: text(last.text) || text(data.message).slice(0, 200)},
   };
 }
@@ -118,7 +129,8 @@ async function ownConversation(uid: string, requestId: string) {
   const snapshot = await reference.get();
   /* The same answer for someone else's conversation as for one that doesn't exist. */
   if (!snapshot.exists || text(snapshot.data()?.ownerId) !== uid) throw new HttpsError("not-found", "This conversation was not found.");
-  return {reference, data: snapshot.data() ?? {}};
+  const data: Data = {...snapshot.data(), number: (await supportNumbers(db, [snapshot])).get(requestId)};
+  return {reference, data};
 }
 
 /** The newest messages, oldest first. */
@@ -127,14 +139,21 @@ async function newestMessages(reference: FirebaseFirestore.DocumentReference) {
   return messages.docs.reverse();
 }
 
+/* "open" and "history" are what LIA didn't finish and what it did. Without a view it is all of them. */
+const OWN_VIEWS = new Map([["open", ["open", "in_review", "responded"]], ["history", ["resolved"]]]);
+
 export const getAccountSupportConversations = onCall({region: "us-central1"}, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to see your messages.");
+  const input = record(request.data);
   const all = db.collection("accountSupportRequests");
+  const own = all.where("ownerId", "==", request.auth.uid);
+  const statuses = OWN_VIEWS.get(text(input.view));
   const {documents, nextCursor} = await listRows(
-    all.where("ownerId", "==", request.auth.uid).orderBy("createdAt", "desc"),
-    await cursorDocument(all, record(request.data).cursor),
+    (statuses ? own.where("status", "in", statuses) : own).orderBy("createdAt", "desc"),
+    await cursorDocument(all, input.cursor),
   );
-  return {conversations: documents.map((document) => ownerConversation(document.id, document.data())), nextCursor};
+  const numbers = await supportNumbers(db, documents);
+  return {conversations: documents.map((document) => ownerConversation(document.id, {...document.data(), number: numbers.get(document.id)})), nextCursor};
 });
 
 export const getAccountSupportConversation = onCall({region: "us-central1"}, async (request) => {
@@ -145,7 +164,7 @@ export const getAccountSupportConversation = onCall({region: "us-central1"}, asy
   const messages = documents.map((document) => ({id: document.id, fromLia: document.get("senderType") === "admin", message: text(document.get("message")), createdAt: timestamp(document.get("createdAt"))}));
   if (messages.length === 0 && text(data.message)) messages.push({id: "initial-legacy-message", fromLia: false, message: text(data.message), createdAt: timestamp(data.createdAt)});
   /* LIA sees "Seen" under its last message. */
-  if (messages.at(-1)?.fromLia) await db.collection("supportSignals").doc(requestId).set({ownerId: request.auth.uid, ownerSeenAt: FieldValue.serverTimestamp()}, {merge: true});
+  if (messages.at(-1)?.fromLia && supportChannel(data) === "chat") await db.collection("supportSignals").doc(requestId).set({ownerId: request.auth.uid, ownerSeenAt: FieldValue.serverTimestamp()}, {merge: true});
   return {conversation: ownerConversation(requestId, data), messages};
 });
 
@@ -155,12 +174,13 @@ export const sendAccountSupportMessage = onCall({region: "us-central1"}, async (
   const input = record(request.data); const requestId = conversationId(input.requestId); const message = text(input.message);
   if (!message || message.length > 2_000) throw new HttpsError("invalid-argument", "Write a message of up to 2,000 characters.");
   await enforceCallableAbuseProtection({operation: "account-support-message", uid, appCheckVerified: Boolean(request.app), maximumRequests: 60, windowSeconds: 3600});
-  const {reference} = await ownConversation(uid, requestId);
+  const {reference, data} = await ownConversation(uid, requestId);
+  if (supportChannel(data) !== "chat") throw new HttpsError("failed-precondition", "LIA answers this question by email. Reply to that email to add something.");
   const owner = await account(uid);
-  if (!canChat(owner.ownerType)) throw new HttpsError("permission-denied", "This account gets its answers by email.");
   const messageReference = reference.collection("messages").doc();
   const startsWaiting = await db.runTransaction(async (transaction) => {
     const current = (await transaction.get(reference)).data() ?? {};
+    if (text(current.status) === "resolved") throw new HttpsError("failed-precondition", FINISHED);
     const waits = WAITING_SUPPORT.includes(text(current.status));
     /* While it waits already, "updatedAt" keeps the time of the first message without an answer. */
     transaction.update(reference, {
@@ -173,42 +193,27 @@ export const sendAccountSupportMessage = onCall({region: "us-central1"}, async (
   });
   /* Administrators hear about the first message after their answer, not about every line. */
   if (startsWaiting) {
-    const title = `${owner.ownerName} wrote back`;
-    const path = `/admin/requests/support/${encodeURIComponent(requestId)}`;
-    const dedupeKey = `account-support-${requestId}-${messageReference.id}`;
-    const told = await Promise.allSettled([
-      notifyActiveAdministrators({title, body: message.slice(0, 300), type: "account", deepLink: path, subject: {type: "account-support", id: requestId}, dedupeKey}),
-      queueAdminActionEmail({dedupeKey: `admin-${dedupeKey}`, category: "admin_support", title, summary: message, path}),
-    ]);
-    /* The message is saved, so it must not look failed. */
-    told.forEach((result) => { if (result.status === "rejected") console.error("Administrators were not told about a support message.", {requestId, error: result.reason}); });
+    /* The message is saved, so it must not look failed. A chat never sends emails. */
+    try {
+      await notifyActiveAdministrators({
+        title: `${owner.ownerName} wrote back in chat #${data.number}`, body: message.slice(0, 300), type: "account",
+        deepLink: `/admin/requests/support/${encodeURIComponent(requestId)}`, subject: {type: "account-support", id: requestId}, dedupeKey: `account-support-${requestId}-${messageReference.id}`,
+      });
+    } catch (error) { console.error("Administrators were not told about a support message.", {requestId, error}); }
   }
   return {success: true, messageId: messageReference.id};
 });
 
-export const getAdminAccountSupportRequests = onCall({region: "us-central1"}, async (request) => {
-  await requireAdminPermission(request, "support");
-  const input = record(request.data); const requestedStatus = text(input.status) || "all";
-  const all = db.collection("accountSupportRequests");
-  const {documents, nextCursor} = await listRows(
-    (requestedStatus === "all" ? all : all.where("status", "==", requestedStatus)).orderBy("createdAt", "desc"),
-    await cursorDocument(all, input.cursor),
-  );
-  return {requests: documents.map((document) => mapRequest(document.id, document.data())), nextCursor};
-});
-
-/* Website visitors have no LIA account, and notifications shorten the reply, so everyone also gets it in full by email. */
+/** The full answer, for who chose email. */
 async function emailReply(requestId: string, messageId: string, data: Data, message: string): Promise<boolean> {
-  const ownerType = text(data.ownerType); const ownerId = text(data.ownerId);
-  const delivery = {dedupeKey: `support-response:${requestId}:${messageId}`, to: text(data.ownerEmail)};
+  const ownerType = text(data.ownerType);
   try {
-    if (ownerType === "driver") {
-      const template = driverAccountActivityEmail({driverName: text(data.ownerName) || "Driver", title: "LIA Support replied", summary: message, badge: "LIA SUPPORT", actionLabel: "Answer LIA", url: `https://www.liamarketplace.com${supportPage(ownerType)}`});
-      return await enqueueEmail({...delivery, category: "driver_support", ...template, tags: {driver_id: ownerId, support_request_id: requestId}});
-    }
-    const byEmail = !canChat(ownerType);
-    const template = supportReplyEmail({name: text(data.ownerName), reply: message, question: text(data.message), ...(byEmail ? {} : {action: {label: "Answer LIA", url: `https://www.liamarketplace.com${supportPage(ownerType)}`}})});
-    return await enqueueEmail({...delivery, category: byEmail ? "public_support" : "store_support", ...template, tags: {support_request_id: requestId}});
+    return await enqueueEmail({
+      dedupeKey: `support-response:${requestId}:${messageId}`, to: text(data.ownerEmail),
+      category: ownerType === "driver" ? "driver_support" : ownerType === "store" ? "store_support" : "public_support",
+      ...supportReplyEmail({name: text(data.ownerName), reply: message, question: text(data.message), number: supportNumber(data)}),
+      tags: {support_request_id: requestId},
+    });
   } catch (error) {
     /* The reply is already saved, so report the missing email instead of failing the whole reply. */
     console.error("Support response email could not be queued.", {requestId, error});
@@ -220,22 +225,22 @@ export const respondAdminAccountSupportRequest = onCall({region: "us-central1"},
   const administrator = await requireAdminPermission(request, "support", "write");
   const input = record(request.data); const requestId = conversationId(input.requestId); const message = text(input.message); const status = text(input.status) || "responded";
   if (!message || message.length > 2_000) throw new HttpsError("invalid-argument", "Write an answer of up to 2,000 characters.");
-  if (!["in_review", "responded", "resolved"].includes(status)) throw new HttpsError("invalid-argument", "Choose a valid support status.");
+  if (!["in_review", "responded"].includes(status)) throw new HttpsError("invalid-argument", "Choose a valid support status.");
   const reference = db.collection("accountSupportRequests").doc(requestId); const snapshot = await reference.get();
   if (!snapshot.exists) throw new HttpsError("not-found", "The support request was not found.");
   const data = snapshot.data() ?? {}; const ownerId = text(data.ownerId); const ownerType = text(data.ownerType);
-  const emailedAt = data.emailedAt instanceof Timestamp ? data.emailedAt.toMillis() : 0;
-  const needsEmail = !canChat(ownerType) || Date.now() - emailedAt > EMAIL_AGAIN_MS;
+  if (text(data.status) === "resolved") throw new HttpsError("failed-precondition", "This conversation is done. Open it again first.");
+  const byEmail = supportChannel(data) === "email";
   const messageReference = reference.collection("messages").doc(); const batch = db.batch();
   batch.update(reference, {
     status, lastMessage: lastMessage("lia", message), adminResponse: {message, respondedAt: FieldValue.serverTimestamp(), responderId: administrator.uid},
-    updatedAt: FieldValue.serverTimestamp(), ...(needsEmail ? {emailedAt: FieldValue.serverTimestamp()} : {}),
+    updatedAt: FieldValue.serverTimestamp(),
   });
   batch.create(messageReference, {visibility: "customer", senderType: "admin", senderId: administrator.uid, senderName: administrator.displayName || administrator.email, message, createdAt: FieldValue.serverTimestamp()});
-  if (canChat(ownerType)) signalMessage(batch, requestId, ownerId);
+  if (!byEmail) signalMessage(batch, requestId, ownerId);
   await batch.commit();
   if (ownerId) {
-    const page = canChat(ownerType) ? supportPage(ownerType) : null;
+    const page = supportPage(ownerType, requestId);
     /* Saved already, so nothing after this may make it look failed: someone would send it twice. */
     try {
       await db.collection("users").doc(ownerId).collection("notifications").doc(`account-support-${requestId}`).set({title: "LIA Support replied", body: message.slice(0, 300), type: "system", ...(page ? {deepLink: page} : {}), read: false, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()}, {merge: true});
@@ -243,12 +248,12 @@ export const respondAdminAccountSupportRequest = onCall({region: "us-central1"},
     } catch (error) { console.error("Support response notification failed.", {requestId, error}); }
   }
   /* False only when an email was needed and could not be sent. */
-  const emailed = needsEmail ? await emailReply(requestId, messageReference.id, data, message) : true;
+  const emailed = byEmail ? await emailReply(requestId, messageReference.id, data, message) : true;
   await writeAdminAuditLog(administrator, {action: "account_support_replied", targetType: "account_support_request", targetId: requestId, reason: message, details: {status, ownerId, emailed}});
   return {success: true, emailed, messageId: messageReference.id};
 });
 
-/** Ends a conversation without a message, or opens it again. When they write again, it opens by itself. */
+/** Ends a conversation, which moves it to the support history, or opens it again. Only an administrator opens it again. */
 export const setAdminAccountSupportStatus = onCall({region: "us-central1"}, async (request) => {
   const administrator = await requireAdminPermission(request, "support", "write");
   const input = record(request.data); const requestId = conversationId(input.requestId); const done = input.done === true;
@@ -258,6 +263,7 @@ export const setAdminAccountSupportStatus = onCall({region: "us-central1"}, asyn
     if (!snapshot.exists) throw new HttpsError("not-found", "The support request was not found.");
     const assigned = text(record(snapshot.get("assignedTo")).uid);
     transaction.update(reference, {status: done ? "resolved" : assigned ? "in_review" : "open", updatedAt: FieldValue.serverTimestamp()});
+    if (supportChannel(snapshot.data() ?? {}) === "chat") signalChange(transaction, requestId, text(snapshot.get("ownerId")));
   });
   await writeAdminAuditLog(administrator, {action: done ? "support_request_closed" : "support_request_reopened", targetType: "account_support_request", targetId: requestId});
   return {success: true};
@@ -268,7 +274,7 @@ export const getAdminAccountSupportConversation = onCall({region: "us-central1"}
   if (!requestId || requestId.includes("/")) throw new HttpsError("invalid-argument", "Support request is required.");
   const reference = db.collection("accountSupportRequests").doc(requestId); const [snapshot, messages] = await Promise.all([reference.get(), newestMessages(reference)]);
   if (!snapshot.exists) throw new HttpsError("not-found", "The support request was not found.");
-  const requestData = snapshot.data() ?? {};
+  const requestData: Data = {...snapshot.data(), number: (await supportNumbers(db, [snapshot])).get(requestId)};
   const conversation = messages.map((document) => ({id: document.id, visibility: text(document.data().visibility), senderType: text(document.data().senderType), senderName: text(document.data().senderName), message: text(document.data().message), createdAt: timestamp(document.data().createdAt)}));
   if (conversation.length === 0 && text(requestData.message)) conversation.push({id: "initial-legacy-message", visibility: "customer", senderType: text(requestData.ownerType), senderName: text(requestData.ownerName), message: text(requestData.message), createdAt: timestamp(requestData.createdAt)});
   return {request: mapRequest(snapshot.id, requestData), messages: conversation};

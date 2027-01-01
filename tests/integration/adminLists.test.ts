@@ -40,6 +40,9 @@ beforeAll(async () => {
     await import("../../functions/src/callable/adminAuditLogs"),
   ]) Object.assign(calls, callables);
 
+  /* Other tests may run first, and these count everything there is. */
+  for (const collection of await db.listCollections()) await db.recursiveDelete(collection);
+
   const batch = db.batch();
   const put = (path: string, data: Record<string, unknown>) => batch.set(db.doc(path), data);
   put("admins/lists-admin", {email: "lists@example.com", role: "master_admin", isActive: true, permissions: {}});

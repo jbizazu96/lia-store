@@ -3,20 +3,21 @@
 import {useRef, useState, type ReactNode} from "react";
 import Link from "next/link";
 import {ListTree, Plus, SearchX} from "lucide-react";
-import {Badge, CatalogHelp, EmptyList, KIND_BADGE, primaryButton, SearchBox} from "@/components/admin/catalog/CatalogParts";
+import {Badge, CatalogHelp, EmptyList, KIND_BADGE, primaryButton, SearchBox, secondaryButton} from "@/components/admin/catalog/CatalogParts";
 import {CategoryTile} from "@/components/admin/catalog/CategoryTile";
 import {OrangeTop} from "@/components/admin/OrangeTop";
 import {LoadFailed, requestCardClass} from "@/components/admin/requests/RequestParts";
 import {focusRing} from "@/components/store/StoreFormFields";
 import {StorePagination} from "@/components/store/StorePagination";
 import {FilterTabs} from "@/components/workspace/FilterTabs";
+import {CATEGORY_IDEAS} from "@/config/categoryIdeas";
 import {categoryStoreKinds, STORE_KINDS, type StoreKind} from "@/config/storeKinds";
 import {useSuccessToast} from "@/context/SuccessToastContext";
 import {useApplicationReview} from "@/hooks/useApplicationReview";
 import {getAdminCatalog, lastAdminCatalog} from "@/services/admin/adminCatalogService";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import type {AdminCategory} from "@/types/adminCatalog";
-import {categoryTaxSummary, matchesText} from "@/utils/adminCatalog";
+import {categoryTaxSummary, matchesText, missingIdeas} from "@/utils/adminCatalog";
 import {listPage} from "@/utils/listPage";
 
 const PAGE_SIZE = 15;
@@ -47,6 +48,7 @@ export function CategoriesTab({writable, children}: {writable: boolean; /** The 
   const topRef = useRef<HTMLDivElement>(null);
 
   const all = catalog?.categories ?? [];
+  const missing = missingIdeas(CATEGORY_IDEAS, all).reduce((total, {ideas}) => total + ideas.length, 0);
   const taxOf = (category: AdminCategory) => categoryTaxSummary(category, catalog?.taxTypes ?? []);
   const toFix = all.filter((category) => !taxOf(category));
   const fixed = (category: AdminCategory) => taxOf(category) ? 1 : 0;
@@ -110,6 +112,15 @@ export function CategoriesTab({writable, children}: {writable: boolean; /** The 
               <StorePagination label="Category pages" page={current.page} pageSize={PAGE_SIZE} visibleCount={current.items.length} totalCount={shown.length} hasNext={current.hasNext} disabled={false} onPrevious={() => goToPage(current.page - 1)} onNext={() => goToPage(current.page + 1)} />
             )}
           </div>
+          {writable && missing > 0 && (
+            <section aria-labelledby="ready-heading" className={`flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6 ${requestCardClass}`}>
+              <div className="min-w-0">
+                <h2 id="ready-heading" className="text-lg font-semibold text-slate-900">{missing} ready {missing === 1 ? "category" : "categories"} to add</h2>
+                <p className="mt-0.5 text-sm text-slate-600">For groceries and restaurants, each with a picture. Pick the ones you want.</p>
+              </div>
+              <Link href={`${BASE}/ready_categories`} className={`${secondaryButton} shrink-0`}>See ready categories</Link>
+            </section>
+          )}
           {writable && <CatalogHelp id="missing-heading" title="Is a category missing?" text="LIA can look through every product and add any category it finds." button="Check products" busyButton="Checking…" busy={finding} disabled={busy !== ""} onClick={() => void findMissing()} />}
         </>
       )}

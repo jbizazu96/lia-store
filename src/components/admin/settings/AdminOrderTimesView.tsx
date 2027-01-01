@@ -1,11 +1,11 @@
 "use client";
 
-import {NumberSetting, SettingsCard, SettingsFormBody, SettingsPage, SwitchSetting} from "@/components/admin/settings/SettingsParts";
+import {MeaningCard, NumberSetting, SettingsCard, SettingsFormBody, SettingsPage, SwitchSetting} from "@/components/admin/settings/SettingsParts";
 import {useAdminAccess} from "@/context/AdminAccessContext";
 import {useSettingsForm, type SettingsValues} from "@/hooks/useSettingsForm";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import type {AdminOrderDeliveryPolicy} from "@/types/adminWorkspace";
-import type {NumberRule} from "@/utils/settingsNumbers";
+import {numberProblem, type NumberRule} from "@/utils/settingsNumbers";
 
 const RULES: Record<string, NumberRule> = {
   minutesPerMile: {label: "Driving time for each mile", kind: "minutes", min: 1, max: 60},
@@ -18,7 +18,7 @@ const RULES: Record<string, NumberRule> = {
   preparing: {label: "Being prepared", kind: "minutes", min: 5, max: 1440},
 };
 
-const load = async () => (await adminWorkspaceClientService.getOrderDeliveryPolicy()).policy;
+const load = async () => (await adminWorkspaceClientService.getOrderDeliveryPolicy.fresh()).policy;
 const toValues = (policy: AdminOrderDeliveryPolicy): SettingsValues => ({
   minutesPerMile: String(policy.minutesPerMile),
   preparation: String(policy.defaultPreparationMinutes),
@@ -38,11 +38,34 @@ const save = (values: SettingsValues) => adminWorkspaceClientService.saveOrderDe
   reminderIntervalsMinutes: {pending: Number(values.pending), accepted: Number(values.accepted), preparing: Number(values.preparing)},
 });
 
+const EXAMPLE_MILES = 5;
+const REMINDERS = [{key: "pending", text: "to accept the order"}, {key: "accepted", text: "to start on it"}, {key: "preparing", text: "to finish it"}];
+
+function TimesCard({values}: {values: SettingsValues}) {
+  const fine = (key: string) => !numberProblem(String(values[key] ?? ""), RULES[key]);
+  const minutes = (key: string) => Number(values[key]);
+  const ready = fine("preparation") && fine("minutesPerMile");
+  return (
+    <MeaningCard title={`An order ${EXAMPLE_MILES} miles away`}>
+      {ready ? (
+        <>
+          <p className="text-3xl font-bold tracking-tight text-slate-900">{minutes("preparation") + EXAMPLE_MILES * minutes("minutesPerMile")} minutes</p>
+          <p className="mt-1 text-sm text-slate-700">{minutes("preparation")} to prepare it, {EXAMPLE_MILES * minutes("minutesPerMile")} to drive.</p>
+        </>
+      ) : <p className="text-sm text-slate-700">Fill in both times to see the estimate.</p>}
+      <h3 className="mt-6 border-t border-slate-100 pt-5 text-sm font-semibold text-slate-900">LIA reminds the store</h3>
+      <ol className="mt-3 space-y-2.5 text-sm text-slate-700">
+        {REMINDERS.filter(({key}) => fine(key)).map(({key, text}) => <li key={key} className="flex gap-2.5"><span aria-hidden="true" className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-orange-600" /><span>{text}, after <strong className="font-semibold text-slate-900">{minutes(key)} minutes</strong></span></li>)}
+      </ol>
+    </MeaningCard>
+  );
+}
+
 export function AdminOrderTimesView() {
   const form = useSettingsForm({load, toValues, save, rules: RULES, writable: useAdminAccess().canWrite("settings")});
 
   return (
-    <SettingsPage title="Order times" note="Estimates customers see, scheduled orders, and reminders to stores">
+    <SettingsPage title="Order times" note="Estimates customers see, scheduled orders, and reminders to stores" aside={form.saved && <TimesCard values={form.values} />}>
       <SettingsFormBody form={form}>
         <SettingsCard title="Delivery estimate" note="Preparation time, plus driving time for the distance" columns>
           <NumberSetting form={form} name="preparation" />

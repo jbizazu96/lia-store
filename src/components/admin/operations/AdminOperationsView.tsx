@@ -2,7 +2,8 @@
 
 import {useCallback, useEffect, useMemo, useState} from "react";
 import Link from "next/link";
-import {AlertTriangle, Bug, CheckCircle, ChevronRight, CircleDollarSign, Headphones, ListChecks, RefreshCw, RotateCcw, ShieldAlert, ShoppingCart, Store, Truck, type LucideIcon} from "lucide-react";
+import {Bug, CheckCircle, ChevronRight, CircleDollarSign, Headphones, ListChecks, RefreshCw, RotateCcw, ShieldAlert, ShoppingCart, Store, Truck, type LucideIcon} from "lucide-react";
+import {OrangeTop} from "@/components/admin/OrangeTop";
 import {AppProblems} from "@/components/admin/operations/AppProblems";
 import {FailedJobs} from "@/components/admin/operations/FailedJobs";
 import {focusRing} from "@/components/store/StoreFormFields";
@@ -16,7 +17,7 @@ import {groupAppProblems} from "@/utils/systemProblems";
 
 /** The server sends at most this many app reports. */
 const REPORT_LIMIT = 20;
-const cardClass = "rounded-2xl border border-slate-200/80 bg-white";
+const cardClass = "rounded-3xl border border-slate-200/80 bg-white";
 const secondaryButton = `inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 disabled:opacity-50 ${focusRing}`;
 
 type Tone = "good" | "warning" | "bad";
@@ -36,10 +37,10 @@ const WAITING: Record<string, {label: string; icon: LucideIcon; permission: Admi
 function StatusTile({icon: Icon, label, value, note, tone}: {icon: LucideIcon; label: string; value: string; note: string; tone: Tone}) {
   return (
     <li className={`${cardClass} p-4 sm:p-5`}>
-      <span className={`flex h-10 w-10 items-center justify-center rounded-lg ${TONES[tone]}`}><Icon aria-hidden="true" className="h-5 w-5" /></span>
-      <p className="mt-3 text-sm text-slate-500">{label}</p>
+      <span className={`flex h-10 w-10 items-center justify-center rounded-full ${TONES[tone]}`}><Icon aria-hidden="true" className="h-5 w-5" /></span>
+      <p className="mt-3 text-sm text-slate-600">{label}</p>
       <p className="mt-0.5 text-lg font-bold tracking-tight text-slate-900 sm:text-xl">{value}</p>
-      <p className="mt-1 text-xs text-slate-500">{note}</p>
+      <p className="mt-1 text-sm text-slate-600">{note}</p>
     </li>
   );
 }
@@ -73,41 +74,30 @@ export function AdminOperationsView() {
   const problems = useMemo(() => groupAppProblems(data?.errors ?? []), [data]);
   const controls = data?.controls;
   const checkoutPaused = Boolean(controls?.checkoutPaused || controls?.maintenanceMode);
-  const paused = [
-    controls?.maintenanceMode ? "Maintenance mode is on, so customers can’t check out." : controls?.checkoutPaused && "Checkout is paused, so customers can’t place orders.",
-    controls?.transfersPaused && "Payouts to stores and drivers are paused.",
-  ].filter(Boolean);
   /* Failed tasks have their own card on this page. */
   const waiting = data?.actionQueue.filter(({type}) => type !== "failed") ?? [];
   const canOpenControls = can("settings");
+  const turnOn = canOpenControls ? {href: "/settings/operations", label: "Turn it back on"} : null;
+  const failedJobs = data?.health.failedJobs ?? 0;
+  const top = !data ? {title: "System status", text: "What is running, and what needs fixing"}
+    : checkoutPaused ? {title: "Checkout is paused", text: "Customers can’t order right now.", action: turnOn}
+    : controls?.transfersPaused ? {title: "Payouts are paused", text: "Stores and drivers wait for their money.", action: turnOn}
+    : failedJobs > 0 ? {title: `${failedJobs} ${failedJobs === 1 ? "task" : "tasks"} failed`, text: "LIA stopped trying. See why, and try again.", action: {href: "#failed-heading", label: "See what failed"}}
+    : problems.length > 0 ? {title: `${problems.length} app ${problems.length === 1 ? "problem" : "problems"}`, text: "Phones or browsers reported something that broke.", action: {href: "#problems-heading", label: "See the problems"}}
+    : {title: "Everything works", text: "Orders, payouts and emails are running."};
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">System status</h1>
-          <p className="mt-1 text-sm text-slate-500">What’s running, and what needs fixing</p>
-        </div>
-        <div className="flex gap-2">
-          {canOpenControls && <Link href="/settings/operations" className={secondaryButton}><ShieldAlert aria-hidden="true" className="h-4 w-4" /> Emergency controls</Link>}
-          <button data-admin-read-action type="button" disabled={loading} aria-label="Refresh" onClick={() => void load()} className={secondaryButton}>
-            <RefreshCw aria-hidden="true" className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> <span className="hidden sm:inline">Refresh</span>
-          </button>
-        </div>
-      </header>
+    <div className="mx-auto max-w-6xl space-y-5">
+      <OrangeTop label="System status" {...top} />
+      <div className="flex flex-wrap justify-end gap-3">
+        {canOpenControls && <Link href="/settings/operations" className={secondaryButton}><ShieldAlert aria-hidden="true" className="h-4 w-4" /> Emergency controls</Link>}
+        <button data-admin-read-action type="button" disabled={loading} onClick={() => void load()} className={secondaryButton}><RefreshCw aria-hidden="true" className={`h-4 w-4 ${loading ? "animate-spin motion-reduce:animate-none" : ""}`} /> Refresh</button>
+      </div>
 
       {failed && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
           <p className="text-sm font-medium text-red-800">{data ? "This page couldn’t refresh, so it may be out of date." : "This page didn’t load. Check your connection and try again."}</p>
           <button data-admin-read-action type="button" disabled={loading} onClick={() => void load()} className={secondaryButton}>Try again</button>
-        </div>
-      )}
-
-      {paused.length > 0 && (
-        <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
-          <AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0 text-red-700" />
-          <p className="min-w-0 flex-1 basis-60 text-sm font-medium text-red-900">{paused.join(" ")}</p>
-          {canOpenControls && <Link href="/settings/operations" className={secondaryButton}>Change this</Link>}
         </div>
       )}
 
@@ -120,14 +110,14 @@ export function AdminOperationsView() {
             <StatusTile icon={Bug} label="App problems" value={problems.length === 0 ? "None" : String(problems.length)} note={problems.length === 0 ? "In the last 30 days" : `From ${data.errors.length}${data.errors.length >= REPORT_LIMIT ? " or more" : ""} ${data.errors.length === 1 ? "report" : "reports"}`} tone={problems.length === 0 ? "good" : "warning"} />
           </ul>
 
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
             <div className="min-w-0 space-y-5">
               <FailedJobs jobs={data.failedJobs} writable={canWrite("operations")} onRetried={load} />
               <AppProblems problems={problems} />
             </div>
             <div className="min-w-0 space-y-5 max-lg:order-first">
               <section aria-labelledby="waiting-heading" className={`${cardClass} p-4 sm:p-5`}>
-                <h2 id="waiting-heading" className="text-base font-semibold text-slate-900">Waiting for you</h2>
+                <h2 id="waiting-heading" className="text-lg font-semibold text-slate-900">Waiting for you</h2>
                 {waiting.length === 0 ? (
                   <p className="mt-3 flex items-center gap-2 text-sm font-medium text-green-700"><CheckCircle aria-hidden="true" className="h-5 w-5" /> You’re all caught up</p>
                 ) : (

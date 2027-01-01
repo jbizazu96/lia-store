@@ -1,11 +1,14 @@
 "use client";
 
 import type {ReactNode} from "react";
-import Link from "next/link";
-import {ArrowLeft} from "lucide-react";
+import {Check, Minus} from "lucide-react";
+import {AdminFormCard} from "@/components/admin/AdminFormCard";
+import {BackLink} from "@/components/admin/BackLink";
+import {requestCardClass} from "@/components/admin/requests/RequestParts";
 import {SettingsSaveBar} from "@/components/store/settings/SettingsSaveBar";
-import {FormCard, FormField, focusRing, inputClass, SwitchField} from "@/components/store/StoreFormFields";
+import {FormField, focusRing, inputClass, SwitchField} from "@/components/store/StoreFormFields";
 import type {SettingsForm} from "@/hooks/useSettingsForm";
+import {formatCents} from "@/utils/adminPrices";
 import type {NumberRule} from "@/utils/settingsNumbers";
 
 export const SETTINGS_HREF = "/settings";
@@ -14,22 +17,75 @@ interface SettingsPageProps {
   title: string;
   note?: string;
   back?: {href: string; label: string};
+  /** What the settings mean, in a card beside them that stays in view. */
+  aside?: ReactNode;
   wide?: boolean;
   children: ReactNode;
 }
 
-export function SettingsPage({title, note, back = {href: SETTINGS_HREF, label: "Platform settings"}, wide = false, children}: SettingsPageProps) {
+export function SettingsPage({title, note, back = {href: SETTINGS_HREF, label: "Platform settings"}, aside, wide = false, children}: SettingsPageProps) {
   return (
-    <div className={`mx-auto space-y-5 ${wide ? "max-w-5xl" : "max-w-3xl"}`}>
-      <Link href={back.href} className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 ${focusRing}`}>
-        <ArrowLeft aria-hidden="true" className="h-4 w-4" /> {back.label}
-      </Link>
+    <div className={`mx-auto space-y-5 ${aside ? "max-w-6xl" : wide ? "max-w-5xl" : "max-w-3xl"}`}>
+      <BackLink {...back} />
       <header>
         <h1 className="break-words text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">{title}</h1>
-        {note && <p className="mt-1 text-sm text-slate-500">{note}</p>}
+        {note && <p className="mt-1 text-sm text-slate-600">{note}</p>}
       </header>
-      {children}
+      {aside ? (
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
+          <div className="min-w-0 lg:sticky lg:top-20 lg:order-last">{aside}</div>
+          <div className="min-w-0 space-y-5">{children}</div>
+        </div>
+      ) : children}
     </div>
+  );
+}
+
+/** The card beside a form. It follows what is typed, also before it is saved. */
+export function MeaningCard({title, note, children}: {title: string; note?: string; children: ReactNode}) {
+  return (
+    <section aria-labelledby="meaning-heading" className={`p-5 sm:p-6 ${requestCardClass}`}>
+      <h2 id="meaning-heading" className="text-lg font-semibold text-slate-900">{title}</h2>
+      {note && <p className="mt-0.5 text-sm text-slate-600">{note}</p>}
+      <div className="mt-5">{children}</div>
+    </section>
+  );
+}
+
+/** How an amount is shared between someone and LIA. Null while the number isn't right. */
+export function MoneySplit({totalCents, keptCents, who}: {totalCents: number; keptCents: number | null; who: string}) {
+  if (keptCents === null) return <p className="text-sm text-slate-700">Type a rate to see what each one gets.</p>;
+  const share = 100 - keptCents / totalCents * 100;
+  return (
+    <>
+      <div aria-hidden="true" className="flex h-5 gap-0.5 overflow-hidden rounded-full">
+        <span className="bg-orange-600 transition-[width] motion-reduce:transition-none" style={{width: `${share}%`}} />
+        <span className="flex-1 bg-slate-300" />
+      </div>
+      <dl className="mt-4 space-y-2.5">
+        {[{name: who, cents: totalCents - keptCents, color: "bg-orange-600"}, {name: "LIA", cents: keptCents, color: "bg-slate-300"}].map(({name, cents, color}) => (
+          <div key={name} className="flex items-center gap-2.5">
+            <span aria-hidden="true" className={`h-3 w-3 shrink-0 rounded-full ${color}`} />
+            <dt className="flex-1 text-sm text-slate-700">{name}</dt>
+            <dd className="text-lg font-bold tabular-nums text-slate-900">{formatCents(cents)}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}
+
+/** What someone needs, with what was turned off crossed out. */
+export function NeedList({needs}: {needs: {label: string; on: boolean}[]}) {
+  return (
+    <ul className="space-y-2.5">
+      {needs.map(({label, on}) => (
+        <li key={label} className={`flex items-start gap-2.5 text-sm ${on ? "font-medium text-slate-900" : "text-slate-500"}`}>
+          <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${on ? "bg-orange-600 text-white" : "bg-slate-200 text-slate-500"}`}>{on ? <Check className="h-3 w-3" strokeWidth={3.5} /> : <Minus className="h-3 w-3" strokeWidth={3} />}</span>
+          <span>{label}{!on && " (not asked)"}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -48,7 +104,7 @@ export function SettingsFormBody({form, children}: {form: SettingsForm; children
     <>
       {form.failed && <SettingsLoadProblem message={form.saved === null ? "These settings didn’t load. Check your connection and try again." : "This page couldn’t refresh, so it may be out of date."} onRetry={() => void form.reload()} />}
       {form.saved === null
-        ? !form.failed && <div role="status" aria-label="Loading settings" className="animate-pulse space-y-5"><div className="h-44 rounded-2xl bg-slate-200/50" /><div className="h-44 rounded-2xl bg-slate-200/50" /></div>
+        ? !form.failed && <div role="status" aria-label="Loading settings" className="animate-pulse space-y-5"><div className="h-44 rounded-3xl bg-slate-200/50" /><div className="h-44 rounded-3xl bg-slate-200/50" /></div>
         : (
           <form noValidate onSubmit={(event) => { event.preventDefault(); if (form.changed) void form.submit(); }} className="space-y-5">
             <fieldset disabled={!form.writable || form.saving} className="min-w-0 space-y-5">{children}</fieldset>
@@ -84,5 +140,5 @@ export function SwitchSetting({form, name, label, note}: {form: SettingsForm; na
 }
 
 export function SettingsCard({title, note, columns = false, children}: {title: string; note?: string; columns?: boolean; children: ReactNode}) {
-  return <FormCard title={title} description={note}>{columns ? <div className="grid items-start gap-x-4 gap-y-5 sm:grid-cols-2">{children}</div> : children}</FormCard>;
+  return <AdminFormCard title={title} description={note}>{columns ? <div className="grid items-start gap-x-4 gap-y-5 sm:grid-cols-2">{children}</div> : children}</AdminFormCard>;
 }

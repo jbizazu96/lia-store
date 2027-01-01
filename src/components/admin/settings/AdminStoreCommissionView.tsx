@@ -2,7 +2,7 @@
 
 import {useCallback, useRef, useState} from "react";
 import {LoaderCircle} from "lucide-react";
-import {NumberSetting, SettingsCard, SettingsFormBody, SettingsLoadProblem, SettingsPage} from "@/components/admin/settings/SettingsParts";
+import {MeaningCard, MoneySplit, NumberSetting, SettingsCard, SettingsFormBody, SettingsLoadProblem, SettingsPage} from "@/components/admin/settings/SettingsParts";
 import {StoreDialog} from "@/components/store/StoreDialog";
 import {FormField, focusRing, inputClass} from "@/components/store/StoreFormFields";
 import {StorePagination} from "@/components/store/StorePagination";
@@ -12,7 +12,6 @@ import {useListBatches} from "@/hooks/useListBatches";
 import {useSettingsForm, type SettingsValues} from "@/hooks/useSettingsForm";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import type {AdminCommissionSettings} from "@/types/adminWorkspace";
-import {formatCents} from "@/utils/adminPrices";
 import {listPage} from "@/utils/listPage";
 import {numberProblem, numberToText, textToNumber, type NumberRule} from "@/utils/settingsNumbers";
 
@@ -23,7 +22,7 @@ const RATE: NumberRule = {label: "LIA keeps", kind: "basisPoints", min: 0, max: 
 const RULES = {rate: RATE};
 const EXAMPLE_CENTS = 10_000;
 
-const load = () => adminWorkspaceClientService.getCommissionSettings();
+const load = () => adminWorkspaceClientService.getCommissionSettings.fresh();
 const toValues = (saved: AdminCommissionSettings): SettingsValues => ({rate: numberToText(saved.defaultStoreCommissionBasisPoints, RATE)});
 const save = (values: SettingsValues) => adminWorkspaceClientService.saveDefaultStoreCommission(textToNumber(String(values.rate), RATE));
 
@@ -97,20 +96,23 @@ export function AdminStoreCommissionView() {
   };
 
   return (
-    <SettingsPage title="Store commission" note="What LIA keeps from what a store sells. Payouts already made don’t change.">
+    <SettingsPage
+      title="Store commission"
+      note="What LIA keeps from what a store sells. Payouts already made don’t change."
+      aside={form.saved && <MeaningCard title="A customer buys $100" note="Of products, before tax and fees"><MoneySplit totalCents={EXAMPLE_CENTS} keptCents={kept} who="The store" /></MeaningCard>}
+    >
       <SettingsFormBody form={form}>
         <SettingsCard title="Standard rate" note="For every store without its own rate">
           <div className="sm:max-w-xs"><NumberSetting form={form} name="rate" /></div>
-          {kept !== null && <p className="rounded-xl bg-orange-50 px-4 py-3 text-sm text-slate-800">On $100 of products, the store gets <strong className="font-semibold">{formatCents(EXAMPLE_CENTS - kept)}</strong> and LIA keeps <strong className="font-semibold">{formatCents(kept)}</strong>.</p>}
         </SettingsCard>
       </SettingsFormBody>
 
       {form.saved && (
         <section ref={topRef} aria-labelledby="store-rates-heading" className="scroll-mt-20 space-y-3 pt-2 md:scroll-mt-20">
-          <h2 id="store-rates-heading" className="text-base font-semibold text-slate-900">Rate for each store</h2>
+          <h2 id="store-rates-heading" className="text-lg font-semibold text-slate-900">Rate for each store</h2>
           {failed && <SettingsLoadProblem message="The stores didn’t load. Check your connection and try again." onRetry={() => void (stores.length > 0 && hasMore ? loadMore() : reload())} />}
           {current.items.length > 0 ? (
-            <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200/80 bg-white">
+            <ul className="divide-y divide-slate-100 overflow-hidden rounded-3xl border border-slate-200/80 bg-white">
               {current.items.map((store) => (
                 <li key={store.id} className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
                   <span className="min-w-0 flex-1">
@@ -122,7 +124,7 @@ export function AdminStoreCommissionView() {
                 </li>
               ))}
             </ul>
-          ) : loading ? <div role="status" aria-label="Loading stores" className="h-40 animate-pulse rounded-2xl bg-slate-200/50" /> : !failed && <p className="rounded-2xl border border-slate-200/80 bg-white px-6 py-10 text-center text-sm text-slate-500">No stores yet.</p>}
+          ) : loading ? <div role="status" aria-label="Loading stores" className="h-40 animate-pulse rounded-2xl bg-slate-200/50" /> : !failed && <p className="rounded-3xl border border-slate-200/80 bg-white px-6 py-10 text-center text-sm text-slate-500">No stores yet.</p>}
           {(stores.length > PAGE_SIZE || (hasMore && stores.length > 0)) && (
             <StorePagination label="Store pages" page={current.page} pageSize={PAGE_SIZE} visibleCount={current.items.length} totalCount={hasMore ? null : stores.length} hasNext={current.hasNext || hasMore} disabled={loading} onPrevious={() => void goToPage(current.page - 1)} onNext={() => void goToPage(current.page + 1)} />
           )}

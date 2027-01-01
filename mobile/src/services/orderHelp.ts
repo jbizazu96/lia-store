@@ -21,13 +21,6 @@ export async function askForOrderHelp(orderId: string, reason: OrderHelpTopic, m
   await callFunction("createCustomerOrderSupportRequest", {orderId, reason, message: message.trim()});
 }
 
-export type SupportTopic = "account" | "orders" | "payments" | "delivery" | "technical" | "other";
-
-/* A question that isn't about one order. LIA answers by email. */
-export async function contactSupport(reason: SupportTopic, message: string): Promise<void> {
-  await callFunction("createAccountSupportRequest", {reason, message: message.trim()});
-}
-
 /*
  * Asks LIA to let this customer order from an area that is too far away. The
  * server calls it an Order Zone.

@@ -57,7 +57,7 @@ describe("transactional email templates", () => {
 
   it("sends the whole support reply, safely, with the question it answers", () => {
     const reply = `First line\n<b>second</b> ${"x".repeat(1500)}END`;
-    const message = supportReplyEmail({name: "Ada <Example>", reply, question: "Where is <my> order?"});
+    const message = supportReplyEmail({name: "Ada <Example>", reply, question: "Where is <my> order?", number: 1001});
     expect(message.html).toContain("xEND");
     expect(message.html).toContain("First line<br>&lt;b&gt;second&lt;/b&gt;");
     expect(message.html).toContain("Where is &lt;my&gt; order?");

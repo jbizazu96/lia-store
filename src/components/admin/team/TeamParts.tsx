@@ -1,5 +1,4 @@
-import Link from "next/link";
-import {ArrowLeft} from "lucide-react";
+import {BackLink} from "@/components/admin/BackLink";
 import {focusRing} from "@/components/store/StoreFormFields";
 import type {ManagedAdminUser} from "@/types/adminAccess";
 import {memberName} from "@/utils/adminTeam";
@@ -23,11 +22,7 @@ export function TeamBadge({member, large = false}: {member: ManagedAdminUser; la
 }
 
 export function TeamBackLink() {
-  return (
-    <Link href={TEAM_HREF} className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 ${focusRing}`}>
-      <ArrowLeft aria-hidden="true" className="h-4 w-4" /> All admin users
-    </Link>
-  );
+  return <BackLink href={TEAM_HREF} label="All admin users" />;
 }
 
 export function TeamLoadError({message, onRetry}: {message: string; onRetry: () => void}) {

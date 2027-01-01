@@ -1,11 +1,11 @@
 "use client";
 
-import {NumberSetting, SettingsCard, SettingsFormBody, SettingsPage, SwitchSetting} from "@/components/admin/settings/SettingsParts";
+import {MeaningCard, NeedList, NumberSetting, SettingsCard, SettingsFormBody, SettingsPage, SwitchSetting} from "@/components/admin/settings/SettingsParts";
 import {useAdminAccess} from "@/context/AdminAccessContext";
 import {useSettingsForm, type SettingsValues} from "@/hooks/useSettingsForm";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import type {AdminDriverApplicationPolicy} from "@/types/adminWorkspace";
-import type {NumberRule} from "@/utils/settingsNumbers";
+import {numberProblem, type NumberRule} from "@/utils/settingsNumbers";
 
 type DriverDocument = keyof AdminDriverApplicationPolicy["requiredDocuments"];
 
@@ -20,7 +20,7 @@ const RULES: Record<string, NumberRule> = {
   radius: {label: "Longest distance they can ask for", kind: "miles", min: 1, max: 100},
 };
 
-const load = async () => (await adminWorkspaceClientService.getDriverApplicationPolicy()).policy;
+const load = async () => (await adminWorkspaceClientService.getDriverApplicationPolicy.fresh()).policy;
 const toValues = (policy: AdminDriverApplicationPolicy): SettingsValues => ({
   ...Object.fromEntries(DOCUMENTS.map(({key}) => [key, policy.requiredDocuments[key]])),
   age: String(policy.minimumAge),
@@ -40,7 +40,19 @@ export function AdminDriverRequirementsView() {
   const form = useSettingsForm({load, toValues, save, rules: RULES, writable: useAdminAccess().canWrite("settings")});
 
   return (
-    <SettingsPage title="Driver requirements" note="What a driver needs before they can deliver for LIA">
+    <SettingsPage
+      title="Driver requirements"
+      note="What a driver needs before they can deliver for LIA"
+      aside={form.saved && (
+        <MeaningCard title="A new driver needs">
+          <NeedList needs={[
+            ...(numberProblem(String(form.values.age), RULES.age) ? [] : [{label: `To be ${form.values.age} or older`, on: true}]),
+            ...DOCUMENTS.map(({key, label}) => ({label, on: form.values[key] === true})),
+            {label: "Stripe account for payouts", on: form.values.stripe === true},
+          ]} />
+        </MeaningCard>
+      )}
+    >
       <SettingsFormBody form={form}>
         <SettingsCard title="Who can apply" columns>
           <NumberSetting form={form} name="age" />

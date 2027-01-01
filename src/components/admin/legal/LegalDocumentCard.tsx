@@ -2,7 +2,7 @@
 
 import {useState} from "react";
 import Link from "next/link";
-import {ChevronDown, ChevronRight, ExternalLink, FilePlus2} from "lucide-react";
+import {ChevronDown, ChevronRight, ExternalLink, FilePlus2, FileText} from "lucide-react";
 import {LEGAL_LIST_HREF, LegalStatusBadge} from "@/components/admin/legal/LegalParts";
 import {focusRing} from "@/components/store/StoreFormFields";
 import {StorePagination} from "@/components/store/StorePagination";
@@ -45,12 +45,15 @@ export function LegalDocumentCard({group, writable}: {group: LegalDocumentGroup;
   const source = live ?? drafts[0] ?? old[0];
 
   return (
-    <section aria-labelledby={headingId} className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+    <section aria-labelledby={headingId} className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white">
       <div className="flex flex-col gap-4 p-5 sm:p-6 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-start gap-4">
+          <span aria-hidden="true" className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-orange-50 text-orange-600 sm:flex"><FileText className="h-5 w-5" /></span>
+          <div className="min-w-0">
           <h2 id={headingId} className="break-words text-lg font-semibold text-slate-900">{title}</h2>
-          <p className="mt-0.5 text-sm text-slate-500">{page ? page.about : "Kept here only. It has no page on the website."}</p>
+          <p className="mt-0.5 text-sm text-slate-600">{page ? page.about : "Kept here only. It has no page on the website."}</p>
           {page && !live && <p className="mt-2 text-sm font-medium text-amber-800">Nothing is published, so the website shows the text that comes with LIA.</p>}
+          </div>
         </div>
         <div className="flex shrink-0 gap-2">
           {page && (

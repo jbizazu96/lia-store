@@ -1,5 +1,4 @@
-import Link from "next/link";
-import {ArrowLeft} from "lucide-react";
+import {BackLink} from "@/components/admin/BackLink";
 import {focusRing} from "@/components/store/StoreFormFields";
 import type {LegalDocumentStatus} from "@/services/legal/adminLegalDocumentsClientService";
 import {LEGAL_STATUS} from "@/utils/legalDocuments";
@@ -12,11 +11,7 @@ export function LegalStatusBadge({status, large = false}: {status: LegalDocument
 }
 
 export function LegalBackLink() {
-  return (
-    <Link href={LEGAL_LIST_HREF} className={`inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-slate-600 transition-colors hover:text-orange-700 ${focusRing}`}>
-      <ArrowLeft aria-hidden="true" className="h-4 w-4" /> All documents
-    </Link>
-  );
+  return <BackLink href={LEGAL_LIST_HREF} label="All documents" />;
 }
 
 export function LegalLoadError({message, onRetry}: {message: string; onRetry: () => void}) {
@@ -30,7 +25,7 @@ export function LegalLoadError({message, onRetry}: {message: string; onRetry: ()
 
 export function LegalNotFound({title, note}: {title: string; note: string}) {
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center">
+    <div className="rounded-3xl border border-slate-200/80 bg-white px-6 py-16 text-center">
       <h1 className="text-lg font-semibold text-slate-900">{title}</h1>
       <p className="mt-1 text-sm text-slate-500">{note}</p>
     </div>

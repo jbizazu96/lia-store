@@ -2,9 +2,10 @@
 
 import {useState, type FormEvent, type ReactNode} from "react";
 import {LoaderCircle} from "lucide-react";
+import {AdminFormCard} from "@/components/admin/AdminFormCard";
 import {LegalDates} from "@/components/legal/LegalDates";
 import {LegalText} from "@/components/legal/LegalText";
-import {focusRing, FormCard, FormField, inputClass, SwitchField} from "@/components/store/StoreFormFields";
+import {focusRing, FormField, inputClass, SwitchField} from "@/components/store/StoreFormFields";
 import {useUnsavedChanges} from "@/hooks/useUnsavedChanges";
 import type {LegalDocumentInput} from "@/services/legal/adminLegalDocumentsClientService";
 import {legalDateLabel, legalDay, legalPage, today, versionLabel} from "@/utils/legalDocuments";
@@ -77,11 +78,11 @@ export function LegalDocumentForm({initial, isNewDocument, isNew, checkTitle, on
   };
 
   return (
-    <div className={side ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]" : ""}>
+    <div className={side ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]" : ""}>
       {side && <div className="lg:sticky lg:top-20 lg:order-last">{side(async () => !changed || save(), saving)}</div>}
       <form noValidate onSubmit={submit} className="min-w-0 space-y-5">
         <fieldset disabled={saving} className="min-w-0 space-y-5">
-          <FormCard title="About this version">
+          <AdminFormCard title="About this version">
             <FormField id="legal-title" label="Title" error={errors.title}>
               {(control) => <input {...control} value={title} maxLength={160} onChange={(event) => { setTitle(event.target.value); setErrors({...errors, title: undefined}); }} className={inputClass} />}
             </FormField>
@@ -103,11 +104,11 @@ export function LegalDocumentForm({initial, isNewDocument, isNew, checkTitle, on
               {(control) => <textarea {...control} rows={3} maxLength={1000} value={summary} onChange={(event) => setSummary(event.target.value)} className={`${inputClass} !h-auto py-3 leading-6`} />}
             </FormField>
             {page?.canAskCustomers && <SwitchField label="Customers must accept this version" description="They can’t keep using LIA until they do. Turn it off for small fixes." checked={asks} onChange={setAsks} />}
-          </FormCard>
+          </AdminFormCard>
 
-          <section aria-labelledby="legal-text-heading" className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6">
+          <section aria-labelledby="legal-text-heading" className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 id="legal-text-heading" className="text-base font-semibold text-slate-900">Text</h3>
+              <h2 id="legal-text-heading" className="text-lg font-semibold text-slate-900">Text</h2>
               <div role="group" aria-label="Write or preview" className="flex rounded-xl bg-slate-100 p-1">
                 {VIEWS.map(({value, label}) => (
                   <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)} className={`h-9 rounded-lg px-4 text-sm font-semibold transition-colors ${view === value ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"} ${focusRing}`}>{label}</button>

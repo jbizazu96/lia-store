@@ -7,7 +7,7 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error("Run this test with np
 
 type Callable = {run: (request: unknown) => Promise<unknown>};
 type Row = {type: string; id: string; name: string; message: string; orderNumber: string};
-type Chat = {conversation: {closed: boolean}; messages: Array<{message: string; fromLia: boolean}>};
+type Chat = {conversation: {closed: boolean; number: number; channel: string}; messages: Array<{message: string; fromLia: boolean}>};
 const calls: Record<string, Callable> = {};
 let db: import("firebase-admin/firestore").Firestore;
 const ask = async <T>(uid: string, name: string, data: Record<string, unknown> = {}) =>
@@ -68,21 +68,64 @@ describe("the support chat", () => {
     expect(await noticesAbout(id)).toBe(told);
   });
 
-  it("opens again when the store writes after it was closed", async () => {
+  it("moves a finished chat to the history, where only LIA opens it again", async () => {
+    const views = async () => Promise.all(["open", "history"].map(async (view) => (await ask<{conversations: Array<{id: string}>}>("chat-owner", "getAccountSupportConversations", {view})).conversations.map((item) => item.id)));
+    expect(await views()).toEqual([[id], []]);
     await ask("chat-admin", "setAdminAccountSupportStatus", {requestId: id, done: true});
+    expect(await views()).toEqual([[], [id]]);
     expect((await ask<Chat>("chat-owner", "getAccountSupportConversation", {requestId: id})).conversation.closed).toBe(true);
+    /* An open chat follows this, so the box to write in goes away. */
+    expect((await db.doc(`supportSignals/${id}`).get()).get("changedAt")).toBeTruthy();
+    await expect(ask("chat-owner", "sendAccountSupportMessage", {requestId: id, message: "One more thing"})).rejects.toThrow("finished");
+    await expect(ask("chat-admin", "respondAdminAccountSupportRequest", {requestId: id, message: "Too late"})).rejects.toThrow("Open it again");
+    const history = async (ownerId: string) => (await ask<{requests: Row[]}>("chat-admin", "getAdminRequests", {view: "history", ownerId})).requests.map((item) => item.id);
+    expect(await history("chat-owner")).toEqual([id]);
+    expect(await history("chat-other")).toEqual([]);
+    await ask("chat-admin", "setAdminAccountSupportStatus", {requestId: id, done: false});
     await ask("chat-owner", "sendAccountSupportMessage", {requestId: id, message: "One more thing"});
     expect((await saved(id)).status).toBe("in_review");
   });
 
-  it("emails a store once for several answers, and a customer every time", async () => {
+  it("never emails about a chat, and every time about a question by email", async () => {
     await ask("chat-admin", "respondAdminAccountSupportRequest", {requestId: id, message: "Second answer"});
-    expect(await emails("store_support")).toBe(1);
+    const jobs = async () => (await db.collection("emailJobs").get()).docs.filter((job) => JSON.stringify(job.data()).includes(id)).length;
+    expect(await jobs()).toBe(0);
+    expect(await emails("admin_support")).toBe(0);
+    /* The app from before people could choose. */
     const {requestId} = await ask<{requestId: string}>("chat-customer", "createAccountSupportRequest", {reason: "account", message: "How do I change my name?"});
-    expect(await saved(requestId)).toMatchObject({ownerType: "customer", ownerName: "Nia Cole"});
+    expect(await saved(requestId)).toMatchObject({ownerType: "customer", ownerName: "Nia Cole", channel: "email"});
     await ask("chat-admin", "respondAdminAccountSupportRequest", {requestId, message: "On your profile."});
     await ask("chat-admin", "respondAdminAccountSupportRequest", {requestId, message: "Under your picture."});
     expect(await emails("public_support")).toBe(2);
+    await expect(ask("chat-customer", "sendAccountSupportMessage", {requestId, message: "Thanks"})).rejects.toThrow("by email");
+    /* A store may choose email too. */
+    const other = await ask<{requestId: string}>("chat-owner", "createAccountSupportRequest", {channel: "email", reason: "other", message: "Please write me an email."});
+    await ask("chat-admin", "respondAdminAccountSupportRequest", {requestId: other.requestId, message: "Here it is."});
+    expect(await emails("store_support")).toBe(1);
+  });
+
+  it("gives a customer the chat when they choose it", async () => {
+    const {requestId} = await ask<{requestId: string}>("chat-customer", "createAccountSupportRequest", {channel: "chat", reason: "orders", message: "Where can I see my order?"});
+    await ask("chat-admin", "respondAdminAccountSupportRequest", {requestId, message: "Under Orders."});
+    await ask("chat-customer", "sendAccountSupportMessage", {requestId, message: "Found it"});
+    expect((await ask<Chat>("chat-customer", "getAccountSupportConversation", {requestId})).messages.map(({message}) => message)).toEqual(["Where can I see my order?", "Under Orders.", "Found it"]);
+    expect(await emails("public_support")).toBe(2);
+  });
+
+  it("gives every conversation its own number, also old ones, and finds it by that", async () => {
+    await db.doc("accountSupportRequests/chat-old").set({ownerId: "chat-owner", ownerType: "store", ownerName: "Chat Market", status: "responded", message: "An old one", createdAt: daysAgo(400), updatedAt: daysAgo(400)});
+    const list = async () => (await ask<{conversations: Array<{id: string; number: number}>}>("chat-owner", "getAccountSupportConversations")).conversations;
+    /* Two pages at the same moment must agree. */
+    const [one, two] = await Promise.all([list(), list()]);
+    expect(one).toEqual(two);
+    const together = await Promise.all(["A", "B", "C"].map((letter) => ask<{number: number}>("chat-other", "createAccountSupportRequest", {channel: "chat", reason: "other", message: `${letter} question at once`})));
+    const numbers = [...one.map(({number}) => number), ...together.map(({number}) => number)];
+    expect(new Set(numbers).size).toBe(numbers.length);
+    expect(Math.min(...numbers)).toBeGreaterThanOrEqual(1001);
+    const old = one.find((item) => item.id === "chat-old")!;
+    expect((await ask<{requests: Row[]}>("chat-admin", "getAdminRequests", {number: old.number})).requests).toMatchObject([{id: "chat-old", number: old.number}]);
+    expect((await ask<{requests: Row[]}>("chat-admin", "getAdminRequests", {number: 999_999})).requests).toEqual([]);
+    await expect(ask("chat-refunds", "getAdminRequests", {number: old.number})).rejects.toThrow("permission");
   });
 });
 

@@ -88,7 +88,7 @@ export function AdminLegalDocumentView({documentId}: {documentId: string}) {
   const working = busy !== "" || deleting;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="mx-auto max-w-6xl space-y-5">
       <LegalBackLink />
       {document && (
         <header>
@@ -110,7 +110,7 @@ export function AdminLegalDocumentView({documentId}: {documentId: string}) {
           onSave={save}
           side={(saveChanges, saving) => (
             <section aria-labelledby="publish-heading" className={reviewCardClass}>
-              <h2 id="publish-heading" className="text-base font-semibold text-slate-900">Ready to publish?</h2>
+              <h2 id="publish-heading" className="text-lg font-semibold text-slate-900">Ready to publish?</h2>
               <p className="mt-1 text-sm text-slate-600">{!page ? "The website has no page for this document, so only your team sees it." : live ? `The website shows ${versionLabel(live.version).toLowerCase()} until you publish this one.` : "The website shows the text that comes with LIA until you publish this."}</p>
               <div className="mt-4 space-y-2.5">
                 <ActionButton label="Publish" tone="primary" busy={busy === "publish"} disabled={working || saving} onClick={() => void publish(saveChanges)} />
@@ -122,9 +122,9 @@ export function AdminLegalDocumentView({documentId}: {documentId: string}) {
       )}
 
       {document && !editing && (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
           <section aria-labelledby="version-heading" className={`${reviewCardClass} lg:sticky lg:top-20 lg:order-last`}>
-            <h2 id="version-heading" className="text-base font-semibold text-slate-900">{document.status === "published" ? page ? "On the website now" : "Current version" : document.status === "draft" ? "Not published yet" : "No longer used"}</h2>
+            <h2 id="version-heading" className="text-lg font-semibold text-slate-900">{document.status === "published" ? page ? "On the website now" : "Current version" : document.status === "draft" ? "Not published yet" : "No longer used"}</h2>
             <dl className="mt-4 space-y-3">
               {document.publishedAt && <Fact label="Published">{day(document.publishedAt)}</Fact>}
               {document.archivedAt && <Fact label="Stopped">{day(document.archivedAt)}</Fact>}

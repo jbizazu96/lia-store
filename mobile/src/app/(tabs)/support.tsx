@@ -32,10 +32,16 @@ export default function SupportScreen() {
           title="Something else?"
           items={[
             {
-              icon: "mail",
+              icon: "message-circle",
               title: "Contact LIA Support",
-              detail: "Write to us. We answer by email.",
+              detail: "By chat or by email",
               onPress: () => router.push("/contact-support"),
+            },
+            {
+              icon: "history",
+              title: "Support history",
+              detail: "Read what we already solved",
+              onPress: () => router.push("/support-history"),
             },
             {
               icon: "map-pin",

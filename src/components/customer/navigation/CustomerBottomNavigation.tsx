@@ -42,7 +42,7 @@ const navigationItems = [
     label: "Support",
     href: "/help?from=customer",
     icon: CircleHelp,
-    matches: (pathname: string) => pathname.startsWith("/help"),
+    matches: (pathname: string) => pathname.startsWith("/help") || pathname.startsWith("/contact-support"),
   },
   {
     label: "Profile",

@@ -64,6 +64,11 @@ export function useSupportChat<Chat>({requestId, live, fetchChat, linesOf, first
     };
   }, [behind, load, signal.messageAt]);
 
+  /* LIA finished the chat, or opened it again. The first answer may be from before it loaded, so it counts too. */
+  useEffect(() => {
+    if (signal.changedAt) queueMicrotask(() => void load());
+  }, [load, signal.changedAt]);
+
   const deliver = async (line: PendingLine, save: () => Promise<unknown>) => {
     const mark = (state: PendingLine["state"]) => setPending((current) => current.map((item) => item.id === line.id ? {...item, state} : item));
     mark("sending");

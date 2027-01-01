@@ -7,9 +7,9 @@ const seen = (createdAt: string | null) => createdAt ? formatOrderDate(new Date(
 /** Serious problems reported by people's phones and browsers. */
 export function AppProblems({problems}: {problems: AppProblem[]}) {
   return (
-    <section aria-labelledby="problems-heading" className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5">
-      <h2 id="problems-heading" className="text-base font-semibold text-slate-900">App problems</h2>
-      <p className="mt-0.5 text-sm text-slate-500">Reported by phones and browsers. Each report is deleted after 30 days.</p>
+    <section aria-labelledby="problems-heading" className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6">
+      <h2 id="problems-heading" className="scroll-mt-24 text-lg font-semibold text-slate-900">App problems</h2>
+      <p className="mt-0.5 text-sm text-slate-600">Reported by phones and browsers. Each report is deleted after 30 days.</p>
       {problems.length === 0 ? (
         <p className="mt-4 flex items-center gap-2 text-sm font-medium text-green-700"><CheckCircle aria-hidden="true" className="h-5 w-5" /> No problems reported</p>
       ) : (
@@ -20,7 +20,7 @@ export function AppProblems({problems}: {problems: AppProblem[]}) {
               <li key={key}>
                 <details className="group">
                   <summary className="-mx-2 flex cursor-pointer list-none items-center gap-3 rounded-xl px-2 py-3.5 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-orange-500 [&::-webkit-details-marker]:hidden">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700"><Icon aria-hidden="true" className="h-5 w-5" /></span>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-700"><Icon aria-hidden="true" className="h-5 w-5" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold text-slate-900">{title}</span>
                       <span className="block text-xs text-slate-500">{place} · Last seen {seen(reports[0].createdAt)}</span>

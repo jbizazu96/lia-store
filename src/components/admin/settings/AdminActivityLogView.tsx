@@ -5,6 +5,7 @@ import Link from "next/link";
 import {ChevronDown, History, SearchX} from "lucide-react";
 import {AdminList} from "@/components/admin/list/AdminList";
 import {AdminSearchForm, type AdminSearch} from "@/components/admin/list/AdminSearchForm";
+import {RequestFace} from "@/components/admin/requests/RequestParts";
 import {SettingsPage} from "@/components/admin/settings/SettingsParts";
 import {focusRing} from "@/components/store/StoreFormFields";
 import {usePagedList} from "@/hooks/usePagedList";
@@ -20,6 +21,7 @@ function ActivityRow({log}: {log: AdminAuditLog}) {
   return (
     <details className="group">
       <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-4 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500 sm:px-5 [&::-webkit-details-marker]:hidden">
+        <RequestFace name={log.actor.displayName || log.actor.email} />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-slate-900">{activityTitle(log.action)}</span>
           <span className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-slate-500">

@@ -3,7 +3,7 @@
 import {useState} from "react";
 import {useRouter} from "next/navigation";
 import {ActionButton, Fact, reviewCardClass} from "@/components/admin/review/ReviewParts";
-import {TEAM_HREF, TeamBackLink, TeamBadge, TeamLoadError} from "@/components/admin/team/TeamParts";
+import {TEAM_HREF, TeamAvatar, TeamBackLink, TeamBadge, TeamLoadError} from "@/components/admin/team/TeamParts";
 import {TeamMemberForm, type TeamMemberDraft} from "@/components/admin/team/TeamMemberForm";
 import {useConfirmation} from "@/context/ConfirmationContext";
 import {useSuccessToast} from "@/context/SuccessToastContext";
@@ -51,15 +51,18 @@ export function AdminTeamMemberView({uid}: {uid: string}) {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="mx-auto max-w-6xl space-y-5">
       <TeamBackLink />
       {member && (
-        <header>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="min-w-0 break-words text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">{memberName(member)}</h1>
-            <TeamBadge member={member} large />
+        <header className="flex items-start gap-4">
+          <TeamAvatar member={member} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h1 className="min-w-0 break-words text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">{memberName(member)}</h1>
+              <TeamBadge member={member} large />
+            </div>
+            {member.displayName && <p className="mt-1 break-words text-sm text-slate-600">{member.email}</p>}
           </div>
-          {member.displayName && <p className="mt-1 break-words text-sm text-slate-500">{member.email}</p>}
         </header>
       )}
       {failed && <TeamLoadError message={loaded ? "This page couldn’t refresh, so it may be out of date." : "This page didn’t load. Check your connection and try again."} onRetry={() => void reload()} />}
@@ -72,7 +75,7 @@ export function AdminTeamMemberView({uid}: {uid: string}) {
           onSave={save}
           side={(
             <section aria-labelledby="account-heading" className={reviewCardClass}>
-              <h2 id="account-heading" className="text-base font-semibold text-slate-900">{member.isActive ? "Can sign in" : "Can’t sign in"}</h2>
+              <h2 id="account-heading" className="text-lg font-semibold text-slate-900">{member.isActive ? "Can sign in" : "Can’t sign in"}</h2>
               <dl className="mt-4 space-y-3">
                 <Fact label="Last here">{member.lastWorkspaceAccessAt ? formatOrderDateOnly(new Date(member.lastWorkspaceAccessAt)) : "Not yet"}</Fact>
                 {member.createdAt && <Fact label="Added">{formatOrderDateOnly(new Date(member.createdAt))}</Fact>}
@@ -89,7 +92,7 @@ export function AdminTeamMemberView({uid}: {uid: string}) {
       )}
 
       {loaded && !member && (
-        <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center">
+        <div className="rounded-3xl border border-slate-200/80 bg-white px-6 py-16 text-center">
           <h1 className="text-lg font-semibold text-slate-900">This admin user isn’t here</h1>
           <p className="mt-1 text-sm text-slate-500">They may have been deleted. The master admin can’t be changed.</p>
         </div>

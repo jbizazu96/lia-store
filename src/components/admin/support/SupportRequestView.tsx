@@ -1,17 +1,21 @@
 "use client";
 
 import {useCallback, useEffect, useState} from "react";
-import {CheckCircle, LoaderCircle, Lock, RotateCcw} from "lucide-react";
+import Link from "next/link";
+import {CheckCircle, History, LoaderCircle, Lock, RotateCcw} from "lucide-react";
 import {LoadFailed, requestCardClass, RequestFace, RequestNav, StatusPill, WaitingSince} from "@/components/admin/requests/RequestParts";
 import {Fact} from "@/components/admin/review/ReviewParts";
 import {focusRing, inputClass} from "@/components/store/StoreFormFields";
 import {ChatComposer} from "@/components/support/chat/ChatComposer";
 import {ChatLoading, ChatMessages} from "@/components/support/chat/ChatMessages";
-import {canChat, isWaitingSupport, supportOwnerLabel, supportStatus, supportTopic} from "@/config/supportStatus";
+import {isWaitingSupport, supportNumberText, supportOwnerLabel, supportStatus, supportTopic} from "@/config/supportStatus";
 import {useAdminAccess} from "@/context/AdminAccessContext";
 import {useAdminOverview} from "@/context/AdminOverviewContext";
 import {useSupportChat} from "@/hooks/useSupportChat";
+import {adminWorkspaceClientService as workspace} from "@/services/admin/adminWorkspaceClientService";
 import {accountSupportClientService as support, type AccountSupportRequest, type AdminConversation} from "@/services/support/accountSupportClientService";
+import type {AdminRequestListItem} from "@/types/adminWorkspace";
+import {requestAddress} from "@/utils/adminRequests";
 import type {ChatLine, PendingLine} from "@/utils/chat";
 import {formatOrderDateOnly} from "@/utils/orderDisplay";
 
@@ -60,6 +64,52 @@ function HandledBy({request, writable, onChanged}: {request: AccountSupportReque
   );
 }
 
+/** What LIA finished for the same person before. */
+function EarlierSupport({ownerId, without}: {ownerId: string; without: string}) {
+  const [requests, setRequests] = useState<AdminRequestListItem[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const look = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      setRequests((await workspace.getRequests({type: null, view: "history", ownerId})).requests.filter(({id}) => id !== without));
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "The history didn’t load. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="border-t border-slate-100 pt-4">
+      {requests === null ? (
+        <button data-admin-read-action type="button" disabled={busy} onClick={() => void look()} className={`inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 disabled:opacity-60 ${focusRing}`}>
+          {busy ? <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" /> : <History aria-hidden="true" className="h-4 w-4" />} Support history
+        </button>
+      ) : (
+        <>
+          <h2 className="font-semibold text-slate-900">Support history</h2>
+          {requests.length === 0 ? <p className="mt-1 text-sm text-slate-600">Nothing else is done for them yet.</p> : (
+            <ul className="mt-2 space-y-1">
+              {requests.map((item) => (
+                <li key={item.id}>
+                  <Link href={requestAddress(item, {type: null, view: "history"})} className={`-mx-2 block rounded-xl px-2 py-2 transition-colors hover:bg-slate-50 ${focusRing}`}>
+                    <span className="block text-sm font-semibold text-orange-700">{supportNumberText(item.number)} {supportTopic(item.reason)}</span>
+                    <span className="block truncate text-sm text-slate-600">{item.date && formatOrderDateOnly(new Date(item.date))} · {item.message}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      {error && <p role="alert" className="mt-2 text-sm font-medium text-red-700">{error}</p>}
+    </div>
+  );
+}
+
 /** A conversation with a store, driver, customer or website visitor, as a chat. */
 export function SupportRequestView({requestId}: {requestId: string}) {
   const {administrator, canWrite} = useAdminAccess();
@@ -81,12 +131,12 @@ export function SupportRequestView({requestId}: {requestId: string}) {
   }), [me]);
   const fetchChat = useCallback(async (id: string) => {
     const result = await support.getConversation.fresh(id);
-    setLive(canChat(result.request.ownerType));
+    setLive(result.request.channel === "chat");
     return result;
   }, []);
   const first = async () => {
     const result = await support.getConversation(requestId);
-    setLive(canChat(result.request.ownerType));
+    setLive(result.request.channel === "chat");
     return result;
   };
   const {chat, lines, failed, load, write, retry, seenAt} = useSupportChat({requestId, live, fetchChat, linesOf, first});
@@ -132,7 +182,7 @@ export function SupportRequestView({requestId}: {requestId: string}) {
               <RequestFace name={request.ownerName} />
               <div className="min-w-0 flex-1">
                 <h1 className="line-clamp-2 break-words text-lg font-bold tracking-tight text-slate-900">{request.ownerName}</h1>
-                <p className="truncate text-sm text-slate-600">{supportOwnerLabel(request.ownerType)} · {supportTopic(request.reason)}</p>
+                <p className="truncate text-sm text-slate-600">{[supportNumberText(request.number), supportOwnerLabel(request.ownerType), supportTopic(request.reason)].filter(Boolean).join(" · ")}</p>
               </div>
               <div className="flex items-center gap-3">
                 <span className="hidden sm:block"><StatusPill {...supportStatus(request.status)} /></span>
@@ -148,13 +198,14 @@ export function SupportRequestView({requestId}: {requestId: string}) {
           {request ? <ChatMessages lines={lines} face={{name: request.ownerName}} seenAt={live ? seenAt : undefined} onRetry={(id) => retry(id, save)} /> : failed ? <div className="flex-1 bg-slate-50" /> : <ChatLoading />}
           {request && emailMissed && (
             <p role="alert" className="shrink-0 border-t border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-950">
-              Your answer is saved, but the email couldn’t be sent.{!canChat(request.ownerType) && <> Write to <a href={`mailto:${request.ownerEmail}`} className="break-all rounded font-semibold underline outline-none focus-visible:ring-2 focus-visible:ring-orange-500">{request.ownerEmail}</a> yourself.</>}
+              Your answer is saved, but the email couldn’t be sent.<> Write to <a href={`mailto:${request.ownerEmail}`} className="break-all rounded font-semibold underline outline-none focus-visible:ring-2 focus-visible:ring-orange-500">{request.ownerEmail}</a> yourself.</>
             </p>
           )}
-          {request && writable && (
+          {request && done && <p role="status" className="shrink-0 border-t border-slate-200/80 p-4 text-sm text-slate-700">This is done and in the support history. {writable && "Open it again to write something."}</p>}
+          {request && writable && !done && (
             <ChatComposer label={isNote ? "Private note" : `Message to ${request.ownerName}`} placeholder={isNote ? "Only LIA administrators see this" : "Write a message"} value={text} onChange={setText} onSend={send} note={isNote}>
               <button type="button" aria-pressed={isNote} onClick={() => setIsNote((current) => !current)} className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 font-semibold transition-colors ${focusRing} ${isNote ? "border-amber-400 bg-amber-100 text-amber-950" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}><Lock aria-hidden="true" className="h-3.5 w-3.5" /> Private note</button>
-              <span className="min-w-0 flex-1 basis-40">{isNote ? "They never see this." : canChat(request.ownerType) ? "They see it at once in their chat." : "They get each message by email."}</span>
+              <span className="min-w-0 flex-1 basis-40">{isNote ? "They never see this." : request.channel === "chat" ? "They see it at once in their chat. No email is sent." : "They get each message by email."}</span>
             </ChatComposer>
           )}
         </section>
@@ -163,11 +214,14 @@ export function SupportRequestView({requestId}: {requestId: string}) {
           <aside aria-label="About this conversation" className={`space-y-4 p-5 lg:sticky lg:top-20 ${requestCardClass}`}>
             {isWaitingSupport(request.status) && <p className="text-sm"><WaitingSince date={request.updatedAt ?? request.createdAt} waiting /></p>}
             <dl className="space-y-4">
+              <Fact label="Support number">{supportNumberText(request.number)}</Fact>
+              <Fact label="Wants answers by">{request.channel === "chat" ? "Chat" : "Email"}</Fact>
               <Fact label="Email">{request.ownerEmail && <a href={`mailto:${request.ownerEmail}`} className={linkClass}>{request.ownerEmail}</a>}</Fact>
               <Fact label="About">{supportTopic(request.reason)}</Fact>
               <Fact label="First wrote">{request.createdAt && formatOrderDateOnly(new Date(request.createdAt))}</Fact>
             </dl>
             <HandledBy request={request} writable={writable} onChanged={load} />
+            {request.ownerId && <EarlierSupport key={request.ownerId} ownerId={request.ownerId} without={request.id} />}
           </aside>
         )}
       </div>

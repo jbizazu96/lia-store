@@ -18,6 +18,8 @@ const withPwa = require("@ducanh2912/next-pwa").default({
   cacheStartUrl: false,
   dynamicStartUrl: false,
   reloadOnOnline: true,
+  // Only the admin uses these pictures, so nobody else should download them ahead.
+  publicExcludes: ["!noprecache/**/*", "!images/categories/**/*"],
   buildExcludes: [/app-build-manifest\.json$/, /server-reference-manifest\.json$/, /.*\.html$/],
   runtimeCaching: [
     {

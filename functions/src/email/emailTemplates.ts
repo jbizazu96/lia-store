@@ -214,7 +214,7 @@ export function driverAccountActivityEmail(input: {
 }
 
 /** LIA's full reply to a store or a website visitor who asked for help. */
-export function supportReplyEmail(input: {name: string; reply: string; question: string; action?: {label: string; url: string}}) {
+export function supportReplyEmail(input: {name: string; reply: string; question: string; number: number | null}) {
   const name = input.name.trim() || "there";
   const reply = input.reply.trim();
   const question = input.question.trim();
@@ -222,13 +222,12 @@ export function supportReplyEmail(input: {name: string; reply: string; question:
   const closing = "Need more help? Just reply to this email.";
   const quoted = question ? `<div style="margin:24px 0 0;padding:14px 16px;border-left:3px solid #e5e7eb;color:${muted};font-size:13px;line-height:1.6"><strong>You wrote:</strong><br>${lines(question)}</div>` : "";
   return {
-    subject: "LIA Support replied to your question",
-    text: `Hi ${name},\n\n${reply}\n\n${closing}${question ? `\n\nYou wrote:\n${question}` : ""}${input.action ? `\n\n${input.action.label}: ${input.action.url}` : ""}`,
+    subject: `LIA Support replied to your question${input.number === null ? "" : ` #${input.number}`}`,
+    text: `Hi ${name},\n\n${reply}\n\n${closing}${question ? `\n\nYou wrote:\n${question}` : ""}`,
     html: layout({
       title: "LIA Support replied",
       preheader: reply.slice(0, 140),
       body: `<p style="margin:0;line-height:1.65;color:#374151">Hi ${escapeHtml(name)},</p><p style="margin:14px 0 0;line-height:1.65;color:#374151">${lines(reply)}</p><p style="margin:18px 0 0;line-height:1.65;color:#374151">${closing}</p>${quoted}`,
-      ...(input.action ? {action: input.action} : {}),
     }),
   };
 }

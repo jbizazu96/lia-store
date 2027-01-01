@@ -117,6 +117,9 @@ describe("notifications", () => {
     expect(linkTarget("/orders/abc")).toBe("/orders/abc");
     expect(linkTarget("lia://orders/abc?x=1")).toBe("/orders/abc");
     expect(linkTarget("/home")).toBe("/");
+    expect(linkTarget("/contact-support?chat=q1")).toBe("/support-chat/q1");
+    expect(linkTarget("lia://contact-support?chat=q1")).toBe("/support-chat/q1");
+    expect(linkTarget("/contact-support?chat=a/b")).toBe("/contact-support");
     expect(linkTarget("/store/s1", "order-1")).toBe("/orders/order-1");
     expect(linkTarget("", "a/b")).toBeNull();
     for (const link of ["https://evil.com/orders/a", "//evil.com", "/admin", "/store/store-orders/1", "toString", 5]) {

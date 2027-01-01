@@ -2,7 +2,8 @@
 
 import {useCallback, useState} from "react";
 import {LoaderCircle} from "lucide-react";
-import {NumberSetting, SettingsCard, SettingsFormBody, SettingsPage, SwitchSetting} from "@/components/admin/settings/SettingsParts";
+import {Segments} from "@/components/admin/Segments";
+import {MeaningCard, NumberSetting, SettingsCard, SettingsFormBody, SettingsPage, SwitchSetting} from "@/components/admin/settings/SettingsParts";
 import {focusRing} from "@/components/store/StoreFormFields";
 import {useAdminAccess} from "@/context/AdminAccessContext";
 import {useConfirmation} from "@/context/ConfirmationContext";
@@ -19,7 +20,8 @@ interface SavedPrices {
   usesStandard: boolean;
 }
 
-const EXAMPLE = {subtotalCents: 6_000, miles: 5};
+const AMOUNTS = [{value: "20", label: "$20"}, {value: "60", label: "$60"}, {value: "120", label: "$120"}] as const;
+const MILES = [{value: "2", label: "2 miles"}, {value: "5", label: "5 miles"}, {value: "10", label: "10 miles"}] as const;
 
 const toValues = ({policy}: SavedPrices): SettingsValues => ({
   ...Object.fromEntries(PRICE_FIELDS.map((field) => [field, numberToText(policy[field], PRICE_RULES[field])])),
@@ -28,27 +30,31 @@ const toValues = ({policy}: SavedPrices): SettingsValues => ({
   firstOrderFreeDelivery: policy.firstOrderFreeDelivery !== false,
 });
 
+/** Any order, with the prices as typed. */
 function ExampleCard({values}: {values: SettingsValues}) {
-  const example = priceExample(values, EXAMPLE.subtotalCents, EXAMPLE.miles);
-  const rows = example && !example.refused ? [
-    {label: "Products", value: formatCents(example.subtotalCents)},
-    {label: "Delivery", value: example.deliveryCents === 0 ? "Free" : formatCents(example.deliveryCents)},
-    {label: "Service fee", value: formatCents(example.serviceCents)},
-  ] : [];
+  const [amount, setAmount] = useState<(typeof AMOUNTS)[number]["value"]>("60");
+  const [miles, setMiles] = useState<(typeof MILES)[number]["value"]>("5");
+  const example = priceExample(values, Number(amount) * 100, Number(miles));
 
   return (
-    <section aria-labelledby="example-heading" className="rounded-2xl border border-slate-200/80 bg-white p-5">
-      <h2 id="example-heading" className="text-base font-semibold text-slate-900">Example order</h2>
-      <p className="mt-1 text-sm text-slate-500">{formatCents(EXAMPLE.subtotalCents)} of products, {EXAMPLE.miles} miles away</p>
+    <MeaningCard title="What a customer pays" note="Try an order with the prices on this page.">
+      <div className="space-y-2.5">
+        <Segments label="Products" options={AMOUNTS} value={amount} onChange={setAmount} className="sm:!w-full" />
+        <Segments label="Distance" options={MILES} value={miles} onChange={setMiles} className="sm:!w-full" />
+      </div>
       {example && !example.refused ? (
-        <dl className="mt-4 space-y-2 text-sm">
-          {rows.map(({label, value}) => <div key={label} className="flex justify-between gap-3"><dt className="text-slate-600">{label}</dt><dd className="font-medium tabular-nums text-slate-900">{value}</dd></div>)}
-          <div className="flex justify-between gap-3 border-t border-slate-100 pt-2.5"><dt className="font-semibold text-slate-900">Before tax and tip</dt><dd className="font-semibold tabular-nums text-slate-900">{formatCents(example.subtotalCents + example.deliveryCents + example.serviceCents)}</dd></div>
+        <dl aria-live="polite" className="mt-5 space-y-2.5 text-sm">
+          {[
+            {label: "Products", value: formatCents(example.subtotalCents)},
+            {label: "Delivery", value: example.deliveryCents === 0 ? "Free" : formatCents(example.deliveryCents)},
+            {label: "Service fee", value: formatCents(example.serviceCents)},
+          ].map(({label, value}) => <div key={label} className="flex justify-between gap-3"><dt className="text-slate-700">{label}</dt><dd className="font-medium tabular-nums text-slate-900">{value}</dd></div>)}
+          <div className="flex items-baseline justify-between gap-3 border-t border-slate-100 pt-3"><dt className="font-semibold text-slate-900">Before tax and tip</dt><dd className="text-xl font-bold tabular-nums text-slate-900">{formatCents(example.subtotalCents + example.deliveryCents + example.serviceCents)}</dd></div>
         </dl>
       ) : (
-        <p className="mt-4 text-sm text-slate-700">{!example ? "Fill in every price to see the example." : example.refused === "distance" ? "It’s too far, so the customer couldn’t order." : "It’s below the smallest order, so the customer couldn’t order."}</p>
+        <p aria-live="polite" className="mt-5 rounded-2xl bg-amber-50 p-3.5 text-sm text-amber-950">{!example ? "Fill in every price to see this order." : example.refused === "distance" ? "It’s too far, so the customer can’t order." : "It’s below the smallest order, so the customer can’t order."}</p>
       )}
-    </section>
+    </MeaningCard>
   );
 }
 
@@ -60,7 +66,7 @@ export function AdminPricesView({zoneId}: {zoneId?: string}) {
   const [resetting, setResetting] = useState(false);
 
   const load = useCallback(async (): Promise<SavedPrices> => {
-    if (!zoneId) return {policy: (await adminWorkspaceClientService.getMarketplacePricingPolicy()).policy ?? {}, zone: null, usesStandard: false};
+    if (!zoneId) return {policy: (await adminWorkspaceClientService.getMarketplacePricingPolicy.fresh()).policy ?? {}, zone: null, usesStandard: false};
     const {policy, zone, inherited} = await adminWorkspaceClientService.getDeliveryZonePricing(zoneId);
     return {policy: policy as unknown as SavedPrices["policy"], zone, usesStandard: inherited};
   }, [zoneId]);
@@ -97,10 +103,10 @@ export function AdminPricesView({zoneId}: {zoneId?: string}) {
       title={zoneId ? zone ? `Prices in ${zone.name}` : "Prices in this zone" : "Customer prices"}
       note={zoneId ? "What customers pay for delivery here" : "For everyone, unless a delivery zone has its own prices"}
       back={zoneId ? {href: `/delivery-zones/${encodeURIComponent(zoneId)}`, label: "Back to the zone"} : undefined}
-      wide
+      aside={form.saved && <ExampleCard values={form.values} />}
     >
       {zone && (
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-orange-200 bg-orange-50 p-4 sm:px-5">
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-orange-200 bg-orange-50 p-4 sm:px-5">
           <div className="min-w-0 flex-1 basis-64">
             <p className="text-sm font-semibold text-slate-900">{usesStandard ? "This zone uses the standard prices" : "This zone has its own prices"}</p>
             <p className="mt-0.5 text-sm text-slate-700">{usesStandard ? "If you change something here, it gets its own prices." : "Changes to the standard prices don’t reach it."}</p>
@@ -114,51 +120,46 @@ export function AdminPricesView({zoneId}: {zoneId?: string}) {
       )}
       {form.error && !form.changed && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">{form.error}</p>}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        {form.saved && <div className="lg:sticky lg:top-20 lg:order-last"><ExampleCard values={form.values} /></div>}
-        <div className={`min-w-0 space-y-5 ${form.saved ? "" : "lg:col-span-2"}`}>
-          <SettingsFormBody form={form}>
-            <SettingsCard title="Delivery">
-              <div className="grid items-start gap-x-4 gap-y-5 sm:grid-cols-2">
-                <NumberSetting form={form} name="baseDeliveryFeeCents" />
-                <NumberSetting form={form} name="baseDistanceMiles" hint="After this, each mile costs extra." />
-                <NumberSetting form={form} name="costPerMileCents" />
-                <NumberSetting form={form} name="freeDeliveryMinimumCents" hint="Delivery is free for orders this big. A free delivery promotion replaces this while it shows." />
-                {!zone && <NumberSetting form={form} name="maxRadiusMiles" hint="Customers can’t order from farther away." />}
-              </div>
-              {zone && <p className="text-sm text-slate-600">Stores here deliver up to {zone.maximumRouteMiles} miles. You can change that on the zone’s page.</p>}
-              {!zoneId && <SwitchSetting form={form} name="firstOrderFreeDelivery" label="Free delivery on a customer’s first order" note="In every zone. LIA pays the fee, and the driver earns the same." />}
-              <SwitchSetting form={form} name="peakSurchargeEnabled" label="It’s a busy time" note="Adds the extra below to every delivery fee until you turn it off." />
-              <div className="sm:max-w-[calc(50%-0.5rem)]"><NumberSetting form={form} name="peakSurchargeCents" /></div>
-            </SettingsCard>
-            <SettingsCard title="Service fee and smallest order" columns>
-              <NumberSetting form={form} name="serviceFeeRate" hint="Part of the price of the products" />
-              <NumberSetting form={form} name="defaultMinimumOrderCents" hint="A store can have its own." />
-              <NumberSetting form={form} name="minimumServiceFeeCents" />
-              <NumberSetting form={form} name="maximumServiceFeeCents" />
-            </SettingsCard>
-            <SettingsCard title="Driver pay" note="Tips are always extra. LIA pays the free delivery amounts." columns>
-              <NumberSetting form={form} name="driverMinimumPayCents" hint="When the customer pays for delivery" />
-              <span className="hidden sm:block" />
-              <NumberSetting form={form} name="freeDeliveryDriverIncentiveWithoutTipCents" />
-              <NumberSetting form={form} name="freeDeliveryDriverIncentiveWithTipCents" />
-            </SettingsCard>
-            {!zoneId && (
-              <SettingsCard title="Pickup" note="The same in every zone">
-                <SwitchSetting form={form} name="pickupEnabled" label="Customers can pick up orders" note="Each store also chooses if it offers pickup." />
-                <div className="grid items-start gap-x-4 gap-y-5 sm:grid-cols-2">
-                  <NumberSetting form={form} name="pickupMinimumOrderCents" />
-                  <NumberSetting form={form} name="pickupServiceFeeRate" />
-                  <NumberSetting form={form} name="pickupMinimumServiceFeeCents" />
-                  <NumberSetting form={form} name="pickupMaximumServiceFeeCents" />
-                  <NumberSetting form={form} name="pickupPreparationMinutes" />
-                  <NumberSetting form={form} name="pickupMaximumDistanceMiles" hint="In their own area, any distance is fine." />
-                </div>
-              </SettingsCard>
-            )}
-          </SettingsFormBody>
-        </div>
-      </div>
+      <SettingsFormBody form={form}>
+        <SettingsCard title="Delivery">
+          <div className="grid items-start gap-x-4 gap-y-5 sm:grid-cols-2">
+            <NumberSetting form={form} name="baseDeliveryFeeCents" />
+            <NumberSetting form={form} name="baseDistanceMiles" hint="After this, each mile costs extra." />
+            <NumberSetting form={form} name="costPerMileCents" />
+            <NumberSetting form={form} name="freeDeliveryMinimumCents" hint="Delivery is free for orders this big. A free delivery promotion replaces this while it shows." />
+            {!zone && <NumberSetting form={form} name="maxRadiusMiles" hint="Customers can’t order from farther away." />}
+          </div>
+          {zone && <p className="text-sm text-slate-600">Stores here deliver up to {zone.maximumRouteMiles} miles. You can change that on the zone’s page.</p>}
+          {!zoneId && <SwitchSetting form={form} name="firstOrderFreeDelivery" label="Free delivery on a customer’s first order" note="In every zone. LIA pays the fee, and the driver earns the same." />}
+          <SwitchSetting form={form} name="peakSurchargeEnabled" label="It’s a busy time" note="Adds the extra below to every delivery fee until you turn it off." />
+          <div className="sm:max-w-[calc(50%-0.5rem)]"><NumberSetting form={form} name="peakSurchargeCents" /></div>
+        </SettingsCard>
+        <SettingsCard title="Service fee and smallest order" columns>
+          <NumberSetting form={form} name="serviceFeeRate" hint="Part of the price of the products" />
+          <NumberSetting form={form} name="defaultMinimumOrderCents" hint="A store can have its own." />
+          <NumberSetting form={form} name="minimumServiceFeeCents" />
+          <NumberSetting form={form} name="maximumServiceFeeCents" />
+        </SettingsCard>
+        <SettingsCard title="Driver pay" note="Tips are always extra. LIA pays the free delivery amounts." columns>
+          <NumberSetting form={form} name="driverMinimumPayCents" hint="When the customer pays for delivery" />
+          <span className="hidden sm:block" />
+          <NumberSetting form={form} name="freeDeliveryDriverIncentiveWithoutTipCents" />
+          <NumberSetting form={form} name="freeDeliveryDriverIncentiveWithTipCents" />
+        </SettingsCard>
+        {!zoneId && (
+          <SettingsCard title="Pickup" note="The same in every zone">
+            <SwitchSetting form={form} name="pickupEnabled" label="Customers can pick up orders" note="Each store also chooses if it offers pickup." />
+            <div className="grid items-start gap-x-4 gap-y-5 sm:grid-cols-2">
+              <NumberSetting form={form} name="pickupMinimumOrderCents" />
+              <NumberSetting form={form} name="pickupServiceFeeRate" />
+              <NumberSetting form={form} name="pickupMinimumServiceFeeCents" />
+              <NumberSetting form={form} name="pickupMaximumServiceFeeCents" />
+              <NumberSetting form={form} name="pickupPreparationMinutes" />
+              <NumberSetting form={form} name="pickupMaximumDistanceMiles" hint="In their own area, any distance is fine." />
+            </div>
+          </SettingsCard>
+        )}
+      </SettingsFormBody>
     </SettingsPage>
   );
 }

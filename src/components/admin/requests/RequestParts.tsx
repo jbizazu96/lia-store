@@ -8,7 +8,7 @@ import {focusRing} from "@/components/store/StoreFormFields";
 import {REQUEST_TYPES} from "@/config/requestTypes";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import type {AdminRequestListItem, AdminRequestType} from "@/types/adminWorkspace";
-import {supportOwnerLabel} from "@/config/supportStatus";
+import {supportNumberText, supportOwnerLabel} from "@/config/supportStatus";
 import {nextRequest, requestAddress, requestName, requestsAddress, requestStatus, requestsView, requestWish, type RequestsView} from "@/utils/adminRequests";
 import {displayOrderNumber, formatOrderDateOnly} from "@/utils/orderDisplay";
 import {isLate, timeSince} from "@/utils/waitingTime";
@@ -48,12 +48,12 @@ export function RequestRow({request, view}: {request: AdminRequestListItem; view
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <span className="min-w-0 break-words font-semibold text-slate-900">{name}</span>
-          {view.answered && <StatusPill {...requestStatus(request)} />}
+          {view.view === "answered" && <StatusPill {...requestStatus(request)} />}
         </span>
         <span className="mt-0.5 line-clamp-2 break-words text-sm text-slate-700">{requestWish(request)}</span>
         <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-          <WaitingSince date={request.date} waiting={!view.answered} />
-          <span className="inline-flex items-center gap-1"><kind.icon aria-hidden="true" className="h-3.5 w-3.5" /> {kind.short}</span>
+          <WaitingSince date={request.date} waiting={view.view === "waiting"} />
+          <span className="inline-flex items-center gap-1"><kind.icon aria-hidden="true" className="h-3.5 w-3.5" /> {kind.short} {supportNumberText(request.number)}</span>
           {request.type === "support" && <span>{supportOwnerLabel(request.ownerType)}</span>}
           {request.type === "refund" && <span className="break-all">{displayOrderNumber(request.orderNumber)}</span>}
           {request.handledBy && <span className="break-all">Handled by {request.handledBy}</span>}

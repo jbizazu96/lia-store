@@ -2,7 +2,7 @@ import {NextResponse, type NextRequest} from "next/server";
 import {siteOfHost, siteUrl, STORE_WORKSPACE_PAGES, websiteUrl, workspaceLink, type LiaSite, type WorkspaceSite} from "@/config/sites";
 
 /* Pages for customers. A /store/... that isn't a store owner's page is a store. */
-const CUSTOMER_PAGE = /^\/(home|search|store|product|cart|checkout|orders|notifications|profile|help|login|register|o)(\/|$)/;
+const CUSTOMER_PAGE = /^\/(home|search|store|product|cart|checkout|orders|notifications|profile|help|contact-support|login|register|o)(\/|$)/;
 /* Stores and drivers create their own accounts; the master admin adds administrators. */
 const SITES_WITH_SIGN_UP: readonly LiaSite[] = ["store", "driver"];
 

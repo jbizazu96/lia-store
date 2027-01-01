@@ -1,6 +1,6 @@
 "use client";
 
-import {SettingsCard, SettingsFormBody, SettingsPage, SwitchSetting} from "@/components/admin/settings/SettingsParts";
+import {MeaningCard, NeedList, SettingsCard, SettingsFormBody, SettingsPage, SwitchSetting} from "@/components/admin/settings/SettingsParts";
 import {useAdminAccess} from "@/context/AdminAccessContext";
 import {useSettingsForm, type SettingsValues} from "@/hooks/useSettingsForm";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
@@ -17,7 +17,7 @@ const DOCUMENTS: {key: StoreDocument; label: string; note: string}[] = [
   {key: "foodPermit", label: "Food permit", note: "Only restaurants are asked for it."},
 ];
 
-const load = async () => (await adminWorkspaceClientService.getStoreApplicationPolicy()).policy;
+const load = async () => (await adminWorkspaceClientService.getStoreApplicationPolicy.fresh()).policy;
 const toValues = (policy: AdminStoreApplicationPolicy): SettingsValues => ({
   ...Object.fromEntries(DOCUMENTS.map(({key}) => [key, policy.requiredDocuments[key] ?? true])),
   stripe: policy.requireStripeAccount,
@@ -35,7 +35,15 @@ export function AdminStoreRequirementsView() {
   const form = useSettingsForm({load, toValues, save, writable: useAdminAccess().canWrite("settings")});
 
   return (
-    <SettingsPage title="Store requirements" note="What a store needs before it can join LIA">
+    <SettingsPage
+      title="Store requirements"
+      note="What a store needs before it can join LIA"
+      aside={form.saved && (
+        <MeaningCard title="A new store needs">
+          <NeedList needs={[...DOCUMENTS.map(({key, label}) => ({label, on: form.values[key] === true})), {label: "Stripe account for payouts", on: form.values.stripe === true}]} />
+        </MeaningCard>
+      )}
+    >
       <SettingsFormBody form={form}>
         <SettingsCard title="Photos and documents" note="Stores can skip anything you turn off.">
           {DOCUMENTS.map(({key, label, note}) => <SwitchSetting key={key} form={form} name={key} label={label} note={note} />)}

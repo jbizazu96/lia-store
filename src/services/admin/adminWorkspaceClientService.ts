@@ -44,12 +44,12 @@ import type {
   AdminAuditLog,
   AdminRefundClaimDetail,
   AdminRequestListItem,
-  AdminRequestType,
   AdminOperationsOverview,
   AdminSearchResult,
   AdminOperationalControls,
   AdminDailyFinanceReport,
 } from "@/types/adminWorkspace";
+import type {RequestsView} from "@/utils/adminRequests";
 import type {HomePromotion, HomePromotionLayout, HomeTopCardLayout, TopCardDates} from "@/types/homePromotion";
 import type {StoreContractWorkspace} from "@/types/storeContract";
 import type {
@@ -345,19 +345,19 @@ export const adminWorkspaceClientService = {
   retryFailedJob: (type: string, id: string, reason: string) => call<{success: boolean}>("retryAdminFailedJob", {type, id, reason}),
   getDailyFinanceReports: adminRead<[], {reports: AdminDailyFinanceReport[]}>(call, "getAdminDailyFinanceReports"),
   runDailyFinancialReconciliation: (date: string) => call<{report: AdminDailyFinanceReport}>("runAdminDailyFinancialReconciliation", {date}),
-  getOperationalControls: () => call<{controls: AdminOperationalControls}>("getAdminOperationalControls"),
+  getOperationalControls: adminRead<[], {controls: AdminOperationalControls}>(call, "getAdminOperationalControls"),
   saveOperationalControls: (controls: AdminOperationalControls) => call<{success: boolean; controls: AdminOperationalControls}>("saveAdminOperationalControls", {controls}),
-  getCommissionSettings: (cursor?: string) => call<AdminCommissionSettings>("getAdminCommissionSettings", cursor ? {cursor} : undefined),
-  getMarketplacePricingPolicy: () => call<{policy: Record<string, number | boolean> | null}>("getAdminMarketplacePricingPolicy"),
+  getCommissionSettings: adminRead<[cursor?: string], AdminCommissionSettings>(call, "getAdminCommissionSettings", (cursor) => cursor ? {cursor} : undefined),
+  getMarketplacePricingPolicy: adminRead<[], {policy: Record<string, number | boolean> | null}>(call, "getAdminMarketplacePricingPolicy"),
   saveDefaultStoreCommission: (basisPoints: number) => call<{success: boolean}>("saveAdminDefaultStoreCommission", {basisPoints}),
   saveDefaultDriverCommission: (basisPoints: number) => call<{success: boolean}>("saveAdminDefaultDriverCommission", {basisPoints}),
   saveMarketplacePricingPolicy: (policy: Record<string, number | boolean>) => call<{success: boolean}>("saveAdminMarketplacePricingPolicy", {policy}),
   saveStoreCommissionOverride: (storeId: string, basisPoints: number | null) => call<{success: boolean}>("saveAdminStoreCommissionOverride", {storeId, basisPoints}),
-  getStoreApplicationPolicy: () => call<{policy: AdminStoreApplicationPolicy}>("getAdminStoreApplicationPolicy"),
+  getStoreApplicationPolicy: adminRead<[], {policy: AdminStoreApplicationPolicy}>(call, "getAdminStoreApplicationPolicy"),
   saveStoreApplicationPolicy: (policy: AdminStoreApplicationPolicy) => call<{success: boolean}>("saveAdminStoreApplicationPolicy", {policy}),
-  getDriverApplicationPolicy: () => call<{policy: AdminDriverApplicationPolicy}>("getAdminDriverApplicationPolicy"),
+  getDriverApplicationPolicy: adminRead<[], {policy: AdminDriverApplicationPolicy}>(call, "getAdminDriverApplicationPolicy"),
   saveDriverApplicationPolicy: (policy: AdminDriverApplicationPolicy) => call<{success: boolean}>("saveAdminDriverApplicationPolicy", {policy}),
-  getOrderDeliveryPolicy: () => call<{policy: AdminOrderDeliveryPolicy}>("getAdminOrderDeliveryPolicy"),
+  getOrderDeliveryPolicy: adminRead<[], {policy: AdminOrderDeliveryPolicy}>(call, "getAdminOrderDeliveryPolicy"),
   saveOrderDeliveryPolicy: (policy: AdminOrderDeliveryPolicy) => call<{success: boolean}>("saveAdminOrderDeliveryPolicy", {policy}),
   getCustomers: adminRead<[input?: {search?: string; status?: "all" | "active" | "suspended"; cursor?: string}], {customers: AdminCustomerListItem[]; nextCursor: string | null}>(
     call, "getAdminCustomers", (input) => input,
@@ -459,9 +459,11 @@ export const adminWorkspaceClientService = {
     serviceZoneIds?: string[];
     orderZoneIds?: string[];
   }) => call<{success: boolean}>("setAdminAccountZoneAssignment", input),
-  getRequests: adminRead<[view?: {type: AdminRequestType | null; answered: boolean}, cursor?: string], {requests: AdminRequestListItem[]; nextCursor: string | null}>(
-    call, "getAdminRequests", (view, cursor) => ({...(view?.answered ? {view: "answered"} : {}), ...(view?.type ? {type: view.type} : {}), ...(cursor ? {cursor} : {})}),
+  /** `ownerId` is for one person's support history. */
+  getRequests: adminRead<[view?: RequestsView & {ownerId?: string}, cursor?: string], {requests: AdminRequestListItem[]; nextCursor: string | null}>(
+    call, "getAdminRequests", ({type, view, ownerId} = {type: null, view: "waiting"}, cursor) => ({...(view === "waiting" ? {} : {view}), ...(type ? {type} : {}), ...(ownerId ? {ownerId} : {}), ...(cursor ? {cursor} : {})}),
   ),
+  findSupport: (number: number) => call<{requests: AdminRequestListItem[]}>("getAdminRequests", {number}),
   getRefundClaim: adminRead<[claimId: string], AdminRefundClaimDetail>(call, "getAdminRefundClaim", (claimId) => ({claimId})),
   decideRefundClaim: (input: {
     claimId: string;

@@ -407,6 +407,8 @@ export interface AdminRequestListItem {
   message: string;
   orderNumber: string;
   handledBy: string;
+  /** Only support has one. */
+  number: number | null;
 }
 
 export interface AdminRefundClaimDetail {

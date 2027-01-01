@@ -10,6 +10,7 @@ const PAGES = new Map<string, Href>([
   ["/notifications", "/notifications"],
   ["/profile", "/profile"],
   ["/help", "/support"],
+  ["/contact-support", "/contact-support"],
 ]);
 
 /*
@@ -19,6 +20,8 @@ const PAGES = new Map<string, Href>([
 export function linkTarget(link: unknown, orderId?: unknown): Href | null {
   if (typeof orderId === "string" && /^[\w-]+$/.test(orderId)) return `/orders/${orderId}`;
   if (typeof link !== "string") return null;
+  const chat = /^\/contact-support\?chat=([\w-]+)$/.exec(link.trim().replace(/^lia:\/\//, "/"));
+  if (chat) return `/support-chat/${chat[1]}`;
   const path = link.trim().replace(/^lia:\/\//, "/").replace(/[?#].*$/, "").replace(/(.)\/$/, "$1");
   const page = PAGES.get(path);
   if (page) return page;

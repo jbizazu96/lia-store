@@ -13,8 +13,11 @@ export function supportOwnerLabel(ownerType: string): string {
   return OWNER_LABELS[ownerType] ?? "Account";
 }
 
-/** Stores and drivers have the chat on their site. Everyone else gets the answers by email. */
-export const canChat = (ownerType: string): boolean => ownerType === "store" || ownerType === "driver";
+/** How LIA answers: in the chat, or by email. People choose it when they write. */
+export type SupportChannel = "chat" | "email";
+
+/** "#1001", or nothing while a number isn't known. */
+export const supportNumberText = (number: number | null): string => number === null ? "" : `#${number}`;
 
 export const SUPPORT_TOPICS = [
   {value: "account", label: "Account"},

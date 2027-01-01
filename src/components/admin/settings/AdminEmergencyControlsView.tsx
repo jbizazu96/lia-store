@@ -1,7 +1,8 @@
 "use client";
 
 import {AlertTriangle} from "lucide-react";
-import {NumberSetting, SettingsCard, SettingsFormBody, SettingsPage, SwitchSetting} from "@/components/admin/settings/SettingsParts";
+import {MeaningCard, NumberSetting, SettingsCard, SettingsFormBody, SettingsPage, SwitchSetting} from "@/components/admin/settings/SettingsParts";
+import {StateRow} from "@/components/admin/review/ReviewParts";
 import {FormField, inputClass} from "@/components/store/StoreFormFields";
 import {useAdminAccess} from "@/context/AdminAccessContext";
 import {useConfirmation} from "@/context/ConfirmationContext";
@@ -21,7 +22,7 @@ const RULES: Record<string, NumberRule> = {
 /* Maintenance mode does the same as pausing checkout, so they are one switch here. */
 const checkoutIsPaused = (controls: AdminOperationalControls) => controls.checkoutPaused || controls.maintenanceMode;
 
-const load = async () => (await adminWorkspaceClientService.getOperationalControls()).controls;
+const load = async () => (await adminWorkspaceClientService.getOperationalControls.fresh()).controls;
 const toValues = (controls: AdminOperationalControls): SettingsValues => ({
   checkout: checkoutIsPaused(controls),
   payouts: controls.transfersPaused,
@@ -63,7 +64,18 @@ export function AdminEmergencyControlsView() {
   const paused = form.saved ? [checkoutIsPaused(form.saved) && "Checkout is paused. Customers can’t order.", form.saved.transfersPaused && "Payouts are paused."].filter(Boolean) : [];
 
   return (
-    <SettingsPage title="Emergency controls" note="Stop something quickly when there’s a problem">
+    <SettingsPage
+      title="Emergency controls"
+      note="Stop something quickly when there’s a problem"
+      aside={form.saved && (
+        <MeaningCard title="Right now">
+          <ul className="space-y-4">
+            <StateRow on={!checkoutIsPaused(form.saved)} label={checkoutIsPaused(form.saved) ? "Checkout is paused" : "Checkout is open"} note={checkoutIsPaused(form.saved) ? "Customers can’t order." : "Customers can order."} />
+            <StateRow on={!form.saved.transfersPaused} label={form.saved.transfersPaused ? "Payouts are paused" : "Payouts are running"} note={form.saved.transfersPaused ? "The money waits and goes out later." : "Stores and drivers get their money."} />
+          </ul>
+        </MeaningCard>
+      )}
+    >
       {paused.length > 0 && (
         <p role="status" className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-900">
           <AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0 text-red-700" /> {paused.join(" ")}
