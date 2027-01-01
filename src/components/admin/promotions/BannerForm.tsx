@@ -8,6 +8,7 @@ import {BannerStores} from "@/components/admin/promotions/BannerStores";
 import {PromotionIdeas} from "@/components/admin/promotions/PromotionIdeas";
 import {requestCardClass} from "@/components/admin/requests/RequestParts";
 import {focusRing, FormField, inputClass, SwitchField} from "@/components/store/StoreFormFields";
+import {DateInput} from "@/components/ui/DateInput";
 import {HOME_PROMOTION_PICTURES, MOST_PROMOTION_STORES, type HomePromotionPicture, type HomePromotionTheme} from "@/types/homePromotion";
 import {getTopCardStores} from "@/services/admin/adminBannerService";
 import type {AdminTopCardStore} from "@/types/adminWorkspace";
@@ -318,10 +319,10 @@ export function BannerForm({initial, isNew, writable, onSave, children}: BannerF
         <AdminFormCard title="When it shows" description={`It turns off by itself when it ends. Leave a date empty for no limit. ${timeZoneNote()}`}>
           <div className="grid gap-5 lg:grid-cols-2">
             <FormField id="banner-starts" label="Starts" optional>
-              {(control) => <input {...control} type="datetime-local" value={starts} onChange={(event) => { setStarts(event.target.value); setErrors({...errors, ends: undefined}); }} className={inputClass} />}
+              {(control) => <DateInput {...control} type="datetime-local" value={starts} onChange={(event) => { setStarts(event.target.value); setErrors({...errors, ends: undefined}); }} className={inputClass} />}
             </FormField>
             <FormField id="banner-ends" label="Ends" optional error={errors.ends}>
-              {(control) => <input {...control} type="datetime-local" value={ends} onChange={(event) => { setEnds(event.target.value); setErrors({...errors, ends: undefined}); }} className={inputClass} />}
+              {(control) => <DateInput {...control} type="datetime-local" value={ends} onChange={(event) => { setEnds(event.target.value); setErrors({...errors, ends: undefined}); }} className={inputClass} />}
             </FormField>
           </div>
           {(promises.firstOrder || firstOrderOnly) && <SwitchField label="Only for a first order" description="It disappears for a customer once they have ordered." checked={firstOrderOnly} onChange={setFirstOrder} />}

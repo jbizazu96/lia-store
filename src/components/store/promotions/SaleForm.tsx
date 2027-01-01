@@ -4,6 +4,7 @@ import {useState, type FormEvent} from "react";
 import {Gift, LoaderCircle, Percent, Tag} from "lucide-react";
 import {SaleProducts} from "@/components/store/promotions/SaleProducts";
 import {focusRing, FormCard, FormField, inputClass, SwitchField} from "@/components/store/StoreFormFields";
+import {DateInput} from "@/components/ui/DateInput";
 import {useConfirmation} from "@/context/ConfirmationContext";
 import {useStoreWording} from "@/hooks/useStoreWording";
 import type {StoreSaleChoices} from "@/services/store/storeSaleClientService";
@@ -178,10 +179,10 @@ export function SaleForm({choices, from, isNew, productId, onSave}: SaleFormProp
         <FormCard title="When" description={`Prices change by themselves at these times. ${timeZoneNote()}`}>
           <div className="grid gap-5 lg:grid-cols-2">
             <FormField id="sale-starts" label="Starts" optional hint={started ? "It already started." : "Leave empty to start now."}>
-              {(control) => <input {...control} type="datetime-local" disabled={started} value={starts} onChange={(event) => { setStarts(event.target.value); setErrors({...errors, ends: undefined}); }} className={inputClass} />}
+              {(control) => <DateInput {...control} type="datetime-local" disabled={started} value={starts} onChange={(event) => { setStarts(event.target.value); setErrors({...errors, ends: undefined}); }} className={inputClass} />}
             </FormField>
             <FormField id="sale-ends" label="Ends" optional hint="Leave empty to keep it on until you end it." error={errors.ends}>
-              {(control) => <input {...control} type="datetime-local" value={ends} onChange={(event) => { setEnds(event.target.value); setErrors({...errors, ends: undefined}); }} className={inputClass} />}
+              {(control) => <DateInput {...control} type="datetime-local" value={ends} onChange={(event) => { setEnds(event.target.value); setErrors({...errors, ends: undefined}); }} className={inputClass} />}
             </FormField>
           </div>
           {!told && <SwitchField label="Tell customers nearby" description={`One message a few minutes after it starts, to customers you can deliver to. Your ${wording.business} can send one every ${STORE_SALE_LIMITS.newsEveryDays} days.`} checked={tell} onChange={setTell} />}

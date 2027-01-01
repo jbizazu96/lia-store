@@ -98,6 +98,136 @@ body {
   }
 }
 
+/*
+|--------------------------------------------------------------------------
+| Date and time fields (components/ui/DateInput.tsx)
+|--------------------------------------------------------------------------
+|
+| Without `appearance: none` an iPhone ignores the field's width. A tap
+| anywhere in the field opens the calendar or the clock, not only on the icon.
+|
+*/
+.date-input {
+  container: date-input / inline-size;
+}
+
+.date-input-time {
+  container-name: time-input;
+}
+
+.date-input input {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding-right: 2.75rem;
+  font-weight: 400;
+  text-align: left;
+}
+
+.date-input input::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.date-input input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.date-input input[data-empty] {
+  color: transparent;
+}
+
+.date-input-empty,
+.date-input-icon {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: #64748b;
+}
+
+.date-input-empty {
+  left: 0.9rem;
+  right: 2.75rem;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.date-input-icon {
+  right: 0.85rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: #c2410c;
+}
+
+.date-input input:disabled ~ * {
+  color: #94a3b8;
+}
+
+@media (min-width: 640px) {
+  .date-input-empty {
+    font-size: 0.875rem;
+  }
+}
+
+/* With a keyboard the date can be typed, so its parts show while it is being edited. */
+@media (hover: hover) and (pointer: fine) {
+  .date-input input[data-empty]:focus {
+    color: #0f172a;
+  }
+
+  .date-input input:focus ~ .date-input-empty {
+    display: none;
+  }
+}
+
+/* Too narrow for everything: the date comes before the icon. */
+@container date-input (max-width: 11rem) {
+  .date-input input:not([data-empty]) {
+    padding-right: 0.5rem;
+  }
+
+  .date-input input:not([data-empty]) ~ .date-input-icon,
+  .date-input-empty span {
+    display: none;
+  }
+}
+
+@container time-input (max-width: 8.5rem) {
+  .date-input input:not([data-empty]) {
+    padding-right: 0.5rem;
+  }
+
+  .date-input input:not([data-empty]) ~ .date-input-icon,
+  .date-input-empty span {
+    display: none;
+  }
+}
+
+/* Firefox shows its own icon. */
+@supports (-moz-appearance: none) {
+  .date-input-icon {
+    display: none;
+  }
+
+  .date-input input {
+    padding-right: 0.875rem;
+  }
+}
+
 /* Hide scrollbar for category and product scrolls */
 .scrollbar-hide::-webkit-scrollbar {
   display: none;

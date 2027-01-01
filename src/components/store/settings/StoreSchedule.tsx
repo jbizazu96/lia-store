@@ -1,11 +1,12 @@
 "use client";
 
 import {FieldError, FormCard, focusRing, inputClass} from "@/components/store/StoreFormFields";
+import {DateInput} from "@/components/ui/DateInput";
 import type {StoreWorkspaceStore} from "@/services/store/storeWorkspaceClientService";
 import {setDayOpen} from "@/utils/storeSettings";
 
 /* Phones open the picker from anywhere in the box, so its icon is left out there. */
-const timeClass = `${inputClass} min-w-0 flex-1 sm:w-32 sm:flex-none max-sm:[&::-webkit-calendar-picker-indicator]:hidden`;
+const timePlace = "flex-1 sm:w-36 sm:flex-none";
 
 type ScheduleDay = StoreWorkspaceStore["schedule"][number];
 
@@ -41,9 +42,9 @@ export function StoreSchedule({store, onChange, errors}: StoreScheduleProps) {
             </label>
             {!day.isClosed && (
               <div className="col-span-2 flex items-center gap-2 sm:col-span-1 sm:justify-end">
-                <input type="time" aria-label={`${day.day} opening time`} value={day.open} onChange={(event) => updateDay(day.day, (current) => ({...current, open: event.target.value}))} className={timeClass} />
+                <DateInput type="time" aria-label={`${day.day} opening time`} value={day.open} onChange={(event) => updateDay(day.day, (current) => ({...current, open: event.target.value}))} wrapperClassName={timePlace} className={inputClass} />
                 <span className="text-sm text-slate-500">to</span>
-                <input type="time" aria-label={`${day.day} closing time`} value={day.close} onChange={(event) => updateDay(day.day, (current) => ({...current, close: event.target.value}))} className={timeClass} />
+                <DateInput type="time" aria-label={`${day.day} closing time`} value={day.close} onChange={(event) => updateDay(day.day, (current) => ({...current, close: event.target.value}))} wrapperClassName={timePlace} className={inputClass} />
               </div>
             )}
           </li>

@@ -224,6 +224,7 @@ At delivery, `functions/src/delivery/deliveryProof.ts` copies the signature and 
 
 - The Firestore database is named `default`, not Firebase's usual `(default)`. In mobile, import `db` from `@/lib/firebase`.
 - There is one Firebase project, `lia-store`, and it is live. Local apps read and write real data. Stripe is in test mode locally.
+- On the website, use `DateInput` (`components/ui`) for every date or time, never `<input type="date">`: an iPhone shows an empty one as a blank box and lets it grow out of its card. `TextField` on the driver site uses it by itself.
 - If new styles are missing after `npm run build`, delete `.next` and build again: an old cache can leave them out.
 - Pushing to `main` releases the website. It does not deploy Firebase Functions; those are deployed by name.
 - `shared/` must not import React, Next.js, Firebase or anything outside itself; a test checks this. Some `src/` files are one-line pointers to it, so edit the `shared/` file. Mobile imports it as `@shared/...`.

@@ -1,5 +1,6 @@
-import type {InputHTMLAttributes} from "react";
+import type {ChangeEvent, InputHTMLAttributes} from "react";
 import {FormField, inputClass} from "@/components/store/StoreFormFields";
+import {DateInput, isDateInputType} from "@/components/ui/DateInput";
 import {UsStateSelect} from "@/components/ui/UsStateSelect";
 
 interface FieldProps {
@@ -19,7 +20,10 @@ interface TextFieldProps extends FieldProps {
 export function TextField({id, label, value, onChange, optional, hint, error, input}: TextFieldProps) {
   return (
     <FormField id={id} label={label} optional={optional} hint={hint} error={error}>
-      {(control) => <input {...control} {...input} required={!optional} value={value} onChange={(event) => onChange(event.target.value)} className={inputClass} />}
+      {(control) => {
+        const all = {...control, ...input, required: !optional, value, onChange: (event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value), className: inputClass};
+        return isDateInputType(input?.type) ? <DateInput {...all} type={input.type} /> : <input {...all} />;
+      }}
     </FormField>
   );
 }

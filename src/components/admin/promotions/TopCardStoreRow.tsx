@@ -2,6 +2,7 @@ import Image from "next/image";
 import {CalendarClock} from "lucide-react";
 import {BannerStatusBadge} from "@/components/admin/promotions/BannerParts";
 import {focusRing, FormField, inputClass, SwitchField} from "@/components/store/StoreFormFields";
+import {DateInput} from "@/components/ui/DateInput";
 import type {AdminTopCardStore} from "@/types/adminWorkspace";
 import {datesText, type BannerStatus} from "@/utils/homeBanners";
 
@@ -52,10 +53,10 @@ export function TopCardStoreRow({store, on, status, draft, problem, writable, on
         <div className="mt-4 sm:pl-[60px]">
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField id={`starts-${store.id}`} label="Starts" optional>
-              {(control) => <input {...control} type="datetime-local" value={draft.starts} onChange={(event) => onDates({...draft, starts: event.target.value})} className={inputClass} />}
+              {(control) => <DateInput {...control} type="datetime-local" value={draft.starts} onChange={(event) => onDates({...draft, starts: event.target.value})} className={inputClass} />}
             </FormField>
             <FormField id={`ends-${store.id}`} label="Ends" optional error={problem ?? undefined}>
-              {(control) => <input {...control} type="datetime-local" value={draft.ends} onChange={(event) => onDates({...draft, ends: event.target.value})} className={inputClass} />}
+              {(control) => <DateInput {...control} type="datetime-local" value={draft.ends} onChange={(event) => onDates({...draft, ends: event.target.value})} className={inputClass} />}
             </FormField>
           </div>
           {(draft.starts || draft.ends) && <button type="button" onClick={() => onDates({starts: "", ends: ""})} className={`mt-2 min-h-9 rounded text-sm font-semibold text-orange-700 hover:text-orange-800 ${focusRing}`}>Remove dates</button>}

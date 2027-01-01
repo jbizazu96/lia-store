@@ -8,6 +8,7 @@ import {cardClass} from "@/components/admin/revenue/RevenueParts";
 import {focusRing, inputClass} from "@/components/store/StoreFormFields";
 import {StorePagination} from "@/components/store/StorePagination";
 import {FilterTabs} from "@/components/workspace/FilterTabs";
+import {DateInput} from "@/components/ui/DateInput";
 import {useApplicationReview} from "@/hooks/useApplicationReview";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import type {AdminDailyFinanceReport} from "@/types/adminWorkspace";
@@ -150,7 +151,7 @@ export function DailyCheck({writable, children}: {writable: boolean; children: R
             <form noValidate onSubmit={(event) => void check(event)} className="mt-4 space-y-3">
               <label className="block min-w-0 text-sm font-medium text-slate-700">
                 Day
-                <input type="date" value={date} max={loaded.lastDay} onChange={(event) => { setChosenDate(event.target.value); setError(""); }} aria-describedby={error ? "check-error" : undefined} aria-invalid={error ? true : undefined} className={`${inputClass} mt-1.5`} />
+                <DateInput type="date" value={date} max={loaded.lastDay} onChange={(event) => { setChosenDate(event.target.value); setError(""); }} aria-describedby={error ? "check-error" : undefined} aria-invalid={error ? true : undefined} wrapperClassName="mt-1.5" className={inputClass} />
               </label>
               {error && <p id="check-error" role="alert" className="text-sm font-medium text-red-700">{error}</p>}
               <button type="submit" disabled={checking} className={`inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-orange-700 disabled:opacity-60 ${focusRing}`}>

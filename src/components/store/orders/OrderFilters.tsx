@@ -6,6 +6,7 @@
 
 import {useState} from "react";
 import {CalendarDays, Download, Search, X} from "lucide-react";
+import {DateInput} from "@/components/ui/DateInput";
 
 interface OrderFiltersProps {
   searchQuery: string;
@@ -80,11 +81,11 @@ export function OrderFilters({
         <div id="order-date-filters" className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 sm:flex sm:items-end">
           <label className="min-w-0 text-xs font-medium text-slate-600">
             Paid from
-            <input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => onFromDateChange(event.target.value)} className={`${inputClass} mt-1.5 px-3`} />
+            <DateInput type="date" value={fromDate} max={toDate || undefined} onChange={(event) => onFromDateChange(event.target.value)} wrapperClassName="mt-1.5 sm:w-48" className={`${inputClass} pl-3.5`} />
           </label>
           <label className="min-w-0 text-xs font-medium text-slate-600">
             Paid through
-            <input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => onToDateChange(event.target.value)} className={`${inputClass} mt-1.5 px-3`} />
+            <DateInput type="date" value={toDate} min={fromDate || undefined} onChange={(event) => onToDateChange(event.target.value)} wrapperClassName="mt-1.5 sm:w-48" className={`${inputClass} pl-3.5`} />
           </label>
         </div>
       )}

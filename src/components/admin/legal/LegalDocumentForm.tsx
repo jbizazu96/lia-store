@@ -6,6 +6,7 @@ import {AdminFormCard} from "@/components/admin/AdminFormCard";
 import {LegalDates} from "@/components/legal/LegalDates";
 import {LegalText} from "@/components/legal/LegalText";
 import {focusRing, FormField, inputClass, SwitchField} from "@/components/store/StoreFormFields";
+import {DateInput} from "@/components/ui/DateInput";
 import {useUnsavedChanges} from "@/hooks/useUnsavedChanges";
 import type {LegalDocumentInput} from "@/services/legal/adminLegalDocumentsClientService";
 import {legalDateLabel, legalDay, legalPage, today, versionLabel} from "@/utils/legalDocuments";
@@ -98,7 +99,7 @@ export function LegalDocumentForm({initial, isNewDocument, isNew, checkTitle, on
               </FormField>
             )}
             <FormField id="legal-effective" label="In effect from" hint={page ? "Shown to readers. The text itself changes as soon as you publish." : undefined} error={errors.effective}>
-              {(control) => <input {...control} type="date" value={effective} onChange={(event) => { setEffective(event.target.value); setErrors({...errors, effective: undefined}); }} className={`${inputClass} sm:max-w-56`} />}
+              {(control) => <DateInput {...control} type="date" value={effective} onChange={(event) => { setEffective(event.target.value); setErrors({...errors, effective: undefined}); }} wrapperClassName="sm:max-w-56" className={inputClass} />}
             </FormField>
             <FormField id="legal-summary" label="What changed" optional hint="Only your team sees this.">
               {(control) => <textarea {...control} rows={3} maxLength={1000} value={summary} onChange={(event) => setSummary(event.target.value)} className={`${inputClass} !h-auto py-3 leading-6`} />}

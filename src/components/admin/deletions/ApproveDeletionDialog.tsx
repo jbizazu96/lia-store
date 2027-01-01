@@ -4,6 +4,7 @@ import {useState} from "react";
 import {CalendarClock, LoaderCircle} from "lucide-react";
 import {StoreDialog} from "@/components/store/StoreDialog";
 import {focusRing, inputClass} from "@/components/store/StoreFormFields";
+import {DateInput} from "@/components/ui/DateInput";
 import {deletionDateLimits} from "@/utils/accountDeletions";
 import {formatOrderDateOnly} from "@/utils/orderDisplay";
 
@@ -54,7 +55,7 @@ export function ApproveDeletionDialog({name, onConfirm, onClose}: ApproveDeletio
       <p>LIA emails them the date. You can still keep the account until that day. After that, it can’t be undone.</p>
       <label className="mt-4 block text-sm font-medium text-slate-700">
         Delete the account on
-        <input type="date" min={limits.first} max={limits.last} value={date} disabled={busy} onChange={(event) => { setDate(event.target.value); setError(""); }} className={`${inputClass} mt-1.5 font-normal`} />
+        <DateInput type="date" min={limits.first} max={limits.last} value={date} disabled={busy} onChange={(event) => { setDate(event.target.value); setError(""); }} wrapperClassName="mt-1.5" className={inputClass} />
       </label>
       <p className="mt-1.5 text-xs text-slate-500">30 days is usual. The longest is 90.</p>
       {error && <p role="alert" className="mt-2 font-medium text-red-700">{error}</p>}

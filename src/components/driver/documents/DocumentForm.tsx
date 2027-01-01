@@ -5,6 +5,7 @@ import {Camera, Check} from "lucide-react";
 import {StoreDialog} from "@/components/store/StoreDialog";
 import {FormField, focusRing, inputClass} from "@/components/store/StoreFormFields";
 import {UsStateSelect} from "@/components/ui/UsStateSelect";
+import {DateInput} from "@/components/ui/DateInput";
 import {auth} from "@/lib/firebase";
 import {driverImageService, type DriverImageField} from "@/services/driver/driverImageService";
 import {driverWorkspaceClientService} from "@/services/driver/driverWorkspaceClientService";
@@ -118,7 +119,7 @@ export function DocumentForm({document, onClose, onSent}: DocumentFormProps) {
           </FormField>
         )}
         <FormField id="end-date" label="The day it ends">
-          {(control) => <input {...control} required type="date" min={tomorrow()} value={endDate} onChange={(event) => setEndDate(event.target.value)} className={inputClass} />}
+          {(control) => <DateInput {...control} required type="date" min={tomorrow()} value={endDate} onChange={(event) => setEndDate(event.target.value)} className={inputClass} />}
         </FormField>
         {error && <p role="alert" className="font-medium text-red-700">{error}</p>}
       </form>
