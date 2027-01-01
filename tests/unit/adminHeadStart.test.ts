@@ -32,7 +32,7 @@ beforeEach(() => {
 const ALWAYS = ["getAdminWorkspaceEntry", "getAdminNotifications"];
 
 it.each([
-  ["/", ["getAdminWorkspaceOverview"]],
+  ["/", ["getAdminWorkspaceOverview", "getAdminWorkspaceOverview"]],
   ["/store-applications", ["getAdminStoreApplications"]],
   ["/store-applications/s1", ["getAdminStoreApplication"]],
   ["/orders/o1", ["getAdminOrder"]],

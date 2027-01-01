@@ -17,12 +17,18 @@ export interface AdminWorkspaceOverview {
     pendingDriverApplications: number;
     pendingDeletionRequests: number;
     failedTransfers: number;
-    pendingRefunds: number;
-    totalStores: number;
-    totalDrivers: number;
-    totalCustomers: number;
-    totalOrders: number;
+    failedRefunds: number;
+    refundClaims: number;
+    /** Not answered yet. */
+    supportRequests: number;
   };
+}
+
+/** What only the Home page shows. */
+export interface AdminHome {
+  totals: {stores: number; drivers: number; customers: number; orders: number};
+  /** Paid orders that are under way, by status. */
+  orders: Record<"pending" | "accepted" | "preparing" | "ready_for_pickup" | "out_for_delivery", number>;
 }
 
 export interface AdminSearchResult {type: string; id: string; title: string; subtitle: string; href: string}

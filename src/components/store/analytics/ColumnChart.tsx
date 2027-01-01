@@ -70,11 +70,14 @@ export function ColumnChart({title, columns, className = "h-48"}: ColumnChartPro
           </div>
         </div>
       </div>
-      <table className="sr-only">
-        <caption>{title}. Highest: {count.format(highest)}.</caption>
-        <thead><tr><th scope="col">Time</th><th scope="col">Orders</th></tr></thead>
-        <tbody>{columns.map((column) => <tr key={column.key}><th scope="row">{column.label}</th><td>{column.value}</td></tr>)}</tbody>
-      </table>
+      {/* The box is hidden, not the table: a table never gets narrower than its words and would widen the page. */}
+      <div className="sr-only">
+        <table>
+          <caption>{title}. Highest: {count.format(highest)}.</caption>
+          <thead><tr><th scope="col">Time</th><th scope="col">Orders</th></tr></thead>
+          <tbody>{columns.map((column) => <tr key={column.key}><th scope="row">{column.label}</th><td>{column.value}</td></tr>)}</tbody>
+        </table>
+      </div>
     </>
   );
 }

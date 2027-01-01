@@ -36,6 +36,7 @@ import type {
   AdminStoreApplicationDetail,
   AdminWorkspaceEntry,
   AdminWorkspaceOverview,
+  AdminHome,
   AdminStoreApplicationPolicy,
   AdminDriverApplicationPolicy,
   AdminOrderDeliveryPolicy,
@@ -183,7 +184,8 @@ export const adminWorkspaceClientService = {
   },
 
   getEntry: adminRead<[], AdminWorkspaceEntry>(call, "getAdminWorkspaceEntry"),
-  getOverview: adminRead<[], AdminWorkspaceOverview>(call, "getAdminWorkspaceOverview"),
+  getOverview: adminRead<[], AdminWorkspaceOverview>(call, "getAdminWorkspaceOverview", () => ({part: "queue"})),
+  getHome: adminRead<[], AdminHome>(call, "getAdminWorkspaceOverview", () => ({part: "home"})),
 
   getStoreApplications: adminRead<[status?: AdminApplicationStatus, cursor?: string, storeKind?: StoreKind, search?: string], AdminApplicationsPage>(
     call, "getAdminStoreApplications",

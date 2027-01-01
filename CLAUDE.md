@@ -176,7 +176,8 @@ Later, a big project of its own: a LIA Driver phone app together with driver man
 
 Each part is shown to the owner before the next one starts. Page addresses stay the same.
 - [x] **1. Menu and top bar** (2027-01-01): nine rows, four of them groups that open (`src/config/adminNavigation.ts`, `components/admin/shell`). A group with one page left for an administrator shows that page. Notifications are the bell. Use the menu's names for the pages everywhere. The search at the top (⌘K) goes to pages and settings while typing, and looks in LIA only when asked (`searchAdminWorkspace`, for administrators with System status)
-- [ ] 2. Home · 3. Orders and Requests, with counts for Support and Refund claims · 4. Stores, Drivers and Customers · 5. Money · 6. Marketplace · 7. Settings
+- [x] **2. Home** (2027-01-01): what waits for this administrator, in the order to do it (`utils/adminHome.ts`), the orders under way as stops on the road, the last 7 days and totals. `getAdminWorkspaceOverview` answers in two parts, because every page asks for the first: `queue` (the menu's counts) and `home`. Add a new kind of waiting work to both `queue` and `adminTodos`
+- [ ] 3. Orders and Requests · 4. Stores, Drivers and Customers · 5. Money · 6. Marketplace · 7. Settings
 
 ## Order ticket
 

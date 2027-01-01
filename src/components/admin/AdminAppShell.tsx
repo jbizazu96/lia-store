@@ -45,7 +45,9 @@ function AdminFrame({children}: {children: React.ReactNode}) {
     "/store-applications": waiting(queue?.pendingStoreApplications),
     "/driver-applications": waiting(queue?.pendingDriverApplications),
     "/deletion-requests": waiting(queue?.pendingDeletionRequests),
-    "/finance": waiting(queue?.failedTransfers, "failed transfers"),
+    "/refund-claims": waiting(queue?.refundClaims),
+    "/support": waiting(queue?.supportRequests, "to answer"),
+    "/finance": waiting(queue && queue.failedTransfers + queue.failedRefunds, "failed payments"),
   };
   const menu = visibleAdminMenu((permission) => permission === "any" || (permission === "master" ? isMaster : can(permission)));
 

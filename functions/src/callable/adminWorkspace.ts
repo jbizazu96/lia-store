@@ -62,6 +62,15 @@ async function countCollection(
   return aggregate.data().count;
 }
 
+const ORDERS_UNDER_WAY = ["pending", "accepted", "preparing", "ready_for_pickup", "out_for_delivery"];
+
+/** Checkouts nobody paid stay "pending" too, so count only confirmed ones. */
+async function countConfirmedOrders(status: string): Promise<number> {
+  const aggregate = await db.collection("orders")
+    .where("checkoutStatus", "==", "confirmed").where("status", "==", status).count().get();
+  return aggregate.data().count;
+}
+
 /* Counting through a field every document has reads its index, not the documents. */
 async function countAllDocuments(
   collection: string,
@@ -268,6 +277,45 @@ export const getAdminWorkspaceOverview = onCall(
   async (request) => {
     await requireAdminPermission(request, "overview");
 
+    const part = record(request.data).part;
+
+    /* What waits for a decision. Every admin page asks for it, for the menu. */
+    if (part === "queue") {
+      const [
+        pendingStoreApplications, pendingDriverApplications, pendingDeletionRequests, failedTransfers,
+        failedRefunds, refundClaims, openSupport, supportInReview,
+      ] = await Promise.all([
+        countCollection("stores", "status", "pending_review"),
+        countCollection("drivers", "status", "pending_review"),
+        countCollection("accountDeletionRequests", "status", "pending_review"),
+        countCollection("paymentTransfers", "status", "failed"),
+        countCollection("paymentRefunds", "status", "failed"),
+        countCollection("refundClaims", "status", "pending_review"),
+        countCollection("accountSupportRequests", "status", "open"),
+        countCollection("accountSupportRequests", "status", "in_review"),
+      ]);
+      return {reviewQueue: {
+        pendingStoreApplications, pendingDriverApplications, pendingDeletionRequests, failedTransfers,
+        failedRefunds, refundClaims, supportRequests: openSupport + supportInReview,
+      }};
+    }
+
+    /* Only the Home page. */
+    if (part === "home") {
+      const [stores, drivers, customers, orders, ...underWay] = await Promise.all([
+        countAllDocuments("stores", "ownerId"),
+        countAllDocuments("drivers", "status"),
+        countCollection("users", "accountType", "customer"),
+        countCollection("orders", "checkoutStatus", "confirmed"),
+        ...ORDERS_UNDER_WAY.map(countConfirmedOrders),
+      ]);
+      return {
+        totals: {stores, drivers, customers, orders},
+        orders: Object.fromEntries(ORDERS_UNDER_WAY.map((status, index) => [status, underWay[index]])),
+      };
+    }
+
+    /* Website pages opened before 2027-01-02 ask for everything at once. */
     const [
       pendingStoreApplications,
       pendingDriverApplications,

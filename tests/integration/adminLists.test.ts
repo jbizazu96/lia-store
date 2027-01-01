@@ -59,7 +59,11 @@ beforeAll(async () => {
   order("walter", 1, {customer: {name: "Walter Finch", email: "finch@example.com"}, status: "picked_up", store: {id: "lists-closed", name: "Quiet Corner"}, delivery: {driverId: "lists-driver", driverName: "Wendell Vance"}});
   order("unsent", 2, {status: "accepted", shipday: {status: "creation_failed"}});
   order("nodriver", 3, {status: "preparing", shipday: {orderId: "77", status: "pending"}});
-  order("unpaid", 0, {checkoutStatus: "awaiting_payment"});
+  order("unpaid", 0, {checkoutStatus: "awaiting_payment", status: "pending"});
+  order("waiting", 4, {status: "pending", customer: {name: "Nia Cole", email: "nia@example.com"}, store: {id: "lists-other", name: "Other Shop"}});
+  put("refundClaims/home-claim", {status: "pending_review", createdAt: daysAgo(1)});
+  put("refundClaims/home-done", {status: "approved", createdAt: daysAgo(1)});
+  ["open", "in_review", "responded", "resolved"].forEach((status) => put(`accountSupportRequests/home-${status}`, {status, createdAt: daysAgo(1)}));
 
   const old = daysAgo(3).toISOString(); const fresh = new Date().toISOString();
   put("paymentTransfers/walter_store", {orderId: "walter", recipient: {type: "store", id: "lists-closed"}, amount: 900, status: "completed", updatedAt: fresh, completedAt: fresh});
@@ -155,6 +159,14 @@ describe("other admin lists", () => {
     expect((await pages("getAdminNotifications", "notifications", {unreadOnly: true})).flat()).toHaveLength(9);
     expect(await ask("getAdminNotifications", {countOnly: true})).toEqual({notifications: [], unreadCount: 9, nextCursor: null});
   });
+  it("counts what waits and the orders under way, without unpaid ones", async () => {
+    const {reviewQueue} = await ask<{reviewQueue: Record<string, number>}>("getAdminWorkspaceOverview", {part: "queue"});
+    expect(reviewQueue).toMatchObject({failedTransfers: 20, failedRefunds: 1, refundClaims: 1, supportRequests: 2});
+    const home = await ask<{totals: Record<string, number>; orders: Record<string, number>}>("getAdminWorkspaceOverview", {part: "home"});
+    expect(home.orders).toEqual({pending: 1, accepted: 1, preparing: 1, ready_for_pickup: 0, out_for_delivery: 0});
+    expect(home.totals.orders).toBe(24);
+  });
+
   it("searches the whole activity log", async () => {
     expect((await pages("getAdminAuditLogs", "logs", {search: "store_suspended"})).flat()).toEqual(["log17"]);
   });

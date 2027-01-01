@@ -17,6 +17,7 @@ export const ADMIN_SIGN_IN = ["getCurrentAccount", "syncEmailVerification", "get
 
 /* One callable from each function a page uses. */
 const USED_BY: Record<string, string[]> = {
+  "/": ["getAdminPlatformReport"],
   "/orders": ["getAdminOrders"],
   "/support": ["getAdminAccountSupportRequests"],
   "/operations": ["getAdminOperationsOverview"],
@@ -46,7 +47,7 @@ export function startAdminPage(pathname: string): void {
   const [, page, id] = pathname.split("/");
   const params = new URLSearchParams(window.location.search);
   const requests: Promise<unknown>[] = [workspace.getEntry(), notifications.countUnread()];
-  if (!page) requests.push(workspace.getOverview());
+  if (!page) requests.push(workspace.getOverview(), workspace.getHome());
   if (page === "store-applications") {
     const kind = params.get("kind") ?? "";
     requests.push(...(id
