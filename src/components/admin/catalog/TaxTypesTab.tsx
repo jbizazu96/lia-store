@@ -55,7 +55,7 @@ export function TaxTypesTab({writable}: {writable: boolean}) {
         <div className="min-w-0 flex-1"><SearchBox label="Search tax types" placeholder="Name, description or Stripe code" value={search} onChange={(value) => { setSearch(value); setRequestedPage(1); }} /></div>
         {writable && <button type="button" disabled={!catalog} onClick={() => setEditing("new")} className={`${primaryButton} shrink-0`}><Plus aria-hidden="true" className="h-4 w-4" /> Add tax type</button>}
       </div>
-      <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-8">
+      <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-20">
         {failed && <LoadProblem message="The tax types didn’t load. Check your connection and try again." onRetry={() => void reload()} />}
         {error && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">{error}</p>}
         {!catalog ? !failed && <ListSkeleton label="Loading tax types" /> : current.items.length === 0

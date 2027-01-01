@@ -115,7 +115,7 @@ export function AdminPricesView({zoneId}: {zoneId?: string}) {
       {form.error && !form.changed && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">{form.error}</p>}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        {form.saved && <div className="lg:sticky lg:top-8 lg:order-last"><ExampleCard values={form.values} /></div>}
+        {form.saved && <div className="lg:sticky lg:top-20 lg:order-last"><ExampleCard values={form.values} /></div>}
         <div className={`min-w-0 space-y-5 ${form.saved ? "" : "lg:col-span-2"}`}>
           <SettingsFormBody form={form}>
             <SettingsCard title="Delivery">

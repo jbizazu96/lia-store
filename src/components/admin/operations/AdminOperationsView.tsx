@@ -5,7 +5,6 @@ import Link from "next/link";
 import {AlertTriangle, Bug, CheckCircle, ChevronRight, CircleDollarSign, Headphones, ListChecks, RefreshCw, RotateCcw, ShieldAlert, ShoppingCart, Store, Truck, type LucideIcon} from "lucide-react";
 import {AppProblems} from "@/components/admin/operations/AppProblems";
 import {FailedJobs} from "@/components/admin/operations/FailedJobs";
-import {WorkspaceSearch} from "@/components/admin/operations/WorkspaceSearch";
 import {focusRing} from "@/components/store/StoreFormFields";
 import {withoutSitePrefix} from "@/config/sites";
 import {useAdminAccess} from "@/context/AdminAccessContext";
@@ -86,7 +85,7 @@ export function AdminOperationsView() {
     <div className="mx-auto max-w-7xl space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">System operations</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">System status</h1>
           <p className="mt-1 text-sm text-slate-500">What’s running, and what needs fixing</p>
         </div>
         <div className="flex gap-2">
@@ -127,7 +126,6 @@ export function AdminOperationsView() {
               <AppProblems problems={problems} />
             </div>
             <div className="min-w-0 space-y-5 max-lg:order-first">
-              <WorkspaceSearch />
               <section aria-labelledby="waiting-heading" className={`${cardClass} p-4 sm:p-5`}>
                 <h2 id="waiting-heading" className="text-base font-semibold text-slate-900">Waiting for you</h2>
                 {waiting.length === 0 ? (

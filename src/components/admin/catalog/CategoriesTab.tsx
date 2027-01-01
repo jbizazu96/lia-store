@@ -91,7 +91,7 @@ export function CategoriesTab({writable}: {writable: boolean}) {
               onChange={(value) => { setKind(value as StoreKind | "all"); setRequestedPage(1); }}
             />
           </div>
-          <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-8">
+          <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-20">
             {current.items.length > 0
               ? <ul className={listClass}>{current.items.map((category) => <li key={category.id}><CategoryRow category={category} tax={categoryTaxSummary(category, catalog.taxTypes)} /></li>)}</ul>
               : <EmptyList icon={search ? SearchX : ListTree} title={search ? "No matching categories" : "No categories yet"} note={search ? "Try another name." : "Add one so stores can sort their products."} />}

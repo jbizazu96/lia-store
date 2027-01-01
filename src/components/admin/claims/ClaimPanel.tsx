@@ -36,7 +36,7 @@ function ClaimResult({claim}: {claim: AdminRefundClaimDetail}) {
           {refund.completedAt && <p className="mt-1 text-sm text-slate-600">Sent {when(refund.completedAt)}</p>}
           {refund.lastError && <p className="mt-2 break-words text-sm font-medium text-red-700">{refund.lastError}</p>}
           {refund.status === "failed" && can("operations")
-            ? <Link href="/operations" className={`mt-2 inline-block text-sm ${linkClass}`}>Try again in System operations</Link>
+            ? <Link href="/operations" className={`mt-2 inline-block text-sm ${linkClass}`}>Try again in System status</Link>
             : can("finance") && <Link href="/finance?view=refunds" className={`mt-2 inline-block text-sm ${linkClass}`}>See all refunds</Link>}
         </div>
       )}

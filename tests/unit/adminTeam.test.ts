@@ -8,7 +8,7 @@ describe("admin team", () => {
   it("offers every permission exactly once", () => {
     const offered = ADMIN_AREA_SECTIONS.flatMap(({areas}) => areas.map(({permission}) => permission));
     expect([...offered].sort()).toEqual([...ADMIN_PERMISSIONS].sort());
-    expect(ADMIN_AREA_SECTIONS.flatMap(({areas}) => areas).find(({permission}) => permission === "finance")?.name).toBe("Payouts & refunds, Platform revenue");
+    expect(ADMIN_AREA_SECTIONS.flatMap(({areas}) => areas).find(({permission}) => permission === "finance")?.name).toBe("Payouts & refunds, LIA revenue");
   });
 
   it("sets one area or all of them", () => {

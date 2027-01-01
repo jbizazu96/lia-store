@@ -65,7 +65,7 @@ export function AdminFinanceView() {
     setSearch(next);
   };
 
-  const retryText = can("operations") ? "Read the reason, then try again in System operations." : "Ask an admin with access to System operations to try again.";
+  const retryText = can("operations") ? "Read the reason, then try again in System status." : "Ask an admin with access to System status to try again.";
   const notices: Array<{view: MoneyView; status: MoneyStatus; count: number; one: string; many: string; text: string}> = problems ? [
     {view: "refunds" as const, status: "failed" as const, count: problems.failedRefunds, one: "1 refund failed", many: "refunds failed", text: retryText},
     {view: "refunds" as const, status: "stuck" as const, count: problems.stuckRefunds, one: "1 refund is stuck", many: "refunds are stuck", text: "Customers may still be waiting for this money. LIA normally sends it within minutes."},

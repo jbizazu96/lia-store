@@ -21,8 +21,8 @@ const remembered: Record<ApplicationType, AdminSearch | null> = {store: null, dr
 type ApplicationType = "store" | "driver";
 
 const COPY = {
-  store: {title: "Store applications", subtitle: "Review new stores and manage the ones on LIA", people: "stores", icon: Store},
-  driver: {title: "Driver applications", subtitle: "Review new drivers and manage the ones on LIA", people: "drivers", icon: Bike},
+  store: {title: "Stores", subtitle: "Review new stores and manage the ones on LIA", people: "stores", icon: Store},
+  driver: {title: "Drivers", subtitle: "Review new drivers and manage the ones on LIA", people: "drivers", icon: Bike},
 };
 
 function ApplicationRow({type, application, href, showStatus}: {type: ApplicationType; application: AdminApplicationListItem; href: string; showStatus: boolean}) {

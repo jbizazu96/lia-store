@@ -78,7 +78,7 @@ export function AdminDeletionDetailView({requestId, from}: AdminDeletionDetailVi
 
       {request && side ? (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <section aria-labelledby="decision-heading" className={`${reviewCardClass} lg:sticky lg:top-8 lg:order-last`}>
+          <section aria-labelledby="decision-heading" className={`${reviewCardClass} lg:sticky lg:top-20 lg:order-last`}>
             <h2 id="decision-heading" className="text-base font-semibold text-slate-900">{side.title}</h2>
             <p className="mt-1 text-sm text-slate-600">{side.note}</p>
             {writable && ["pending_review", "more_information_required", "approved", "failed"].includes(request.status) && <div className="mt-4"><DeletionActions request={request} review={review} /></div>}

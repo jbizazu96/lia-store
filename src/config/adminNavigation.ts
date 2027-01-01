@@ -4,52 +4,95 @@ import {
   ChartNoAxesCombined,
   CircleDollarSign,
   ClipboardList,
-  FileWarning,
   Headphones,
+  House,
+  Inbox,
   Landmark,
-  LayoutDashboard,
   ListTree,
   MapPinned,
   RotateCcw,
   Scale,
   Settings,
+  SlidersHorizontal,
+  Sparkles,
   Store,
   Tag,
   Truck,
   UserCog,
+  UserRoundX,
   UsersRound,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import type {AdminPermission} from "@/types/adminAccess";
 
-export interface AdminNavigationItem {
+export interface AdminPage {
   name: string;
   href: string;
   icon: LucideIcon;
-  section: string;
   /** "any" is open to every administrator, "master" only to the master admin. */
   permission: AdminPermission | "master" | "any";
-  exact?: boolean;
 }
 
-export const ADMIN_NAVIGATION: AdminNavigationItem[] = [
-  {name: "Overview", href: "/", icon: LayoutDashboard, section: "Operations", permission: "overview", exact: true},
-  {name: "Orders & delivery", href: "/orders", icon: ClipboardList, section: "Operations", permission: "orders"},
-  {name: "Support requests", href: "/support", icon: Headphones, section: "Operations", permission: "support"},
-  {name: "System operations", href: "/operations", icon: Activity, section: "Operations", permission: "operations"},
-  {name: "Notifications", href: "/notifications", icon: Bell, section: "Operations", permission: "any"},
-  {name: "Store applications", href: "/store-applications", icon: Store, section: "Marketplace", permission: "stores"},
-  {name: "Driver applications", href: "/driver-applications", icon: Truck, section: "Marketplace", permission: "drivers"},
-  {name: "Customers", href: "/customers", icon: UsersRound, section: "Marketplace", permission: "customers"},
-  {name: "Delivery zones", href: "/delivery-zones", icon: MapPinned, section: "Marketplace", permission: "delivery_zones"},
-  {name: "Catalog management", href: "/product-categories", icon: ListTree, section: "Marketplace", permission: "product_categories"},
-  {name: "Home promotions", href: "/promotions", icon: Tag, section: "Marketplace", permission: "promotions"},
-  {name: "Payouts & refunds", href: "/finance", icon: CircleDollarSign, section: "Finance", permission: "finance"},
-  {name: "Platform revenue", href: "/lia-finance", icon: Landmark, section: "Finance", permission: "finance"},
-  {name: "Refund claims", href: "/refund-claims", icon: RotateCcw, section: "Finance", permission: "refunds"},
-  {name: "Reports", href: "/reports", icon: ChartNoAxesCombined, section: "Finance", permission: "reports"},
-  {name: "Deletion requests", href: "/deletion-requests", icon: FileWarning, section: "Administration", permission: "deletion_requests"},
-  {name: "Legal documents", href: "/legal-documents", icon: Scale, section: "Administration", permission: "legal_documents"},
-  {name: "Admin users", href: "/users", icon: UserCog, section: "Administration", permission: "master"},
-  {name: "Platform settings", href: "/settings", icon: Settings, section: "Administration", permission: "settings"},
+/** A menu row that opens to show its own pages. */
+export interface AdminMenuGroup {
+  name: string;
+  icon: LucideIcon;
+  pages: AdminPage[];
+}
+
+export type AdminMenuEntry = AdminPage | AdminMenuGroup;
+
+export const isAdminGroup = (entry: AdminMenuEntry): entry is AdminMenuGroup => "pages" in entry;
+
+export const ADMIN_MENU: AdminMenuEntry[] = [
+  {name: "Home", href: "/", icon: House, permission: "overview"},
+  {name: "Orders", href: "/orders", icon: ClipboardList, permission: "orders"},
+  {name: "Stores", href: "/store-applications", icon: Store, permission: "stores"},
+  {name: "Drivers", href: "/driver-applications", icon: Truck, permission: "drivers"},
+  {name: "Customers", href: "/customers", icon: UsersRound, permission: "customers"},
+  {name: "Requests", icon: Inbox, pages: [
+    {name: "Support", href: "/support", icon: Headphones, permission: "support"},
+    {name: "Refund claims", href: "/refund-claims", icon: RotateCcw, permission: "refunds"},
+    {name: "Account deletions", href: "/deletion-requests", icon: UserRoundX, permission: "deletion_requests"},
+  ]},
+  {name: "Money", icon: Wallet, pages: [
+    {name: "Payouts & refunds", href: "/finance", icon: CircleDollarSign, permission: "finance"},
+    {name: "LIA revenue", href: "/lia-finance", icon: Landmark, permission: "finance"},
+    {name: "Reports", href: "/reports", icon: ChartNoAxesCombined, permission: "reports"},
+  ]},
+  {name: "Marketplace", icon: Sparkles, pages: [
+    {name: "Home promotions", href: "/promotions", icon: Tag, permission: "promotions"},
+    {name: "Catalog", href: "/product-categories", icon: ListTree, permission: "product_categories"},
+    {name: "Delivery zones", href: "/delivery-zones", icon: MapPinned, permission: "delivery_zones"},
+  ]},
+  {name: "Settings", icon: Settings, pages: [
+    {name: "Platform settings", href: "/settings", icon: SlidersHorizontal, permission: "settings"},
+    {name: "Admin users", href: "/users", icon: UserCog, permission: "master"},
+    {name: "Legal documents", href: "/legal-documents", icon: Scale, permission: "legal_documents"},
+    {name: "System status", href: "/operations", icon: Activity, permission: "operations"},
+  ]},
 ];
+
+/** The bell at the top, not a menu row. */
+export const ADMIN_NOTIFICATIONS: AdminPage = {name: "Notifications", href: "/notifications", icon: Bell, permission: "any"};
+
+/** What one administrator sees. A group with a single page left is that page. */
+export function visibleAdminMenu(allowed: (permission: AdminPage["permission"]) => boolean): AdminMenuEntry[] {
+  return ADMIN_MENU.flatMap((entry): AdminMenuEntry[] => {
+    if (!isAdminGroup(entry)) return allowed(entry.permission) ? [entry] : [];
+    const pages = entry.pages.filter(({permission}) => allowed(permission));
+    return pages.length > 1 ? [{...entry, pages}] : pages;
+  });
+}
+
+/** The menu page an address belongs to, and its group. An order belongs to Orders. */
+export function adminPlace(pathname: string): {page: AdminPage; group: string | null} | null {
+  const holds = ({href}: AdminPage) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+  if (holds(ADMIN_NOTIFICATIONS)) return {page: ADMIN_NOTIFICATIONS, group: null};
+  for (const entry of ADMIN_MENU) {
+    const page = (isAdminGroup(entry) ? entry.pages : [entry]).find(holds);
+    if (page) return {page, group: isAdminGroup(entry) ? entry.name : null};
+  }
+  return null;
+}

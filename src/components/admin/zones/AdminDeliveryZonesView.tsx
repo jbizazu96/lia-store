@@ -107,7 +107,7 @@ export function AdminDeliveryZonesView() {
         </div>
       )}
 
-      <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-8">
+      <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-20">
         {!zones ? !failed && (
           <div role="status" aria-label="Loading delivery zones" className="animate-pulse divide-y divide-slate-100 rounded-2xl border border-slate-200/80 bg-white">
             {Array.from({length: 5}, (_, index) => (

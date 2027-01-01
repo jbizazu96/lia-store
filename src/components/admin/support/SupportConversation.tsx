@@ -96,7 +96,7 @@ export function SupportConversation({requestId, listed, assignees, writable, bac
   const options = assignedTo && !assignees.some(({uid}) => uid === assignedTo.uid) ? [assignedTo, ...assignees] : assignees;
 
   return (
-    <article aria-label="Conversation" className="flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white lg:sticky lg:top-8 lg:max-h-[calc(100dvh-4rem)]">
+    <article aria-label="Conversation" className="flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)]">
       <Link href={backHref} scroll={false} className={`inline-flex w-fit items-center gap-1.5 rounded-lg px-4 pt-4 text-sm font-semibold text-slate-600 hover:text-orange-700 sm:px-5 lg:hidden ${focusRing}`}>
         <ArrowLeft aria-hidden="true" className="h-4 w-4" /> All requests
       </Link>

@@ -90,7 +90,7 @@ export function AdminBannersView() {
         />
       )}
 
-      <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-8">
+      <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-20">
         {!loaded ? !failed && (
           <div role="status" aria-label="Loading promotions" className="animate-pulse divide-y divide-slate-100 rounded-2xl border border-slate-200/80 bg-white">
             {Array.from({length: 3}, (_, index) => <div key={index} className="flex items-center gap-4 px-5 py-6"><span className="h-11 w-11 rounded-xl bg-slate-100" /><span className="h-4 w-1/2 rounded bg-slate-100" /></div>)}

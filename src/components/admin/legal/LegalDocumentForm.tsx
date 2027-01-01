@@ -78,7 +78,7 @@ export function LegalDocumentForm({initial, isNewDocument, isNew, checkTitle, on
 
   return (
     <div className={side ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]" : ""}>
-      {side && <div className="lg:sticky lg:top-8 lg:order-last">{side(async () => !changed || save(), saving)}</div>}
+      {side && <div className="lg:sticky lg:top-20 lg:order-last">{side(async () => !changed || save(), saving)}</div>}
       <form noValidate onSubmit={submit} className="min-w-0 space-y-5">
         <fieldset disabled={saving} className="min-w-0 space-y-5">
           <FormCard title="About this version">

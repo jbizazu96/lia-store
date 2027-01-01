@@ -21,25 +21,6 @@ export type AdminPermission = typeof ADMIN_PERMISSIONS[number];
 export type AdminAccessLevel = "read" | "write";
 export type AdminPermissions = Partial<Record<AdminPermission, AdminAccessLevel>>;
 
-export const ADMIN_PERMISSION_LABELS: Record<AdminPermission, string> = {
-  overview: "Overview",
-  operations: "System operations",
-  stores: "Store applications",
-  drivers: "Driver applications",
-  customers: "Customers",
-  delivery_zones: "Delivery zones",
-  product_categories: "Catalog management",
-  reports: "Reports",
-  deletion_requests: "Deletion requests",
-  orders: "Orders and delivery",
-  finance: "Finance",
-  refunds: "Refund claims",
-  support: "Support requests",
-  legal_documents: "Legal documents",
-  promotions: "Home promotions",
-  settings: "Platform settings",
-};
-
 export interface AdminAccessProfile {
   uid: string;
   email: string;

@@ -1,4 +1,4 @@
-import {ADMIN_NAVIGATION} from "@/config/adminNavigation";
+import {ADMIN_MENU, isAdminGroup} from "@/config/adminNavigation";
 import type {AdminAccessLevel, AdminPermission, AdminPermissions, ManagedAdminUser} from "@/types/adminAccess";
 
 export interface AdminArea {
@@ -9,10 +9,13 @@ export interface AdminArea {
   canEdit: boolean;
 }
 
-/** Everything a staff admin can be given, in the menu's order and sections. */
+/** Everything a staff admin can be given, in the menu's order and groups. */
 export const ADMIN_AREA_SECTIONS: {section: string; areas: AdminArea[]}[] = (() => {
   const sections: {section: string; areas: AdminArea[]}[] = [];
-  for (const {name, section, permission} of ADMIN_NAVIGATION) {
+  const pages = ADMIN_MENU.flatMap((entry) => isAdminGroup(entry)
+    ? entry.pages.map((page) => ({...page, section: entry.name}))
+    : [{...entry, section: "Every day"}]);
+  for (const {name, section, permission} of pages) {
     if (permission === "any" || permission === "master") continue;
     /* One permission can open more than one page. */
     const known = sections.flatMap(({areas}) => areas).find((area) => area.permission === permission);

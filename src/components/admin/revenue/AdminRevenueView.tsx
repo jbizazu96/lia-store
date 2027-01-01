@@ -42,7 +42,7 @@ export function AdminRevenueView() {
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Platform revenue</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">LIA revenue</h1>
         <p className="mt-1 text-sm text-slate-500">What LIA earned from finished orders in {period.text}</p>
       </header>
       <nav aria-label="Revenue sections" className="-mx-4 overflow-x-auto border-b border-slate-200 px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">

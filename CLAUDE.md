@@ -172,6 +172,12 @@ The website where drivers apply, see their pay and keep their documents. New ord
 
 Later, a big project of its own: a LIA Driver phone app together with driver management in the admin (the owner's mockups are not in git).
 
+## Admin redesign
+
+Each part is shown to the owner before the next one starts. Page addresses stay the same.
+- [x] **1. Menu and top bar** (2027-01-01): nine rows, four of them groups that open (`src/config/adminNavigation.ts`, `components/admin/shell`). A group with one page left for an administrator shows that page. Notifications are the bell. Use the menu's names for the pages everywhere. The search at the top (⌘K) goes to pages and settings while typing, and looks in LIA only when asked (`searchAdminWorkspace`, for administrators with System status)
+- [ ] 2. Home · 3. Orders and Requests, with counts for Support and Refund claims · 4. Stores, Drivers and Customers · 5. Money · 6. Marketplace · 7. Settings
+
 ## Order ticket
 
 "Print ticket" on a store's order prints the paper for the bag (`OrderTicket`, `PrintTicketDialog` in `src/components/store/orders`; the design is the owner's mockup): 80 mm, 58 mm or Letter, remembered on the device.

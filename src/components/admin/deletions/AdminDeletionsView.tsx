@@ -75,13 +75,13 @@ export function AdminDeletionsView() {
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Deletion requests</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Account deletions</h1>
         <p className="mt-1 text-sm text-slate-500">People who asked LIA to delete their account</p>
       </header>
 
       <FilterTabs label="Filter requests by status" tabs={tabs} value={status} onChange={setStatus} />
 
-      <div ref={topRef} aria-busy={loading} className="scroll-mt-20 space-y-5 md:scroll-mt-8">
+      <div ref={topRef} aria-busy={loading} className="scroll-mt-20 space-y-5 md:scroll-mt-20">
         {failed && (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
             <p className="text-sm font-medium text-red-800">The requests didn’t load. Check your connection and try again.</p>

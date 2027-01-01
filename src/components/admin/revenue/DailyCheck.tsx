@@ -131,7 +131,7 @@ export function DailyCheck({writable}: {writable: boolean}) {
           onChange={(value) => { setFilter(value as DayFilter); setRequestedPage(1); }}
         />
       )}
-      <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-8">
+      <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-20">
         {current.items.length > 0 ? (
           <ul className={`divide-y divide-slate-100 ${cardClass}`}>{current.items.map((day) => <li key={day.id}><DayRow day={day} /></li>)}</ul>
         ) : (

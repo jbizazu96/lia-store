@@ -25,7 +25,7 @@ export function StoreRevenueList({stores}: {stores: StoreRevenue[]}) {
   };
 
   return (
-    <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-8">
+    <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-20">
       {stores.length > PAGE_SIZE && (
         <label className="relative block">
           <span className="sr-only">Search stores</span>

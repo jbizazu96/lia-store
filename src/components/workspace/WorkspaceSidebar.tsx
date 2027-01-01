@@ -39,15 +39,13 @@ interface WorkspaceSidebarProps extends WorkspaceSidebarState {
   /** Where the logo and title lead. */
   homeHref: string;
   items: WorkspaceSidebarItem[];
-  /** Tighter rows, for menus with many pages. */
-  dense?: boolean;
 }
 
 function isActivePath(pathname: string, item: WorkspaceSidebarItem): boolean {
   return pathname === item.href || (!item.exact && pathname.startsWith(`${item.href}/`));
 }
 
-/** The side menu shared by the store and admin workspaces. */
+/** The side menu of the store and driver sites. */
 export function WorkspaceSidebar({
   id,
   label,
@@ -56,7 +54,6 @@ export function WorkspaceSidebar({
   logo,
   homeHref,
   items,
-  dense = false,
   pathname,
   open,
   collapsed,
@@ -88,8 +85,8 @@ export function WorkspaceSidebar({
 
   const sections = [...new Set(items.map((item) => item.section))];
   const labelClass = collapsed ? "md:hidden" : "";
-  const tileClass = dense ? "h-9 w-9 md:h-8 md:w-8" : "h-9 w-9";
-  const rowClass = `group flex w-full items-center gap-3 rounded-xl ${dense ? "px-2 py-1 md:py-0.5" : "p-2"} text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-orange-500 ${
+  const tileClass = "h-9 w-9";
+  const rowClass = `group flex w-full items-center gap-3 rounded-xl p-2 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-orange-500 ${
     collapsed ? "md:justify-center" : ""
   }`;
 
@@ -171,10 +168,10 @@ export function WorkspaceSidebar({
           className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-4"
         >
           {sections.map((section, index) => (
-            <div key={section} className={dense ? "pt-3" : "pt-4"}>
+            <div key={section} className="pt-4">
               <p className={`px-2 pb-1.5 text-xs font-medium text-slate-500 ${labelClass}`}>{section}</p>
-              {collapsed && index > 0 && <div className={`mx-2 ${dense ? "mb-3" : "mb-4"} hidden border-t border-slate-100 md:block`} />}
-              <ul className={dense ? "space-y-0.5" : "space-y-1"}>
+              {collapsed && index > 0 && <div className="mx-2 mb-4 hidden border-t border-slate-100 md:block" />}
+              <ul className="space-y-1">
                 {items.filter((item) => item.section === section).map((item) => {
                   const active = isActivePath(pathname, item);
                   const count = item.badgeCount ?? 0;

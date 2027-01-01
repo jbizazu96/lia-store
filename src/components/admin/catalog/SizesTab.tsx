@@ -99,7 +99,7 @@ export function SizesTab({writable}: {writable: boolean}) {
       {failed && <LoadProblem message="The sizes didn’t load. Check your connection and try again." onRetry={() => void reload()} />}
       {error && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">{error}</p>}
       {!sizes ? !failed && <ListSkeleton label="Loading sizes" /> : (
-        <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-8">
+        <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-20">
           {sizes.length === 0 ? <EmptyList icon={Ruler} title="No sizes yet" note="Add one, or let LIA add the common ones below." /> : (
             <ul className={listClass}>
               {current.items.map((size) => (

@@ -55,7 +55,7 @@ export function DeletionActions({request, review}: DeletionActionsProps) {
   const keep = async () => {
     const message = [
       status === "failed" && mayBePartlyDeleted(request.workflow) ? "Some information may already be gone, and it won’t come back." : "The deletion is cancelled and they can sign in again.",
-      ownerType === "store" && "The store stays hidden until you approve it again in Store applications.",
+      ownerType === "store" && "The store stays hidden until you approve it again in Stores.",
       "LIA emails them.",
     ].filter(Boolean).join(" ");
     const agreed = await confirm({title: "Keep this account?", message, confirmLabel: "Keep account", cancelLabel: "Go back"});
@@ -82,7 +82,7 @@ export function DeletionActions({request, review}: DeletionActionsProps) {
       {dialog === "reject" && (
         <ReasonDialog
           title="Reject this request?"
-          description={`LIA emails them your reason, and they can sign in again.${ownerType === "store" ? " The store stays hidden until you approve it again in Store applications." : ""}`}
+          description={`LIA emails them your reason, and they can sign in again.${ownerType === "store" ? " The store stays hidden until you approve it again in Stores." : ""}`}
           label="Reason, sent to them"
           placeholder="Why can’t the account be deleted?"
           confirmLabel="Reject request"

@@ -123,7 +123,7 @@ export function AdminLegalDocumentView({documentId}: {documentId: string}) {
 
       {document && !editing && (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
-          <section aria-labelledby="version-heading" className={`${reviewCardClass} lg:sticky lg:top-8 lg:order-last`}>
+          <section aria-labelledby="version-heading" className={`${reviewCardClass} lg:sticky lg:top-20 lg:order-last`}>
             <h2 id="version-heading" className="text-base font-semibold text-slate-900">{document.status === "published" ? page ? "On the website now" : "Current version" : document.status === "draft" ? "Not published yet" : "No longer used"}</h2>
             <dl className="mt-4 space-y-3">
               {document.publishedAt && <Fact label="Published">{day(document.publishedAt)}</Fact>}

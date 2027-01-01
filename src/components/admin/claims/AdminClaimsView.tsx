@@ -93,7 +93,7 @@ export function AdminClaimsView() {
       {claims.length > 0 || openedId ? (
         <div className={`grid items-start gap-5 ${claims.length > 0 ? "lg:grid-cols-[21rem_minmax(0,1fr)]" : ""}`}>
           {claims.length > 0 && (
-            <div ref={topRef} aria-busy={loading} className={`min-w-0 scroll-mt-20 space-y-4 md:scroll-mt-8 ${openedId ? "hidden lg:block" : ""}`}>
+            <div ref={topRef} aria-busy={loading} className={`min-w-0 scroll-mt-20 space-y-4 md:scroll-mt-20 ${openedId ? "hidden lg:block" : ""}`}>
               <ul className={`divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white transition-opacity ${loading ? "opacity-60" : ""}`}>
                 {current.items.map((claim) => {
                   const selected = claim.id === shownId;

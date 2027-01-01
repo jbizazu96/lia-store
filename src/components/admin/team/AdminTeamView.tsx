@@ -62,7 +62,7 @@ export function AdminTeamView() {
         </Link>
       </header>
 
-      <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-8">
+      <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-20">
         {failed && <TeamLoadError message={loaded ? "The list couldn’t refresh, so it may be out of date." : "The admin users didn’t load. Check your connection and try again."} onRetry={() => void reload()} />}
         {!loaded && !failed && (
           <div role="status" aria-label="Loading admin users" className="animate-pulse divide-y divide-slate-100 rounded-2xl border border-slate-200/80 bg-white">

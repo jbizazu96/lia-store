@@ -116,7 +116,7 @@ export function AdminNotificationsView() {
   if (loading && items.length === 0 && !busy && !unreadOnly) return <PageContentSkeleton />;
 
   return (
-    <div ref={topRef} className="mx-auto max-w-4xl scroll-mt-20 space-y-5 md:scroll-mt-8">
+    <div ref={topRef} className="mx-auto max-w-4xl scroll-mt-20 space-y-5 md:scroll-mt-20">
       <header className="flex flex-wrap items-center gap-x-2 gap-y-4">
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Notifications</h1>

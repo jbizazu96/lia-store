@@ -111,7 +111,7 @@ export function AdminCustomerDetailView({customerId, from}: AdminCustomerDetailV
 
       {customer ? (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <section aria-labelledby="account-heading" className="rounded-2xl border border-slate-200/80 bg-white p-5 lg:sticky lg:top-8 lg:order-last">
+          <section aria-labelledby="account-heading" className="rounded-2xl border border-slate-200/80 bg-white p-5 lg:sticky lg:top-20 lg:order-last">
             <div className="flex items-center justify-between gap-3">
               <h2 id="account-heading" className="text-base font-semibold text-slate-900">Account</h2>
               <CustomerStatusBadge status={customer.profile.accountStatus} />

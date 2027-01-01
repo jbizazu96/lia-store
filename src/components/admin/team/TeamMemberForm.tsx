@@ -75,7 +75,7 @@ export function TeamMemberForm({initial, isNew, onSave, side}: TeamMemberFormPro
 
   return (
     <div className={side ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]" : ""}>
-      {side && <div className="lg:sticky lg:top-8 lg:order-last">{side}</div>}
+      {side && <div className="lg:sticky lg:top-20 lg:order-last">{side}</div>}
       <form noValidate autoComplete="off" onSubmit={(event) => void submit(event)} className="min-w-0 space-y-5">
         <fieldset disabled={saving} className="min-w-0 space-y-5">
           <FormCard title={isNew ? "Who are you adding?" : "Details"}>

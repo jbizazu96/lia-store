@@ -73,7 +73,7 @@ export function AdminSupportView() {
   };
 
   const list = (
-    <div ref={topRef} aria-busy={loading} className={`min-w-0 scroll-mt-20 space-y-4 md:scroll-mt-8 ${openedId ? "hidden lg:block" : ""}`}>
+    <div ref={topRef} aria-busy={loading} className={`min-w-0 scroll-mt-20 space-y-4 md:scroll-mt-20 ${openedId ? "hidden lg:block" : ""}`}>
       <ul className={`divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white transition-opacity ${loading ? "opacity-60" : ""}`}>
         {current.items.map((item) => {
           const selected = item.id === shownId;
@@ -125,7 +125,7 @@ export function AdminSupportView() {
       <div className={`space-y-5 ${openedId ? "hidden lg:block" : ""}`}>
         <header className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Support requests</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Support</h1>
             <p className="mt-1 text-sm text-slate-500">Questions from stores, drivers and website visitors</p>
           </div>
           <button

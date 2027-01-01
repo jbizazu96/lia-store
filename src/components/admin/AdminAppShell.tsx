@@ -11,13 +11,13 @@
 */
 
 import {useCallback, useEffect, useState} from "react";
-import Image from "next/image";
 import Link from "next/link";
 import {usePathname, useRouter} from "next/navigation";
 import {Eye, Lock} from "lucide-react";
-import {WorkspaceMobileBar} from "@/components/workspace/WorkspaceMobileBar";
-import {WorkspaceSidebar, type WorkspaceSidebarItem} from "@/components/workspace/WorkspaceSidebar";
-import {ADMIN_NAVIGATION} from "@/config/adminNavigation";
+import {AdminSearchDialog} from "@/components/admin/shell/AdminSearchDialog";
+import {AdminSidebar, type AdminBadge} from "@/components/admin/shell/AdminSidebar";
+import {AdminTopBar} from "@/components/admin/shell/AdminTopBar";
+import {ADMIN_NOTIFICATIONS, isAdminGroup, visibleAdminMenu} from "@/config/adminNavigation";
 import {useAdminAccess} from "@/context/AdminAccessContext";
 import {AdminOverviewProvider, useAdminOverview} from "@/context/AdminOverviewContext";
 import {useAdminUnreadCount} from "@/hooks/useAdminUnreadCount";
@@ -28,14 +28,6 @@ import {accountLogoutService} from "@/services/auth/customerLogoutService";
 
 const MENU_ID = "admin-sidebar";
 
-function AdminLogo({className}: {className: string}) {
-  return (
-    <span className={`flex shrink-0 items-center justify-center bg-white ${className}`}>
-      <Image src="/brand/lia-logo-transparent-256.png" alt="" width={48} height={32} className="h-auto w-4/5 object-contain" />
-    </span>
-  );
-}
-
 function AdminFrame({children}: {children: React.ReactNode}) {
   const router = useRouter();
   const pathname = usePathname();
@@ -44,22 +36,22 @@ function AdminFrame({children}: {children: React.ReactNode}) {
   const {administrator, can, canWrite, isMaster} = useAdminAccess();
   const {overview} = useAdminOverview();
   const unreadCount = useAdminUnreadCount();
+  const [searching, setSearching] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   const queue = overview?.reviewQueue;
-  const badges: Record<string, {badgeCount?: number; badgeLabel: string}> = {
-    "/notifications": {badgeCount: unreadCount, badgeLabel: "unread"},
-    "/store-applications": {badgeCount: queue?.pendingStoreApplications, badgeLabel: "to review"},
-    "/driver-applications": {badgeCount: queue?.pendingDriverApplications, badgeLabel: "to review"},
-    "/deletion-requests": {badgeCount: queue?.pendingDeletionRequests, badgeLabel: "to review"},
-    "/finance": {badgeCount: queue?.failedTransfers, badgeLabel: "failed transfers"},
+  const waiting = (count: number | undefined, label = "to review"): AdminBadge => ({count: count ?? 0, label});
+  const badges = {
+    "/store-applications": waiting(queue?.pendingStoreApplications),
+    "/driver-applications": waiting(queue?.pendingDriverApplications),
+    "/deletion-requests": waiting(queue?.pendingDeletionRequests),
+    "/finance": waiting(queue?.failedTransfers, "failed transfers"),
   };
-  const items: WorkspaceSidebarItem[] = ADMIN_NAVIGATION
-    .filter(({permission}) => permission === "any" || (permission === "master" ? isMaster : can(permission)))
-    .map((item) => ({...item, ...badges[item.href]}));
+  const menu = visibleAdminMenu((permission) => permission === "any" || (permission === "master" ? isMaster : can(permission)));
 
-  /* Without Overview, the first page this administrator can work in is home. */
-  const homeHref = (items.find((item) => item.href !== "/notifications") ?? items[0]).href;
+  /* Without Home, the first page this administrator can work in is home. */
+  const first = menu[0];
+  const homeHref = !first ? ADMIN_NOTIFICATIONS.href : isAdminGroup(first) ? first.pages[0].href : first.href;
 
   const requiredPermission = requiredAdminPermission(pathname);
   const hasAccess = requiredPermission === null ||
@@ -82,6 +74,16 @@ function AdminFrame({children}: {children: React.ReactNode}) {
     return () => document.removeEventListener("visibilitychange", wake);
   }, [can, isMaster, pathname]);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      setSearching(true);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const signOut = async () => {
     await accountLogoutService.logout();
     router.replace("/login");
@@ -89,36 +91,34 @@ function AdminFrame({children}: {children: React.ReactNode}) {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 [&_a[href]]:cursor-pointer [&_button:not(:disabled)]:cursor-pointer [&_button:disabled]:cursor-not-allowed">
-      <WorkspaceSidebar
+      <AdminSidebar
         id={MENU_ID}
-        label="Admin"
-        title="LIA Admin"
-        subtitle={<span className="truncate">{administrator.displayName || administrator.email}</span>}
-        logo={<AdminLogo className="h-12 w-12 rounded-xl shadow-md shadow-orange-950/20" />}
+        menu={menu}
+        badges={badges}
         homeHref={homeHref}
-        items={items}
-        dense
         pathname={pathname}
+        administrator={administrator}
         open={menuOpen}
-        collapsed={collapsed}
+        /* The slide-in menu on phones is always the full one. */
+        collapsed={collapsed && !menuOpen}
         onClose={closeMenu}
-        onToggleCollapsed={toggleCollapsed}
         onLogout={() => void signOut()}
       />
 
-      <div className={`min-w-0 transition-[margin] duration-300 ease-out motion-reduce:transition-none ${collapsed ? "md:ml-20" : "md:ml-64"} print:ml-0`}>
-        <WorkspaceMobileBar
-          title="LIA Admin"
-          logo={<AdminLogo className="h-9 w-9 rounded-lg" />}
+      <div className={`min-w-0 transition-[margin] duration-300 ease-out motion-reduce:transition-none ${collapsed ? "md:ml-[5.5rem]" : "md:ml-[16.75rem]"} print:ml-0`}>
+        <AdminTopBar
+          pathname={pathname}
           homeHref={homeHref}
-          notificationsHref="/notifications"
           menuId={MENU_ID}
-          unreadCount={unreadCount}
           menuOpen={menuOpen}
+          collapsed={collapsed}
+          unreadCount={unreadCount}
           onOpenMenu={() => setMenuOpen(true)}
+          onToggleCollapsed={toggleCollapsed}
+          onSearch={() => setSearching(true)}
         />
 
-        <div className="mx-auto min-w-0 max-w-[96rem] overflow-x-clip p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6 md:px-8 md:pt-8">
+        <div className="mx-auto min-w-0 max-w-[96rem] overflow-x-clip p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6 md:px-8">
           {hasAccess ? (
             <>
               {isReadOnly && (
@@ -143,6 +143,8 @@ function AdminFrame({children}: {children: React.ReactNode}) {
           )}
         </div>
       </div>
+
+      {searching && <AdminSearchDialog menu={menu} onClose={() => setSearching(false)} />}
     </div>
   );
 }

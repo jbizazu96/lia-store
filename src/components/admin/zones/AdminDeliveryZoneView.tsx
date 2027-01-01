@@ -111,7 +111,7 @@ export function AdminDeliveryZoneView({zoneId}: {zoneId: string}) {
 
       {zone ? (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="space-y-5 lg:sticky lg:top-8 lg:order-last">
+          <div className="space-y-5 lg:sticky lg:top-20 lg:order-last">
             <section aria-labelledby="status-heading" className="rounded-2xl border border-slate-200/80 bg-white p-5">
               <h2 id="status-heading" className="text-base font-semibold text-slate-900">Status</h2>
               <ul className="mt-4">

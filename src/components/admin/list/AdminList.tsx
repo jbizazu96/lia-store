@@ -26,7 +26,7 @@ export function AdminList<Item>({list, people, empty, children, rowKey}: AdminLi
   };
 
   return (
-    <div ref={topRef} aria-busy={loading} className="scroll-mt-20 space-y-5 md:scroll-mt-8">
+    <div ref={topRef} aria-busy={loading} className="scroll-mt-20 space-y-5 md:scroll-mt-20">
       {failed && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
           <p className="text-sm font-medium text-red-800">The {people} didn’t load. Check your connection and try again.</p>

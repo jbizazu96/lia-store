@@ -106,7 +106,7 @@ export function AdminStoreCommissionView() {
       </SettingsFormBody>
 
       {form.saved && (
-        <section ref={topRef} aria-labelledby="store-rates-heading" className="scroll-mt-20 space-y-3 pt-2 md:scroll-mt-8">
+        <section ref={topRef} aria-labelledby="store-rates-heading" className="scroll-mt-20 space-y-3 pt-2 md:scroll-mt-20">
           <h2 id="store-rates-heading" className="text-base font-semibold text-slate-900">Rate for each store</h2>
           {failed && <SettingsLoadProblem message="The stores didn’t load. Check your connection and try again." onRetry={() => void (stores.length > 0 && hasMore ? loadMore() : reload())} />}
           {current.items.length > 0 ? (

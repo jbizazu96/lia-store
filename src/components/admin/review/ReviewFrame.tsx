@@ -62,7 +62,7 @@ export function ReviewFrame<T extends Application>({review, backHref, backLabel,
 
       {application ? (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="lg:sticky lg:top-8 lg:order-last">{side(application)}</div>
+          <div className="lg:sticky lg:top-20 lg:order-last">{side(application)}</div>
           <div className="min-w-0 space-y-5">{children(application)}</div>
         </div>
       ) : !failed && (

@@ -45,7 +45,7 @@ export function AdminLegalView() {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Legal documents</h1>
-          <p className="mt-1 text-sm text-slate-500">Terms and policies people read on the website. Signed store contracts are in Store applications.</p>
+          <p className="mt-1 text-sm text-slate-500">Terms and policies people read on the website. Signed store contracts are in Stores.</p>
         </div>
         {writable && (
           <Link href={`${LEGAL_LIST_HREF}/new`} className={`inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-orange-700 ${focusRing}`}>
@@ -80,7 +80,7 @@ export function AdminLegalView() {
           <p className="mt-1 text-sm text-slate-500">The website shows the text that comes with LIA until you publish your own.</p>
         </div>
       ) : (
-        <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-8">
+        <div ref={topRef} className="scroll-mt-20 space-y-5 md:scroll-mt-20">
           {current.items.map((group) => <LegalDocumentCard key={group.documentKey} group={group} writable={writable} />)}
           {groups.length > PAGE_SIZE && (
             <StorePagination label="Document pages" page={current.page} pageSize={PAGE_SIZE} visibleCount={current.items.length} totalCount={groups.length} hasNext={current.hasNext} disabled={false} onPrevious={() => goToPage(current.page - 1)} onNext={() => goToPage(current.page + 1)} />

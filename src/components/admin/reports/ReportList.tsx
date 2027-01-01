@@ -26,7 +26,7 @@ export function ReportList<Item>({title, note, empty, items, itemKey, children}:
   };
 
   return (
-    <section ref={topRef} className="min-w-0 scroll-mt-20 space-y-4 md:scroll-mt-8">
+    <section ref={topRef} className="min-w-0 scroll-mt-20 space-y-4 md:scroll-mt-20">
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
         <div className="p-5 pb-4 sm:px-6">
           <h2 className="text-base font-semibold text-slate-900">{title}</h2>
