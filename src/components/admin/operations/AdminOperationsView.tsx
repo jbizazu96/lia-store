@@ -51,10 +51,10 @@ export function AdminOperationsView() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (fresh = true) => {
     setLoading(true);
     try {
-      setData(await adminWorkspaceClientService.getOperationsOverview());
+      setData(await (fresh ? adminWorkspaceClientService.getOperationsOverview.fresh() : adminWorkspaceClientService.getOperationsOverview()));
       setFailed(false);
     } catch (error) {
       console.error("Failed to load system operations:", error);
@@ -65,7 +65,10 @@ export function AdminOperationsView() {
   }, []);
 
   useEffect(() => {
-    queueMicrotask(() => void load());
+    queueMicrotask(() => {
+      setData(adminWorkspaceClientService.getOperationsOverview.last());
+      void load(false);
+    });
   }, [load]);
 
   const problems = useMemo(() => groupAppProblems(data?.errors ?? []), [data]);

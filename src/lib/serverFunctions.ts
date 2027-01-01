@@ -8,8 +8,10 @@ import {
 import {forgetStoreData} from "@/services/store/storeData";
 import {functionCall} from "../../shared/config/functionGroups";
 
-/* Calls that change something: the store and driver pages must not show an older copy after them. */
+/* Calls that change something: the pages must not show an older copy after them. */
 const CHANGES = /^(save|set|mutate|end|complete|update|reopen|accept|create|delete|prepare|fail|ensure|submit)[A-Z]/;
+/* Everything an administrator does, except looking something up. */
+const ADMIN_CHANGES = /^(?!get|search).*Admin/;
 
 /*
  * Use this instead of Firebase's own httpsCallable: most callables are
@@ -24,7 +26,7 @@ export function httpsCallable<RequestData = unknown, ResponseData = unknown>(
     const call = functionCall(name, data);
     const answer = firebaseCallable<unknown, ResponseData>(functions, call.name, options)(call.data);
     /* Also after an error: it may have been saved anyway. */
-    return CHANGES.test(name) ? answer.finally(forgetStoreData) : answer;
+    return CHANGES.test(name) || ADMIN_CHANGES.test(name) ? answer.finally(forgetStoreData) : answer;
   };
 }
 

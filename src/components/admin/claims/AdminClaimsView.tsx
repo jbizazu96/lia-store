@@ -33,11 +33,17 @@ export function AdminClaimsView() {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const topRef = useRef<HTMLDivElement>(null);
 
-  const {items: claims, loading, failed, hasMore, loadMore, reload} = useListBatches(useCallback(async (cursor?: string) => {
-    const result = await adminWorkspaceClientService.getRefundClaims(status, cursor);
-    setCounts({...result.counts, all: result.counts.pending_review + result.counts.approved + result.counts.rejected});
-    return {items: result.claims, nextCursor: result.nextCursor};
-  }, [status]));
+  const toBatch = useCallback(({claims: items, counts: {pending_review, approved, rejected}, nextCursor}: Awaited<ReturnType<typeof adminWorkspaceClientService.getRefundClaims>>) => {
+    setCounts({pending_review, approved, rejected, all: pending_review + approved + rejected});
+    return {items, nextCursor};
+  }, []);
+  const {items: claims, loading, failed, hasMore, loadMore, reload} = useListBatches(
+    useCallback(async (cursor?: string) => toBatch(await adminWorkspaceClientService.getRefundClaims(status, cursor)), [status, toBatch]),
+    useCallback(() => {
+      const last = adminWorkspaceClientService.getRefundClaims.last(status);
+      return last && toBatch(last);
+    }, [status, toBatch]),
+  );
 
   const current = listPage(claims, requestedPage, PAGE_SIZE);
   /* Wide screens always show a claim; phones show the list until one is opened. */

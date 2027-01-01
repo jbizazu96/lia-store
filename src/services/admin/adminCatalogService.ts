@@ -9,3 +9,10 @@ export async function getAdminCatalog(): Promise<AdminCatalog> {
   ]);
   return {categories, taxTypes: classifications};
 }
+
+/** The same as the page showed it last. */
+export function lastAdminCatalog(): AdminCatalog | null {
+  const categories = adminWorkspaceClientService.getProductCategories.last()?.categories;
+  const taxTypes = adminWorkspaceClientService.getProductTaxClassifications.last()?.classifications;
+  return categories && taxTypes ? {categories, taxTypes} : null;
+}

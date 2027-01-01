@@ -240,7 +240,7 @@ export function AdminOrderDetailView({orderId}: {orderId: string}) {
   const [order, setOrder] = useState<AdminOrderDetail | null>(null);
   const [failed, setFailed] = useState(false);
 
-  const load = useCallback(() => adminWorkspaceClientService.getOrder(orderId)
+  const load = useCallback((fresh = true) => (fresh ? adminWorkspaceClientService.getOrder.fresh(orderId) : adminWorkspaceClientService.getOrder(orderId))
     .then((result) => {
       setOrder(result);
       setFailed(false);
@@ -251,7 +251,7 @@ export function AdminOrderDetailView({orderId}: {orderId: string}) {
     }), [orderId]);
 
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load]);
 
   useDeliveryChecks(order && {...order, deliveryStatus: order.delivery.shipdayStatus}, load);

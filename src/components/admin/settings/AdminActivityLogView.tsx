@@ -51,10 +51,16 @@ function ActivityRow({log}: {log: AdminAuditLog}) {
 
 export function AdminActivityLogView() {
   const [search, setSearch] = useState<AdminSearch | null>(null);
-  const list = usePagedList(useCallback(async (cursor?: string) => {
-    const result = await adminWorkspaceClientService.getAuditLogs(search?.words, cursor);
-    return {items: result.logs, nextCursor: result.nextCursor};
-  }, [search]));
+  const list = usePagedList(
+    useCallback(async (cursor?: string) => {
+      const result = await adminWorkspaceClientService.getAuditLogs(search?.words, cursor);
+      return {items: result.logs, nextCursor: result.nextCursor};
+    }, [search]),
+    useCallback(() => {
+      const last = adminWorkspaceClientService.getAuditLogs.last(search?.words);
+      return last && {items: last.logs, nextCursor: last.nextCursor};
+    }, [search]),
+  );
 
   return (
     <SettingsPage title="Activity log" note="What each admin changed, newest first. Nobody can edit or delete it." wide>

@@ -1,6 +1,6 @@
 "use client";
 
-import {useCallback, useRef, useState} from "react";
+import {useCallback, useMemo, useRef, useState} from "react";
 import Link from "next/link";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
 import {ChevronRight, Search, SearchX, Users} from "lucide-react";
@@ -48,15 +48,20 @@ export function AdminCustomersView() {
   const [search, setSearch] = useState(remembered.search);
   const seen = useRef(new Set<string>());
 
-  const fetchCustomers = useCallback(async (cursor?: string) => {
-    const result = await adminWorkspaceClientService.getCustomers({status: status || "all", ...(search ? {search: search.words} : {}), ...(cursor ? {cursor} : {})});
+  const question = useMemo(() => ({status: status || "all" as const, ...(search ? {search: search.words} : {})}), [search, status]);
+  const toBatch = useCallback((result: {customers: AdminCustomerListItem[]; nextCursor: string | null}, cursor?: string) => {
     /* Keep looking can find someone who is already listed. */
     if (!cursor) seen.current = new Set();
     const items = result.customers.filter(({id}) => !seen.current.has(id));
     items.forEach(({id}) => seen.current.add(id));
     return {items, nextCursor: result.nextCursor};
-  }, [search, status]);
-  const list = usePagedList(search || status ? fetchCustomers : null);
+  }, []);
+  const fetchCustomers = useCallback(async (cursor?: string) => toBatch(await adminWorkspaceClientService.getCustomers({...question, ...(cursor ? {cursor} : {})}), cursor), [question, toBatch]);
+  const lastCustomers = useCallback(() => {
+    const last = adminWorkspaceClientService.getCustomers.last(question);
+    return last && toBatch(last);
+  }, [question, toBatch]);
+  const list = usePagedList(search || status ? fetchCustomers : null, lastCustomers);
 
   const setStatus = (next: string) => {
     list.firstPage();

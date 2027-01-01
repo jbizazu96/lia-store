@@ -1,6 +1,6 @@
 "use client";
 
-import {useCallback, useEffect, useRef, useState} from "react";
+import {useRef, useState} from "react";
 import Link from "next/link";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
 import {AlertCircle, ChevronRight, MapPin, Plus, Search, SearchX} from "lucide-react";
@@ -10,6 +10,7 @@ import {focusRing, inputClass} from "@/components/store/StoreFormFields";
 import {StorePagination} from "@/components/store/StorePagination";
 import {FilterTabs} from "@/components/workspace/FilterTabs";
 import {useAdminAccess} from "@/context/AdminAccessContext";
+import {useApplicationReview} from "@/hooks/useApplicationReview";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import type {DeliveryZone} from "@/types/deliveryZone";
 import {searchZones, zoneHasArea, zoneSummary} from "@/utils/deliveryZones";
@@ -46,25 +47,11 @@ export function AdminDeliveryZonesView() {
   const requestedStatus = useSearchParams().get("status");
   const status = requestedStatus === "on" || requestedStatus === "off" ? requestedStatus : "all";
   const writable = useAdminAccess().canWrite("delivery_zones");
-  const [zones, setZones] = useState<DeliveryZone[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const {application: loaded, failed, reload: load} = useApplicationReview(adminWorkspaceClientService.getDeliveryZones, adminWorkspaceClientService.getDeliveryZones.last);
+  const zones = loaded?.zones ?? null;
   const [search, setSearch] = useState("");
   const [requestedPage, setRequestedPage] = useState(1);
   const topRef = useRef<HTMLDivElement>(null);
-
-  const load = useCallback(async () => {
-    setFailed(false);
-    try {
-      setZones((await adminWorkspaceClientService.getDeliveryZones()).zones);
-    } catch (reason) {
-      console.error("Failed to load delivery zones:", reason);
-      setFailed(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    queueMicrotask(() => void load());
-  }, [load]);
 
   const found = searchZones(zones ?? [], search);
   const on = found.filter((zone) => zone.isActive);

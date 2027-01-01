@@ -60,13 +60,21 @@ export function ApplicationsView({type}: {type: ApplicationType}) {
   const [counts, setCounts] = useState<AdminApplicationCounts | null>(null);
   const [search, setSearch] = useState(remembered[type]);
 
-  const list = usePagedList(useCallback(async (cursor?: string) => {
-    const result = type === "store"
-      ? await adminWorkspaceClientService.getStoreApplications(status, cursor, kind, search?.words)
-      : await adminWorkspaceClientService.getDriverApplications(status, cursor, search?.words);
+  const toBatch = useCallback((result: {applications: AdminApplicationListItem[]; counts: AdminApplicationCounts; nextCursor: string | null}) => {
     setCounts(result.counts);
     return {items: result.applications, nextCursor: result.nextCursor};
-  }, [kind, search, status, type]));
+  }, []);
+  const list = usePagedList(
+    useCallback(async (cursor?: string) => toBatch(type === "store"
+      ? await adminWorkspaceClientService.getStoreApplications(status, cursor, kind, search?.words)
+      : await adminWorkspaceClientService.getDriverApplications(status, cursor, search?.words)), [kind, search, status, toBatch, type]),
+    useCallback(() => {
+      const last = type === "store"
+        ? adminWorkspaceClientService.getStoreApplications.last(status, undefined, kind, search?.words)
+        : adminWorkspaceClientService.getDriverApplications.last(status, undefined, search?.words);
+      return last && toBatch(last);
+    }, [kind, search, status, toBatch, type]),
+  );
   const changeSearch = (next: AdminSearch | null) => {
     remembered[type] = next;
     list.firstPage();

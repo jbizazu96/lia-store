@@ -23,6 +23,7 @@ import {AdminOverviewProvider, useAdminOverview} from "@/context/AdminOverviewCo
 import {useAdminUnreadCount} from "@/hooks/useAdminUnreadCount";
 import {useCollapsedSidebar} from "@/hooks/useCollapsedSidebar";
 import {requiredAdminPermission} from "@/services/admin/adminAccessRoutes";
+import {wakeAdminPages} from "@/services/admin/adminHeadStart";
 import {accountLogoutService} from "@/services/auth/customerLogoutService";
 
 const MENU_ID = "admin-sidebar";
@@ -70,6 +71,16 @@ function AdminFrame({children}: {children: React.ReactNode}) {
   useEffect(() => {
     if (pathname === "/" && homeHref !== "/") router.replace(homeHref);
   }, [homeHref, pathname, router]);
+
+  /* The pages this administrator may open, so that the next one answers quickly. */
+  useEffect(() => {
+    const wake = () => {
+      if (document.visibilityState === "visible") wakeAdminPages({can, isMaster});
+    };
+    wake();
+    document.addEventListener("visibilitychange", wake);
+    return () => document.removeEventListener("visibilitychange", wake);
+  }, [can, isMaster, pathname]);
 
   const signOut = async () => {
     await accountLogoutService.logout();

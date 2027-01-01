@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from "react";
+import {forgetStoreData} from "@/services/store/storeData";
 
 export interface ListBatch<Item> {
   items: Item[];
@@ -6,8 +7,11 @@ export interface ListBatch<Item> {
   nextCursor: string | null;
 }
 
-/** A server list fetched in batches. Passing a new `fetchBatch` starts again; null empties the list. */
-export function useListBatches<Item>(fetchBatch: ((cursor?: string) => Promise<ListBatch<Item>>) | null) {
+/**
+ * A server list fetched in batches. Passing a new `fetchBatch` starts again; null empties the list.
+ * `lastBatch` gives the first rows as they were last time, to show while they load again. Both must be stable.
+ */
+export function useListBatches<Item>(fetchBatch: ((cursor?: string) => Promise<ListBatch<Item>>) | null, lastBatch?: () => ListBatch<Item> | null) {
   const [items, setItems] = useState<Item[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(fetchBatch !== null);
@@ -47,11 +51,21 @@ export function useListBatches<Item>(fetchBatch: ((cursor?: string) => Promise<L
   }, [fetchBatch]);
 
   useEffect(() => {
-    queueMicrotask(() => void load());
+    let current = true;
+    queueMicrotask(() => {
+      if (!current) return;
+      const last = fetchBatch && lastBatch?.();
+      if (last) {
+        setItems(last.items);
+        setNextCursor(last.nextCursor);
+      }
+      void load();
+    });
     return () => {
+      current = false;
       requestId.current += 1;
     };
-  }, [load]);
+  }, [fetchBatch, lastBatch, load]);
 
   return {
     items,
@@ -60,6 +74,10 @@ export function useListBatches<Item>(fetchBatch: ((cursor?: string) => Promise<L
     failed,
     hasMore: nextCursor !== null,
     loadMore: () => load(nextCursor ?? undefined),
-    reload: () => load(),
+    /* Someone asked for the newest rows, so none that are seconds old. */
+    reload: () => {
+      forgetStoreData();
+      return load();
+    },
   };
 }

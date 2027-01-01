@@ -14,9 +14,11 @@ import {listPage} from "@/utils/listPage";
 import {dayResult, daysCsv, filterDays, lastFullDay, reportDayLabel, type DayFilter} from "@/utils/platformRevenue";
 
 const PAGE_SIZE = 15;
-const loadDays = async () => {
-  const {reports} = await adminWorkspaceClientService.getDailyFinanceReports();
-  return {days: reports, lastDay: lastFullDay(Date.now())};
+const toDays = ({reports}: {reports: AdminDailyFinanceReport[]}) => ({days: reports, lastDay: lastFullDay(Date.now())});
+const loadDays = async () => toDays(await adminWorkspaceClientService.getDailyFinanceReports());
+const lastDays = () => {
+  const last = adminWorkspaceClientService.getDailyFinanceReports.last();
+  return last && toDays(last);
 };
 
 function DayRow({day}: {day: AdminDailyFinanceReport}) {
@@ -36,7 +38,7 @@ function DayRow({day}: {day: AdminDailyFinanceReport}) {
 
 /** Compares what each day's orders should pay out with what LIA really sent. */
 export function DailyCheck({writable}: {writable: boolean}) {
-  const {application: loaded, failed, reload} = useApplicationReview(loadDays);
+  const {application: loaded, failed, reload} = useApplicationReview(loadDays, lastDays);
   const [filter, setFilter] = useState<DayFilter>("orders");
   const [requestedPage, setRequestedPage] = useState(1);
   const [chosenDate, setChosenDate] = useState("");

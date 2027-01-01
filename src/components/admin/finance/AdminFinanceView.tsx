@@ -1,6 +1,6 @@
 "use client";
 
-import {useCallback, useState} from "react";
+import {useCallback, useMemo, useState} from "react";
 import Link from "next/link";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
 import {AlertTriangle, CircleDollarSign, Search} from "lucide-react";
@@ -14,6 +14,7 @@ import {useAdminAccess} from "@/context/AdminAccessContext";
 import {useApplicationReview} from "@/hooks/useApplicationReview";
 import {usePagedList} from "@/hooks/usePagedList";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
+import type {AdminMoneyRecord} from "@/types/adminWorkspace";
 import {ORDER_SEARCH_FIELDS} from "@/utils/adminOrders";
 import {MONEY_STATUSES, moneyRecord, type MoneyStatus, type MoneyView} from "@/utils/moneyRecords";
 
@@ -32,23 +33,27 @@ export function AdminFinanceView() {
   const pathname = usePathname();
   const params = useSearchParams();
   const {can} = useAdminAccess();
-  const {application: problems, failed: problemsFailed, reload: reloadProblems} = useApplicationReview(adminWorkspaceClientService.getFinanceProblems);
+  const {application: checked, failed: problemsFailed, reload: reloadProblems} = useApplicationReview(adminWorkspaceClientService.getFinanceProblems, adminWorkspaceClientService.getFinanceProblems.last);
+  const problems = checked?.problems;
   const [search, setSearch] = useState(remembered.search);
 
   const view = VIEWS.find(({value}) => value === params.get("view")) ?? VIEWS[0];
   const requestedStatus = params.get("status");
   const status = requestedStatus === "all" ? "all" : MONEY_STATUSES[view.value].find((value) => value === requestedStatus) ?? "";
 
-  const fetchRecords = useCallback(async (cursor?: string) => {
-    const result = await adminWorkspaceClientService.getMoneyRecords({
-      view: view.value,
-      ...(search ? {search: search.words, searchBy: search.by} : {}),
-      ...(status ? {status} : {}), ...(cursor ? {cursor} : {}),
-    });
+  const question = useMemo(() => ({
+    view: view.value, ...(search ? {search: search.words, searchBy: search.by} : {}), ...(status ? {status} : {}),
+  }), [search, status, view.value]);
+  const toBatch = useCallback((result: {records: AdminMoneyRecord[]; nextCursor: string | null}) => {
     const now = Date.now();
     return {items: result.records.map((item) => moneyRecord(view.value, item, now)), nextCursor: result.nextCursor};
-  }, [search, status, view.value]);
-  const list = usePagedList(search || status ? fetchRecords : null);
+  }, [view.value]);
+  const fetchRecords = useCallback(async (cursor?: string) => toBatch(await adminWorkspaceClientService.getMoneyRecords({...question, ...(cursor ? {cursor} : {})})), [question, toBatch]);
+  const lastRecords = useCallback(() => {
+    const last = adminWorkspaceClientService.getMoneyRecords.last(question);
+    return last && toBatch(last);
+  }, [question, toBatch]);
+  const list = usePagedList(search || status ? fetchRecords : null, lastRecords);
 
   const hrefFor = (nextView: MoneyView, nextStatus = "") => {
     const next = new URLSearchParams({...(nextView === "payouts" ? {} : {view: nextView}), ...(nextStatus ? {status: nextStatus} : {})});

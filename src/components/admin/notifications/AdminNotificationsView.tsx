@@ -32,11 +32,17 @@ export function AdminNotificationsView() {
   const [actionError, setActionError] = useState("");
   const topRef = useRef<HTMLDivElement>(null);
 
-  const {items, setItems, loading, failed, hasMore, loadMore, reload} = useListBatches(useCallback(async (cursor?: string) => {
-    const result = await adminNotificationClientService.getNotifications({unreadOnly, ...(cursor ? {cursor} : {})});
+  const toBatch = useCallback((result: Awaited<ReturnType<typeof adminNotificationClientService.getNotifications>>) => {
     setUnread(result.unreadCount);
     return {items: result.notifications, nextCursor: result.nextCursor};
-  }, [unreadOnly]));
+  }, []);
+  const {items, setItems, loading, failed, hasMore, loadMore, reload} = useListBatches(
+    useCallback(async (cursor?: string) => toBatch(await adminNotificationClientService.getNotifications({unreadOnly, ...(cursor ? {cursor} : {})})), [toBatch, unreadOnly]),
+    useCallback(() => {
+      const last = adminNotificationClientService.getNotifications.last({unreadOnly});
+      return last && toBatch(last);
+    }, [toBatch, unreadOnly]),
+  );
 
   const shown = unreadOnly ? items.filter(({read}) => !read) : items;
   const current = listPage(shown, requestedPage, PAGE_SIZE);

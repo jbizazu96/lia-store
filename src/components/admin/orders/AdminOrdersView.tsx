@@ -1,6 +1,6 @@
 "use client";
 
-import {useCallback, useState} from "react";
+import {useCallback, useMemo, useState} from "react";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
 import {Search, SearchX} from "lucide-react";
 import {AdminList} from "@/components/admin/list/AdminList";
@@ -27,14 +27,19 @@ export function AdminOrdersView() {
   const [search, setSearch] = useState(remembered.search);
   const chosen = search !== null || status !== "" || issue !== "";
 
+  const question = useMemo(() => ({
+    ...(search ? {search: search.words, searchBy: search.by} : {}),
+    ...(status ? {status} : {}), ...(issue ? {exception: issue} : {}),
+  }), [issue, search, status]);
   const fetchOrders = useCallback(async (cursor?: string) => {
-    const result = await adminWorkspaceClientService.getOrders({
-      ...(search ? {search: search.words, searchBy: search.by} : {}),
-      ...(status ? {status} : {}), ...(issue ? {exception: issue} : {}), ...(cursor ? {cursor} : {}),
-    });
+    const result = await adminWorkspaceClientService.getOrders({...question, ...(cursor ? {cursor} : {})});
     return {items: result.orders, nextCursor: result.nextCursor};
-  }, [issue, search, status]);
-  const list = usePagedList(chosen ? fetchOrders : null);
+  }, [question]);
+  const lastOrders = useCallback(() => {
+    const last = adminWorkspaceClientService.getOrders.last(question);
+    return last && {items: last.orders, nextCursor: last.nextCursor};
+  }, [question]);
+  const list = usePagedList(chosen ? fetchOrders : null, lastOrders);
 
   /* Filters live in the address, so coming back from an order keeps them. */
   const setFilters = (next: {status?: string; issue?: string}) => {

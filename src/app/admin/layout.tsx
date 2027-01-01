@@ -1,9 +1,13 @@
+"use client";
+
 import {
   AdminAppShell,
 } from "@/components/admin/AdminAppShell";
 import {
   AdminGuard,
 } from "@/components/admin/AdminGuard";
+import {HeadStart} from "@/components/auth/HeadStart";
+import {startAdminPage} from "@/services/admin/adminHeadStart";
 
 /*
  * The admin route is protected twice: this client guard verifies the
@@ -16,8 +20,10 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <AdminGuard>
-      <AdminAppShell>{children}</AdminAppShell>
-    </AdminGuard>
+    <HeadStart start={startAdminPage}>
+      <AdminGuard>
+        <AdminAppShell>{children}</AdminAppShell>
+      </AdminGuard>
+    </HeadStart>
   );
 }

@@ -45,11 +45,17 @@ export function AdminDeletionsView() {
   const [counts, setCounts] = useState<AdminAccountDeletionRequestCounts | null>(null);
   const topRef = useRef<HTMLDivElement>(null);
 
-  const {items: requests, loading, failed, hasMore, loadMore, reload} = useListBatches(useCallback(async (cursor?: string) => {
-    const result = await adminWorkspaceClientService.getAccountDeletionRequests(status, cursor);
+  const toBatch = useCallback((result: {requests: AdminAccountDeletionRequestListItem[]; counts: AdminAccountDeletionRequestCounts; nextCursor: string | null}) => {
     setCounts(result.counts);
     return {items: result.requests, nextCursor: result.nextCursor};
-  }, [status]));
+  }, []);
+  const {items: requests, loading, failed, hasMore, loadMore, reload} = useListBatches(
+    useCallback(async (cursor?: string) => toBatch(await adminWorkspaceClientService.getAccountDeletionRequests(status, cursor)), [status, toBatch]),
+    useCallback(() => {
+      const last = adminWorkspaceClientService.getAccountDeletionRequests.last(status);
+      return last && toBatch(last);
+    }, [status, toBatch]),
+  );
   const current = listPage(requests, requestedPage, PAGE_SIZE);
 
   const setStatus = (next: string) => {

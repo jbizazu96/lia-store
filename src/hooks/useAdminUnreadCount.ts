@@ -17,7 +17,7 @@ export function useAdminUnreadCount(): number {
       if (document.visibilityState !== "visible" || Date.now() - checkedAt < CHECK_AGAIN_MS) return;
       checkedAt = Date.now();
       void adminNotificationClientService.countUnread()
-        .then(setUnreadCount)
+        .then((result) => setUnreadCount(result.unreadCount))
         .catch((error) => {
           checkedAt = 0;
           console.error("Failed to count admin notifications:", error);

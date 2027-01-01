@@ -33,10 +33,16 @@ export function AdminSupportView() {
   const [assignees, setAssignees] = useState<SupportAssignee[]>([]);
   const topRef = useRef<HTMLDivElement>(null);
 
-  const {items: requests, setItems, loading, failed, hasMore, loadMore, reload} = useListBatches(useCallback(async (cursor?: string) => {
-    const result = await accountSupportClientService.listAdmin(status, cursor);
-    return {items: result.requests, nextCursor: result.nextCursor};
-  }, [status]));
+  const {items: requests, setItems, loading, failed, hasMore, loadMore, reload} = useListBatches(
+    useCallback(async (cursor?: string) => {
+      const result = await accountSupportClientService.listAdmin(status, cursor);
+      return {items: result.requests, nextCursor: result.nextCursor};
+    }, [status]),
+    useCallback(() => {
+      const last = accountSupportClientService.listAdmin.last(status);
+      return last && {items: last.requests, nextCursor: last.nextCursor};
+    }, [status]),
+  );
 
   useEffect(() => {
     void accountSupportClientService.getAssignees()

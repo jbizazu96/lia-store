@@ -149,13 +149,14 @@ A store puts its own products on sale at `/promotions` on the store site and pay
 - Home shows one card per store (`SaleCard`), which opens `/store/[storeId]/sale`. The preview's `onSale` stops at 20 products; `getCustomerStoreProducts` with `onSale: true` gives all of them in pages.
 - Product promotions with an id like "promotion-…" are from before; a new sale takes their place.
 
-## Speed of the store and driver sites
+## Speed of the store, driver and admin sites
 
 LIA's server functions sleep after about 15 minutes without use and take 3 to 6 seconds to wake up (measured 2026-12-31); awake they answer in 0.1 to 0.4. So these sites never wait for them one after another.
 - `HeadStart` (`components/auth`) asks for the page's data while `RoleGuard` still checks the account. Once the store is open, `wakeStorePages` loads the main pages in the background. Add a new main page to both (`services/store/storeHeadStart.ts`).
 - `wakeFunction` wakes a function without running or reading anything, by sending only the check a browser sends before a call. `NEXT_ON_PAGE` in the same file lists what someone may need next on a page, such as accepting an order. Add a function there when it has a group of its own.
 - `services/store/storeData.ts` keeps what each page showed last, in memory and per account. A page shows it at once and always loads it again. Everything is forgotten after any call whose name starts with a word such as save, update or delete (`CHANGES` in `src/lib/serverFunctions.ts`): name a new call that changes something that way.
 - The driver site works the same way (`services/driver/driverHeadStart.ts`, `lastDriverPage`). Its pages show an older copy, but forms wait for the new one.
+- The admin works the same way (`services/admin/adminHeadStart.ts`, 2027-01-01), but loads nothing ahead: it only wakes the functions of the pages that administrator may open, because some of its lists read every store or driver. A new admin page goes in `USED_BY` there. Write a lookup with `adminRead` (`services/admin/adminRead.ts`): `.last` is the older copy for lists and reports, `.fresh` always asks. Every admin call that doesn't start with get or search makes the site forget older copies.
 - The sign-in page wakes what signing in needs while someone types (`wakes` on `WorkspaceLogin`).
 - Forms (settings, a product, a sale) don't show an older copy, because a refresh would replace what is being typed, or old values could be saved over new ones.
 - One function for all store pages was rejected (2026-12-31): it would give every page the Stripe, Shipday and Google keys. Later, keep the main functions awake when real stores join (a monthly cost).

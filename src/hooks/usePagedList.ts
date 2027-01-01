@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {useListBatches, type ListBatch} from "@/hooks/useListBatches";
+import {useListBatches} from "@/hooks/useListBatches";
 import {listPage} from "@/utils/listPage";
 
 export const PAGE_SIZE = 15;
@@ -8,8 +8,8 @@ export const PAGE_SIZE = 15;
  * A server list shown one page at a time. Next asks for the next rows, and
  * pages already seen are kept. `fetchBatch` is null until there is something to list.
  */
-export function usePagedList<Item>(fetchBatch: ((cursor?: string) => Promise<ListBatch<Item>>) | null) {
-  const list = useListBatches(fetchBatch);
+export function usePagedList<Item>(...[fetchBatch, lastBatch]: Parameters<typeof useListBatches<Item>>) {
+  const list = useListBatches(fetchBatch, lastBatch);
   const [requestedPage, setPage] = useState(1);
   const current = listPage(list.items, requestedPage, PAGE_SIZE);
 

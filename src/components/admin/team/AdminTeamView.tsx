@@ -38,7 +38,7 @@ function MemberDetails({member, isYou}: {member: ManagedAdminUser; isYou: boolea
 
 export function AdminTeamView() {
   const {administrator} = useAdminAccess();
-  const {application: loaded, failed, reload} = useApplicationReview(adminUserClientService.list);
+  const {application: loaded, failed, reload} = useApplicationReview(adminUserClientService.list, adminUserClientService.list.last);
   const [requestedPage, setRequestedPage] = useState(1);
   const topRef = useRef<HTMLDivElement>(null);
   const team = sortTeam(loaded?.users ?? []);

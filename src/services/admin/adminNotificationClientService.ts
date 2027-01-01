@@ -12,6 +12,7 @@ import {httpsCallable} from "@/lib/serverFunctions";
 import {
   functions,
 } from "@/lib/firebase";
+import {adminRead} from "@/services/admin/adminRead";
 import type {
   AdminNotification,
 } from "@/types/adminNotification";
@@ -23,11 +24,11 @@ async function call<T>(name: string, data?: unknown): Promise<T> {
 }
 
 export const adminNotificationClientService = {
-  getNotifications: (input: {cursor?: string; unreadOnly?: boolean} = {}) => call<{notifications: AdminNotification[]; unreadCount: number; nextCursor: string | null}>(
-    "getAdminNotifications", input
+  getNotifications: adminRead<[input?: {cursor?: string; unreadOnly?: boolean}], {notifications: AdminNotification[]; unreadCount: number; nextCursor: string | null}>(
+    call, "getAdminNotifications", (input = {}) => input,
   ),
 
-  countUnread: async () => (await call<{unreadCount: number}>("getAdminNotifications", {countOnly: true})).unreadCount,
+  countUnread: adminRead<[], {unreadCount: number}>(call, "getAdminNotifications", () => ({countOnly: true})),
 
   markRead: async (notificationId: string) => {
     const result = await call<{success: boolean}>("markAdminNotificationRead", {notificationId});

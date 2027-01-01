@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useState} from "react";
 import {useSuccessToast} from "@/context/SuccessToastContext";
+import {forgetStoreData} from "@/services/store/storeData";
 
 export interface ApplicationReview<T> {
   application: T | null;
@@ -24,7 +25,7 @@ export function useApplicationReview<T>(fetchApplication: () => Promise<T>, last
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
-  const reload = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
       setApplication(await fetchApplication());
       setFailed(false);
@@ -34,13 +35,19 @@ export function useApplicationReview<T>(fetchApplication: () => Promise<T>, last
     }
   }, [fetchApplication]);
 
+  /* After a change, or when someone asks for the newest: no answer that is seconds old. */
+  const reload = useCallback(() => {
+    forgetStoreData();
+    return load();
+  }, [load]);
+
   useEffect(() => {
     queueMicrotask(() => {
       const last = lastApplication?.();
       if (last) setApplication(last);
-      void reload();
+      void load();
     });
-  }, [lastApplication, reload]);
+  }, [lastApplication, load]);
 
   const run = async (name: string, action: () => Promise<unknown>, done: string) => {
     setBusy(name);

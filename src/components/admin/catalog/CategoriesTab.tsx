@@ -10,7 +10,7 @@ import {FilterTabs} from "@/components/workspace/FilterTabs";
 import {categoryStoreKinds, STORE_KINDS, type StoreKind} from "@/config/storeKinds";
 import {useSuccessToast} from "@/context/SuccessToastContext";
 import {useApplicationReview} from "@/hooks/useApplicationReview";
-import {getAdminCatalog} from "@/services/admin/adminCatalogService";
+import {getAdminCatalog, lastAdminCatalog} from "@/services/admin/adminCatalogService";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import type {AdminCategory} from "@/types/adminCatalog";
 import {categoryTaxSummary, matchesText} from "@/utils/adminCatalog";
@@ -42,7 +42,7 @@ function CategoryRow({category, tax}: {category: AdminCategory; tax: string | nu
 
 export function CategoriesTab({writable}: {writable: boolean}) {
   const {showSuccess} = useSuccessToast();
-  const {application: catalog, failed, busy, error, setError, reload} = useApplicationReview(getAdminCatalog);
+  const {application: catalog, failed, busy, error, setError, reload} = useApplicationReview(getAdminCatalog, lastAdminCatalog);
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<StoreKind | "all">("all");
   const [requestedPage, setRequestedPage] = useState(1);

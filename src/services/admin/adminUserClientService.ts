@@ -1,5 +1,6 @@
 import {httpsCallable} from "@/lib/serverFunctions";
 import {functions} from "@/lib/firebase";
+import {adminRead} from "@/services/admin/adminRead";
 import type {AdminPermissions, ManagedAdminUser} from "@/types/adminAccess";
 
 async function call<T>(name: string, input?: unknown): Promise<T> {
@@ -8,7 +9,7 @@ async function call<T>(name: string, input?: unknown): Promise<T> {
 }
 
 export const adminUserClientService = {
-  list: () => call<{users: ManagedAdminUser[]}>("getAdminUsers"),
+  list: adminRead<[], {users: ManagedAdminUser[]}>(call, "getAdminUsers"),
   create: (input: {displayName: string; email: string; password: string; permissions: AdminPermissions}) =>
     call<{success: true; uid: string}>("createAdminUser", input),
   update: (input: {uid: string; displayName: string; permissions: AdminPermissions; isActive: boolean}) =>

@@ -73,7 +73,10 @@ export function ReportContent({days}: {days: ReportPeriod}) {
       seesZones ? adminWorkspaceClientService.getDeliveryZones().then(({zones}) => zones).catch(() => []) : [],
     ]);
     return {...loaded, zones: nameZones(loaded.zones, saved)};
-  }, [days, seesZones]));
+  }, [days, seesZones]), useCallback(() => {
+    const last = adminWorkspaceClientService.getPlatformReport.last(days);
+    return last && {...last, zones: nameZones(last.zones, adminWorkspaceClientService.getDeliveryZones.last()?.zones ?? [])};
+  }, [days]));
 
   if (!report) return failed ? (
     <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">

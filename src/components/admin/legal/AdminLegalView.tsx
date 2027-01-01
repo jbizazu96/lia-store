@@ -18,7 +18,7 @@ const PAGE_SIZE = 15;
 /** The policies people read on the website, and any other document LIA keeps. */
 export function AdminLegalView() {
   const writable = useAdminAccess().canWrite("legal_documents");
-  const {application: loaded, failed, busy, error, reload, run} = useApplicationReview(adminLegalDocumentsClientService.list);
+  const {application: loaded, failed, busy, error, reload, run} = useApplicationReview(adminLegalDocumentsClientService.list, adminLegalDocumentsClientService.list.last);
   const [requestedPage, setRequestedPage] = useState(1);
   const topRef = useRef<HTMLDivElement>(null);
   const missing = loaded ? missingBuiltIns(loaded.documents) : [];

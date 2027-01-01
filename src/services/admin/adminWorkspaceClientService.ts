@@ -14,9 +14,7 @@ import {ref, uploadBytesResumable} from "firebase/storage";
 import {
   auth, functions, storage,
 } from "@/lib/firebase";
-import {
-  loadCached,
-} from "@/services/cache/clientDataCache";
+import {adminRead} from "@/services/admin/adminRead";
 import type {
   AdminApplicationListItem,
   AdminApplicationCounts,
@@ -62,6 +60,12 @@ import type {
   ProductTaxClassification,
   ProductTaxClassificationDraft,
 } from "@/types/productTaxClassification";
+
+interface AdminApplicationsPage {
+  applications: AdminApplicationListItem[];
+  counts: AdminApplicationCounts;
+  nextCursor: string | null;
+}
 
 export class AdminWorkspaceClientError extends Error {
   constructor(
@@ -178,38 +182,22 @@ export const adminWorkspaceClientService = {
     );
   },
 
-  getEntry: () => loadCached(
-    "admin-workspace-entry",
-    () => call<AdminWorkspaceEntry>("getAdminWorkspaceEntry"),
-    {ttlMs: 15_000}
+  getEntry: adminRead<[], AdminWorkspaceEntry>(call, "getAdminWorkspaceEntry"),
+  getOverview: adminRead<[], AdminWorkspaceOverview>(call, "getAdminWorkspaceOverview"),
+
+  getStoreApplications: adminRead<[status?: AdminApplicationStatus, cursor?: string, storeKind?: StoreKind, search?: string], AdminApplicationsPage>(
+    call, "getAdminStoreApplications",
+    (status = "pending_review", cursor, storeKind, search) => ({status, ...(cursor ? {cursor} : {}), ...(storeKind ? {storeKind} : {}), ...(search ? {search} : {})}),
   ),
 
-  getOverview: () => loadCached(
-    "admin-workspace-overview",
-    () => call<AdminWorkspaceOverview>("getAdminWorkspaceOverview"),
-    {ttlMs: 15_000}
+  getDriverApplications: adminRead<[status?: AdminApplicationStatus, cursor?: string, search?: string], AdminApplicationsPage>(
+    call, "getAdminDriverApplications",
+    (status = "pending_review", cursor, search) => ({status, ...(cursor ? {cursor} : {}), ...(search ? {search} : {})}),
   ),
 
-  getStoreApplications: (status: AdminApplicationStatus = "pending_review", cursor?: string, storeKind?: StoreKind, search?: string) =>
-    call<{applications: AdminApplicationListItem[]; counts: AdminApplicationCounts; nextCursor: string | null}>(
-      "getAdminStoreApplications",
-      {status, ...(cursor ? {cursor} : {}), ...(storeKind ? {storeKind} : {}), ...(search ? {search} : {})}
-    ),
+  getStoreApplication: adminRead<[storeId: string], AdminStoreApplicationDetail>(call, "getAdminStoreApplication", (storeId) => ({storeId})),
 
-  getDriverApplications: (status: AdminApplicationStatus = "pending_review", cursor?: string, search?: string) =>
-    call<{applications: AdminApplicationListItem[]; counts: AdminApplicationCounts; nextCursor: string | null}>(
-      "getAdminDriverApplications",
-      {status, ...(cursor ? {cursor} : {}), ...(search ? {search} : {})}
-    ),
-
-  getStoreApplication: (storeId: string) =>
-    call<AdminStoreApplicationDetail>(
-      "getAdminStoreApplication",
-      {storeId}
-    ),
-
-  getStoreContracts: (storeId: string) =>
-    call<StoreContractWorkspace>("getAdminStoreContracts", {storeId}),
+  getStoreContracts: adminRead<[storeId: string], StoreContractWorkspace>(call, "getAdminStoreContracts", (storeId) => ({storeId})),
 
   uploadStoreContract: async (
     storeId: string,
@@ -251,11 +239,7 @@ export const adminWorkspaceClientService = {
   deleteStoreContract: (storeId: string, contractId: string) =>
     call<{success: boolean}>("deleteAdminStoreContract", {storeId, contractId}),
 
-  getDriverApplication: (driverId: string) =>
-    call<AdminDriverApplicationDetail>(
-      "getAdminDriverApplication",
-      {driverId}
-    ),
+  getDriverApplication: adminRead<[driverId: string], AdminDriverApplicationDetail>(call, "getAdminDriverApplication", (driverId) => ({driverId})),
 
   decideDocument: (input: {
     type: "store" | "driver";
@@ -312,20 +296,15 @@ export const adminWorkspaceClientService = {
     approvedRadiusMiles,
   }),
 
-  getAccountDeletionRequests: (
-    status: AdminAccountDeletionStatus = "pending_review",
-    cursor?: string,
-  ) => call<{
+  getAccountDeletionRequests: adminRead<[status?: AdminAccountDeletionStatus, cursor?: string], {
     requests: AdminAccountDeletionRequestListItem[];
     counts: AdminAccountDeletionRequestCounts;
     nextCursor: string | null;
-  }>("getAdminAccountDeletionRequests", {status, ...(cursor ? {cursor} : {})}),
+  }>(call, "getAdminAccountDeletionRequests", (status = "pending_review", cursor) => ({status, ...(cursor ? {cursor} : {})})),
 
-  getAccountDeletionRequest: (requestId: string) =>
-    call<AdminAccountDeletionRequestDetail>(
-      "getAdminAccountDeletionRequest",
-      {requestId}
-    ),
+  getAccountDeletionRequest: adminRead<[requestId: string], AdminAccountDeletionRequestDetail>(
+    call, "getAdminAccountDeletionRequest", (requestId) => ({requestId}),
+  ),
 
   decideAccountDeletionRequest: (input: {
     requestId: string;
@@ -343,11 +322,11 @@ export const adminWorkspaceClientService = {
   reinstateAccountDeletionRequest: (requestId: string) =>
     call<{success: boolean}>("reinstateAdminAccountDeletionRequest", {requestId}),
 
-  getOrders: (input: {search?: string; searchBy?: string; status?: string; exception?: string; cursor?: string}) =>
-    call<{orders: AdminOrderListItem[]; nextCursor: string | null}>("getAdminOrders", input),
+  getOrders: adminRead<[input: {search?: string; searchBy?: string; status?: string; exception?: string; cursor?: string}], {orders: AdminOrderListItem[]; nextCursor: string | null}>(
+    call, "getAdminOrders", (input) => input,
+  ),
 
-  getOrder: (orderId: string) =>
-    call<AdminOrderDetail>("getAdminOrder", {orderId}),
+  getOrder: adminRead<[orderId: string], AdminOrderDetail>(call, "getAdminOrder", (orderId) => ({orderId})),
 
   /* When LIA has no proof yet, the server asks Shipday for it once more. */
   getDeliveryProof: async (orderId: string) => {
@@ -358,18 +337,18 @@ export const adminWorkspaceClientService = {
     return load();
   },
 
-  getFinanceProblems: async () => (await call<{problems: AdminFinanceProblems}>("getAdminFinanceOverview")).problems,
+  getFinanceProblems: adminRead<[], {problems: AdminFinanceProblems}>(call, "getAdminFinanceOverview"),
   getFinanceTotals: async () => (await call<{totals: AdminFinanceTotals}>("getAdminFinanceOverview", {totals: true})).totals,
-  getMoneyRecords: (input: {view: string; search?: string; searchBy?: string; status?: string; cursor?: string}) =>
-    call<{records: AdminMoneyRecord[]; nextCursor: string | null}>("getAdminMoneyRecords", input),
+  getMoneyRecords: adminRead<[input: {view: string; search?: string; searchBy?: string; status?: string; cursor?: string}], {records: AdminMoneyRecord[]; nextCursor: string | null}>(
+    call, "getAdminMoneyRecords", (input) => input,
+  ),
 
   /** Zero days means since the first order. */
-  getLiaFinanceReport: (days: number) =>
-    call<AdminLiaFinanceReport>("getAdminLiaFinanceReport", {days}),
-  getOperationsOverview: () => call<AdminOperationsOverview>("getAdminOperationsOverview"),
+  getLiaFinanceReport: adminRead<[days: number], AdminLiaFinanceReport>(call, "getAdminLiaFinanceReport", (days) => ({days})),
+  getOperationsOverview: adminRead<[], AdminOperationsOverview>(call, "getAdminOperationsOverview"),
   searchWorkspace: (query: string) => call<{results: AdminSearchResult[]}>("searchAdminWorkspace", {query}),
   retryFailedJob: (type: string, id: string, reason: string) => call<{success: boolean}>("retryAdminFailedJob", {type, id, reason}),
-  getDailyFinanceReports: () => call<{reports: AdminDailyFinanceReport[]}>("getAdminDailyFinanceReports"),
+  getDailyFinanceReports: adminRead<[], {reports: AdminDailyFinanceReport[]}>(call, "getAdminDailyFinanceReports"),
   runDailyFinancialReconciliation: (date: string) => call<{report: AdminDailyFinanceReport}>("runAdminDailyFinancialReconciliation", {date}),
   getOperationalControls: () => call<{controls: AdminOperationalControls}>("getAdminOperationalControls"),
   saveOperationalControls: (controls: AdminOperationalControls) => call<{success: boolean; controls: AdminOperationalControls}>("saveAdminOperationalControls", {controls}),
@@ -385,27 +364,26 @@ export const adminWorkspaceClientService = {
   saveDriverApplicationPolicy: (policy: AdminDriverApplicationPolicy) => call<{success: boolean}>("saveAdminDriverApplicationPolicy", {policy}),
   getOrderDeliveryPolicy: () => call<{policy: AdminOrderDeliveryPolicy}>("getAdminOrderDeliveryPolicy"),
   saveOrderDeliveryPolicy: (policy: AdminOrderDeliveryPolicy) => call<{success: boolean}>("saveAdminOrderDeliveryPolicy", {policy}),
-  getCustomers: (input?: {search?: string; status?: "all" | "active" | "suspended"; cursor?: string}) => call<{
-    customers: AdminCustomerListItem[];
-    nextCursor: string | null;
-  }>("getAdminCustomers", input),
-  getCustomer: (customerId: string) => call<AdminCustomerDetail>("getAdminCustomer", {customerId}),
+  getCustomers: adminRead<[input?: {search?: string; status?: "all" | "active" | "suspended"; cursor?: string}], {customers: AdminCustomerListItem[]; nextCursor: string | null}>(
+    call, "getAdminCustomers", (input) => input,
+  ),
+  getCustomer: adminRead<[customerId: string], AdminCustomerDetail>(call, "getAdminCustomer", (customerId) => ({customerId})),
   setCustomerSuspension: (customerId: string, isSuspended: boolean, reason?: string) => call<{success: boolean}>("setAdminCustomerSuspension", {customerId, isSuspended, ...(reason ? {reason} : {})}),
   decideOrderZoneRequest: (input: {requestId: string; decision: "approved" | "rejected"; message: string; zoneId?: string}) => call<{success: boolean}>("decideAdminOrderZoneRequest", input),
-  getPlatformReport: (periodDays: 7 | 30 | 90 | number) => call<AdminPlatformReport>("getAdminPlatformReport", {periodDays}),
+  getPlatformReport: adminRead<[periodDays: number], AdminPlatformReport>(call, "getAdminPlatformReport", (periodDays) => ({periodDays})),
   backfillPlatformReports: (input?: {orderCursor?: string; customerCursor?: string; ordersDone?: boolean; customersDone?: boolean}) => call<{success: boolean; ordersScanned: number; customersScanned: number; limited: boolean; nextOrderCursor: string | null; nextCustomerCursor: string | null}>("backfillAdminPlatformDailyReports", input),
   reindexCatalogSearch: (afterStoreId?: string) => call<{
     success: boolean;
     storesProcessed: number;
     nextAfterStoreId: string | null;
   }>("reindexAdminCatalogSearch", afterStoreId ? {afterStoreId} : undefined),
-  getAuditLogs: (search = "", cursor?: string) => call<{logs: AdminAuditLog[]; nextCursor: string | null}>("getAdminAuditLogs", {search, ...(cursor ? {cursor} : {})}),
+  getAuditLogs: adminRead<[search?: string, cursor?: string], {logs: AdminAuditLog[]; nextCursor: string | null}>(call, "getAdminAuditLogs", (search = "", cursor) => ({search, ...(cursor ? {cursor} : {})})),
   getHomeTopCard: () => call<{stores: AdminTopCardStore[]; layout: HomeTopCardLayout}>("getAdminHomeTopCard"),
   /* Only what changed. By store id: whether it shows, and its dates. */
   saveHomeTopCard: (input: {changes: Record<string, boolean>; dates: Record<string, TopCardDates>; layout?: HomeTopCardLayout}) => call<{success: boolean}>("saveAdminHomeTopCard", input),
   getHomePromotions: () => call<{promotions: HomePromotion[]; layout?: HomePromotionLayout}>("getAdminHomePromotions"),
   saveHomePromotionLayout: (layout: HomePromotionLayout) => call<{success: boolean}>("saveAdminHomePromotionLayout", layout),
-  getProductCategories: () => call<{categories: Array<{id: string; name: string; iconUrl: string; freshnessEligible: boolean; storeKinds?: StoreKind[]; defaultTaxCategoryId: string | null; allowedTaxCategoryIds: string[]}>}>("getAdminProductCategories"),
+  getProductCategories: adminRead<[], {categories: Array<{id: string; name: string; iconUrl: string; freshnessEligible: boolean; storeKinds?: StoreKind[]; defaultTaxCategoryId: string | null; allowedTaxCategoryIds: string[]}>}>(call, "getAdminProductCategories"),
   getProductCatalogPolicy: () => call<{lowStockThreshold: number; inventoryEmailsPerDay: number}>("getAdminProductCatalogPolicy"),
   saveProductCatalogPolicy: (policy: {lowStockThreshold: number; inventoryEmailsPerDay: number}) => call<{success: boolean; productsUpdated: number}>("saveAdminProductCatalogPolicy", policy),
   createProductCategory: (category: {name: string; freshnessEligible: boolean; storeKinds: StoreKind[]; defaultTaxCategoryId: string | null; allowedTaxCategoryIds: string[]}) => call<{id: string}>("createAdminProductCategory", category),
@@ -429,9 +407,7 @@ export const adminWorkspaceClientService = {
   updateProductSizeUnit: (id: string, nextId: string, label: string) => call<{success: boolean}>("updateAdminProductSizeUnit", {id, nextId, label}),
   deleteProductSizeUnit: (id: string) => call<{success: boolean}>("deleteAdminProductSizeUnit", {id}),
   importProductSizeUnits: () => call<{success: boolean; created: number; productsScanned: number}>("importAdminProductSizeUnits"),
-  getProductTaxClassifications: () => call<{
-    classifications: ProductTaxClassification[];
-  }>("getAdminProductTaxClassifications"),
+  getProductTaxClassifications: adminRead<[], {classifications: ProductTaxClassification[]}>(call, "getAdminProductTaxClassifications"),
   createProductTaxClassification: (classification: ProductTaxClassificationDraft) =>
     call<{id: string}>("createAdminProductTaxClassification", classification),
   updateProductTaxClassification: (
@@ -454,7 +430,7 @@ export const adminWorkspaceClientService = {
   }>("backfillAdminProductTaxClassifications", cursor ? {cursor} : undefined),
   saveHomePromotion: (id: string | null, promotion: Omit<HomePromotion, "id">) => call<{id: string}>("saveAdminHomePromotion", {id, promotion}),
   deleteHomePromotion: (id: string) => call<{success: boolean}>("deleteAdminHomePromotion", {id}),
-  getDeliveryZones: () => call<{zones: DeliveryZone[]}>("getAdminDeliveryZones"),
+  getDeliveryZones: adminRead<[], {zones: DeliveryZone[]}>(call, "getAdminDeliveryZones"),
   createDeliveryZone: (zone: DeliveryZoneDraft) =>
     call<{id: string}>("createAdminDeliveryZone", {zone}),
   updateDeliveryZone: (id: string, zone: DeliveryZoneDraft) =>
@@ -487,13 +463,12 @@ export const adminWorkspaceClientService = {
     serviceZoneIds?: string[];
     orderZoneIds?: string[];
   }) => call<{success: boolean}>("setAdminAccountZoneAssignment", input),
-  getRefundClaims: (status = "pending_review", cursor?: string) => call<{
+  getRefundClaims: adminRead<[status?: string, cursor?: string], {
     claims: AdminRefundClaimListItem[];
     counts: {pending_review: number; approved: number; rejected: number};
     nextCursor: string | null;
-  }>("getAdminRefundClaims", {status, ...(cursor ? {cursor} : {})}),
-  getRefundClaim: (claimId: string) =>
-    call<AdminRefundClaimDetail>("getAdminRefundClaim", {claimId}),
+  }>(call, "getAdminRefundClaims", (status = "pending_review", cursor) => ({status, ...(cursor ? {cursor} : {})})),
+  getRefundClaim: adminRead<[claimId: string], AdminRefundClaimDetail>(call, "getAdminRefundClaim", (claimId) => ({claimId})),
   decideRefundClaim: (input: {
     claimId: string;
     decision: "approved" | "rejected";

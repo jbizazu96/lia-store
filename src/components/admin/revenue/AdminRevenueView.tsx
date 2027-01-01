@@ -32,7 +32,11 @@ export function AdminRevenueView() {
   const writable = useAdminAccess().canWrite("finance");
   const [period, setPeriod] = useState(PERIODS[0]);
   const loadReport = useCallback(async () => ({period: period.value, report: await adminWorkspaceClientService.getLiaFinanceReport(Number(period.value))}), [period]);
-  const {application: loaded, failed, reload} = useApplicationReview(loadReport);
+  const lastReport = useCallback(() => {
+    const last = adminWorkspaceClientService.getLiaFinanceReport.last(Number(period.value));
+    return last && {period: period.value, report: last};
+  }, [period]);
+  const {application: loaded, failed, reload} = useApplicationReview(loadReport, lastReport);
   const report = loaded?.period === period.value ? loaded.report : null;
 
   return (
