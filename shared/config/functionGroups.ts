@@ -128,6 +128,7 @@ export const FUNCTION_GROUPS: Readonly<Record<string, readonly string[]>> = {
   ],
   adminCustomers: [
     "decideAdminOrderZoneRequest",
+    "getAdminAreaRequests",
     "getAdminCustomer",
     "getAdminCustomers",
     "setAdminCustomerSuspension",

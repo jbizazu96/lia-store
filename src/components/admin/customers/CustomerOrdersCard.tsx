@@ -19,7 +19,7 @@ export function CustomerOrdersCard({orders, linked}: {orders: AdminCustomerDetai
 
   return (
     <section aria-labelledby="orders-heading" className={reviewCardClass}>
-      <h2 id="orders-heading" className="text-base font-semibold text-slate-900">Orders</h2>
+      <h2 id="orders-heading" className="text-lg font-semibold text-slate-900">Orders</h2>
       {orders.length === 0 ? <p className="mt-2 text-sm text-slate-500">No orders yet.</p> : (
         <ul className="mt-2 divide-y divide-slate-100">
           {current.items.map((order) => {

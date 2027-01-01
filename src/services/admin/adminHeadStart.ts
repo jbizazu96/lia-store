@@ -65,7 +65,7 @@ export function startAdminPage(pathname: string): void {
     if (!id && params.size > 0) requests.push(workspace.getRequests(requestsView(params)));
   }
   if (page === "orders") requests.push(id ? workspace.getOrder(id) : workspace.getHome());
-  if (page === "customers" && id) requests.push(workspace.getCustomer(id));
+  if (page === "customers") requests.push(id ? workspace.getCustomer(id) : workspace.getAreaRequests());
   if (page === "finance") requests.push(workspace.getFinanceProblems());
   if (page === "operations") requests.push(workspace.getOperationsOverview());
   if (page === "delivery-zones" && !id) requests.push(workspace.getDeliveryZones());

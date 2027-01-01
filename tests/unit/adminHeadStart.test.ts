@@ -40,9 +40,10 @@ it.each([
   ["/requests", ["getAdminRequests"]],
   ["/requests/support/q1", ["getAdminRequests", "getAdminAccountSupportConversation"]],
   ["/requests/refund/r1", ["getAdminRequests", "getAdminRefundClaim"]],
-  /* These load nothing until the administrator searches. */
+  /* These list nobody until the administrator searches. */
   ["/orders", ["getAdminWorkspaceOverview"]],
-  ["/customers", []],
+  ["/customers", ["getAdminAreaRequests"]],
+  ["/customers/c1", ["getAdminCustomer"]],
 ])("asks early for what %s shows, and nothing else", async (pathname, expected) => {
   startAdminPage(pathname);
   await vi.waitFor(() => expect(server.asked).toEqual([...ALWAYS, ...expected]));

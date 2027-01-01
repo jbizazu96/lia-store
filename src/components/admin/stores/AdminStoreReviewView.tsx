@@ -2,8 +2,9 @@
 
 import {useCallback, useState} from "react";
 import {ReasonDialog} from "@/components/admin/review/ReasonDialog";
-import {ReviewDocumentCard} from "@/components/admin/review/ReviewDocumentCard";
-import {ReviewFrame} from "@/components/admin/review/ReviewFrame";
+import {AccountPage, type AccountPart} from "@/components/admin/review/AccountPage";
+import {ApplicationLine, ApplicationPill, StoreLogo} from "@/components/admin/review/ApplicationRows";
+import {needsCheck, ReviewDocuments} from "@/components/admin/review/ReviewDocuments";
 import {ContactFacts, Fact, reviewCardClass} from "@/components/admin/review/ReviewParts";
 import {ZoneAssignmentCard} from "@/components/admin/review/ZoneAssignmentCard";
 import {StoreContractsCard} from "@/components/admin/stores/StoreContractsCard";
@@ -15,6 +16,7 @@ import {useAdminAccess} from "@/context/AdminAccessContext";
 import {useConfirmation} from "@/context/ConfirmationContext";
 import {useSuccessToast} from "@/context/SuccessToastContext";
 import {useApplicationReview} from "@/hooks/useApplicationReview";
+import {useNextApplication} from "@/hooks/useNextApplication";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import {formatStoreTime} from "@/services/store/storeSchedule";
 import type {AdminReviewDocument, AdminStoreApplicationDetail} from "@/types/adminWorkspace";
@@ -50,7 +52,7 @@ function StoreFacts({store: {store, owner, merchantAgreement, storeKind}}: {stor
   const kind = STORE_KIND_CONFIG[resolveStoreKind(storeKind)];
   return (
     <section aria-labelledby="facts-heading" className={reviewCardClass}>
-      <h2 id="facts-heading" className="text-base font-semibold text-slate-900">Store and owner</h2>
+      <h2 id="facts-heading" className="text-lg font-semibold text-slate-900">Store and owner</h2>
       {store.description && <p className="mt-2 whitespace-pre-line break-words text-sm text-slate-600">{store.description}</p>}
       <div className="mt-5 grid gap-6 sm:grid-cols-2">
         <dl className="space-y-4">
@@ -75,6 +77,36 @@ function StoreFacts({store: {store, owner, merchantAgreement, storeKind}}: {stor
   );
 }
 
+function OpeningHours({schedule}: {schedule: AdminStoreApplicationDetail["store"]["schedule"]}) {
+  if (schedule.length === 0) return null;
+  return (
+    <section aria-labelledby="hours-heading" className={reviewCardClass}>
+      <h2 id="hours-heading" className="text-lg font-semibold text-slate-900">Opening hours</h2>
+      <dl className="mt-3 grid gap-x-10 text-sm sm:grid-cols-2">
+        {schedule.map((day) => (
+          <div key={day.day} className="flex justify-between gap-4 border-b border-slate-100 py-2.5">
+            <dt className="font-medium text-slate-900">{day.day}</dt>
+            <dd className="text-right text-slate-600">{day.isClosed ? "Closed" : `${formatStoreTime(day.open)} – ${formatStoreTime(day.close)}`}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/** What to look for on each document. */
+function documentHint({owner, store}: AdminStoreApplicationDetail, key: string): string {
+  switch (key) {
+    case "owner-photo-id": return `Is it clear and not expired? The name should be ${owner.name || "the owner’s"}.`;
+    case "logo": return "Is it clear, and is it this store’s own logo? Customers see it on every order.";
+    case "banner": return "Is it a clear picture that fits the store? It is at the top of the store’s page.";
+    case "store-front": return `Can you see the front of the store? The sign should say ${store.name || "the store’s name"}.`;
+    case "store-inside": return "Does it show the inside of this store?";
+    case "food-permit": return `Is it not expired? It should be for ${store.registeredName || store.name || "this store"}.`;
+    default: return "";
+  }
+}
+
 interface AdminStoreReviewViewProps {
   storeId: string;
   /** The list filters to go back to. */
@@ -88,6 +120,7 @@ export function AdminStoreReviewView({storeId, from, kind}: AdminStoreReviewView
   const {showSuccess} = useSuccessToast();
   const review = useApplicationReview(useCallback(() => adminWorkspaceClientService.getStoreApplication(storeId), [storeId]));
   const {application: loaded, busy, setError, run, reload} = review;
+  const next = useNextApplication("store", storeId, loaded?.status, loaded?.step);
   const [reasonTarget, setReasonTarget] = useState<ReasonTarget | null>(null);
 
   /* The server won't approve or show a store again until its owner accepts the current agreement. */
@@ -128,66 +161,58 @@ export function AdminStoreReviewView({storeId, from, kind}: AdminStoreReviewView
 
   const backStatus = from ?? (loaded && loaded.status !== "draft" ? loaded.status : "pending_review");
 
+  const partsOf = (store: AdminStoreApplicationDetail): AccountPart[] => [
+    {id: "documents", label: "Documents", count: store.documents.filter(needsCheck).length, content: (
+      <ReviewDocuments
+        documents={store.documents}
+        from="store"
+        hintOf={(document) => documentHint(store, document.key)}
+        writable={writable}
+        busy={busy !== ""}
+        onApprove={(document) => void run(document.key, () => adminWorkspaceClientService.decideDocument({type: "store", applicationId: storeId, documentKey: document.key, decision: "approved"}), `${document.label} approved.`)}
+        onReject={setReasonTarget}
+        replaceOf={({key}) => key === "logo" || key === "banner" ? (file) => replaceImage(key, file) : undefined}
+      />
+    )},
+    {id: "about", label: "Store and owner", content: <><StoreFacts store={store} /><OpeningHours schedule={store.store.schedule} /></>},
+    {id: "delivery", label: "Delivery zones", content: (
+      <ZoneAssignmentCard
+        key={JSON.stringify(store.zoneAssignment)}
+        accountType="store"
+        accountId={storeId}
+        homeZoneId={store.zoneAssignment.homeZoneId}
+        extraZoneIds={store.zoneAssignment.serviceZoneIds}
+        writable={writable}
+        onSaved={reload}
+      />
+    )},
+    {id: "contracts", label: "Contracts and kind", content: (
+      <>
+        <StoreContractsCard storeId={storeId} writable={writable} />
+        <StoreKindCard key={store.storeKind} store={store} writable={writable} onSaved={reload} />
+      </>
+    )},
+  ];
+
   return (
     <>
-      <ReviewFrame
-        review={review}
-        backHref={`/store-applications?status=${backStatus}${kind ? `&kind=${kind}` : ""}`}
-        backLabel="All stores"
-        title={({store}) => store.name || "Unnamed store"}
-        kind={({storeKind}) => STORE_KIND_CONFIG[resolveStoreKind(storeKind)].shortLabel}
-        side={(store) => <StoreStatusCard store={store} writable={writable} busy={busy} onAction={(action) => void onAction(action)} />}
-      >
-        {(store) => <>
-          <section aria-labelledby="documents-heading" className={reviewCardClass}>
-            <h2 id="documents-heading" className="text-base font-semibold text-slate-900">Documents and photos</h2>
-            <ul className="mt-4 grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3">
-              {store.documents.map((document) => {
-                const field = document.key === "logo" || document.key === "banner" ? document.key : null;
-                return (
-                  <ReviewDocumentCard
-                    key={document.key}
-                    document={document}
-                    writable={writable}
-                    busy={busy !== ""}
-                    onApprove={() => void run(document.key, () => adminWorkspaceClientService.decideDocument({type: "store", applicationId: storeId, documentKey: document.key, decision: "approved"}), `${document.label} approved.`)}
-                    onReject={() => setReasonTarget(document)}
-                    onReplace={field ? (file) => replaceImage(field, file) : undefined}
-                  />
-                );
-              })}
-            </ul>
-          </section>
-
-          <StoreFacts store={store} />
-
-          {store.store.schedule.length > 0 && (
-            <section aria-labelledby="hours-heading" className={reviewCardClass}>
-              <h2 id="hours-heading" className="text-base font-semibold text-slate-900">Opening hours</h2>
-              <dl className="mt-3 grid gap-x-10 text-sm sm:grid-cols-2">
-                {store.store.schedule.map((day) => (
-                  <div key={day.day} className="flex justify-between gap-4 border-b border-slate-100 py-2.5">
-                    <dt className="font-medium text-slate-900">{day.day}</dt>
-                    <dd className="text-right text-slate-600">{day.isClosed ? "Closed" : `${formatStoreTime(day.open)} – ${formatStoreTime(day.close)}`}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          )}
-
-          <ZoneAssignmentCard
-            key={JSON.stringify(store.zoneAssignment)}
-            accountType="store"
-            accountId={storeId}
-            homeZoneId={store.zoneAssignment.homeZoneId}
-            extraZoneIds={store.zoneAssignment.serviceZoneIds}
-            writable={writable}
-            onSaved={reload}
-          />
-          <StoreContractsCard storeId={storeId} writable={writable} />
-          <StoreKindCard key={store.storeKind} store={store} writable={writable} onSaved={reload} />
-        </>}
-      </ReviewFrame>
+      <AccountPage
+        one="store"
+        back={{href: `/store-applications?status=${backStatus}${kind ? `&kind=${kind}` : ""}`, label: "Stores"}}
+        next={next}
+        header={loaded && {
+          picture: <StoreLogo url={loaded.logoUrl} restaurant={resolveStoreKind(loaded.storeKind) === "restaurant"} className="h-12 w-12 sm:h-14 sm:w-14" />,
+          name: loaded.store.name || "Unnamed store",
+          pill: <ApplicationPill status={loaded.status} />,
+          line: <ApplicationLine application={loaded} kind={STORE_KIND_CONFIG[resolveStoreKind(loaded.storeKind)].shortLabel} />,
+        }}
+        failed={review.failed}
+        onRetry={() => void reload()}
+        error={review.error}
+        side={loaded && <StoreStatusCard store={loaded} writable={writable} busy={busy} onAction={(action) => void onAction(action)} />}
+        sideButton={loaded && writable && (loaded.canApprove || loaded.canShow) ? "Your decision" : null}
+        parts={loaded ? partsOf(loaded) : []}
+      />
 
       {reasonTarget && (
         <ReasonDialog

@@ -137,7 +137,7 @@ Admin pages read only what the administrator asks for, 15 rows at a time.
 - On the page use `usePagedList`, `AdminList` and `AdminSearchForm` (`components/admin/list`). Searches run with the button or Enter, never while typing.
 - `searchedOrders` finds orders by number, customer, store or driver. Payouts and refunds are found through their orders.
 - Payment records (`paymentLedger`, `paymentTransfers`, `paymentRefunds`, `paymentSettlements`) save dates as ISO text. Comparing them with a `Timestamp` finds nothing.
-- "To review" and "Approved" applications still read every store or driver, because the status also depends on each document's review.
+- "To review" applications still read every store or driver, because the status also depends on each document's review. They come all at once (at most 200), so the next pages read nothing.
 
 ## Store sales
 
@@ -181,7 +181,11 @@ Each part is shown to the owner before the next one starts. Page addresses stay 
   - Requests is one page, `/requests`, for support, refund claims and account deletions (`config/requestTypes.ts`), whoever waits longest first (`getAdminRequests`). Each request has its own page, `/requests/<support|refund|deletion>/<id>`, and each kind its own permission (`mayOpen`). The old addresses lead there; keep them, because saved notifications use them. A request is shown as late after 3 days (`utils/waitingTime.ts`).
   - `OrangeTop` is the orange top with the road, shared with Home.
   - Not used by the website anymore: `getAdminRefundClaims`, `getAdminAccountDeletionRequests` and `getAdminAccountSupportRequests`. Remove them the next time their groups are published.
-- [ ] 4. Stores, Drivers and Customers · 5. Money · 6. Marketplace · 7. Settings
+- [x] **4. Stores, Drivers and Customers** (2027-01-01): the server says what each store or driver waits for (`functions/src/admin/applicationSteps.ts`, by the same rules as the approval callables; change them together), and `utils/applications.ts` says it in plain words. The lists put LIA's turn first, the longest wait leading. Approved stores are cards with their banner; approved drivers show a document that runs out within 30 days.
+  - A store, driver or customer page is an `AccountPage`: parts that open one at a time, and a card beside them that stays in view. `ReviewDocuments` shows what to check large, with what to look for; the rest is one line each.
+  - A store counts as approved only when LIA approved it, not when just its documents are.
+  - Customers opens with who asks to order from another area (`getAdminAreaRequests`), also on Home and in the menu; everyone else still needs a search or a filter.
+- [ ] 5. Money · 6. Marketplace · 7. Settings
 
 ## Support chat
 

@@ -1,4 +1,4 @@
-import {Headphones, CreditCard, RotateCcw, Store, Truck, UserRoundX, type LucideIcon} from "lucide-react";
+import {Headphones, CreditCard, MapPin, RotateCcw, Store, Truck, UserRoundX, type LucideIcon} from "lucide-react";
 import type {AdminPermission} from "@/types/adminAccess";
 import type {AdminHome, AdminWorkspaceOverview} from "@/types/adminWorkspace";
 
@@ -22,6 +22,7 @@ const RULES: Rule[] = [
   {id: "failedRefunds", title: "Failed refunds", one: "A customer didn’t get their money back", many: "Customers didn’t get their money back", href: "/finance?view=refunds&status=failed", icon: CreditCard, permission: "finance", urgent: true},
   {id: "refundClaims", title: "Refund claims", one: "A customer asks for their money back", many: "Customers ask for their money back", href: "/requests?type=refund", icon: RotateCcw, permission: "refunds"},
   {id: "supportRequests", title: "Support", one: "Someone is waiting for your answer", many: "People are waiting for your answer", href: "/requests?type=support", icon: Headphones, permission: "support"},
+  {id: "areaRequests", title: "Order from farther away", one: "A customer asks to order from another area", many: "Customers ask to order from another area", href: "/customers", icon: MapPin, permission: "customers"},
   {id: "pendingStoreApplications", title: "New stores", one: "A store wants to join LIA", many: "Stores want to join LIA", href: "/store-applications?status=pending_review", icon: Store, permission: "stores"},
   {id: "pendingDriverApplications", title: "New drivers", one: "A driver wants to join LIA", many: "Drivers want to join LIA", href: "/driver-applications?status=pending_review", icon: Truck, permission: "drivers"},
   {id: "pendingDeletionRequests", title: "Account deletions", one: "Someone asks to delete their account", many: "People ask to delete their account", href: "/requests?type=deletion", icon: UserRoundX, permission: "deletion_requests"},

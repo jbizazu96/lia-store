@@ -196,6 +196,32 @@ export const getAdminCustomers = onCall(
   }
 );
 
+const MAXIMUM_AREA_REQUESTS = 50;
+
+/** Customers who ask to order from a store farther away, the longest wait first. */
+export const getAdminAreaRequests = onCall(
+  {region: "us-central1"},
+  async (request) => {
+    await requireAdminPermission(request, "customers");
+    const {docs} = await db.collection("orderZoneRequests")
+      .where("status", "==", "pending_review")
+      .orderBy("createdAt")
+      .limit(MAXIMUM_AREA_REQUESTS)
+      .get();
+    return {requests: docs.map((document) => {
+      const data = document.data();
+      return {
+        id: document.id,
+        customerId: text(data.customerId),
+        customerName: text(data.customerName) || "Customer",
+        city: text(data.requestedStoreCity),
+        storeName: text(data.storeName) || null,
+        createdAt: date(data.createdAt),
+      };
+    })};
+  }
+);
+
 export const getAdminCustomer = onCall(
   { region: "us-central1" },
   async (request) => {

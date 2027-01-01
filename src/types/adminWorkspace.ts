@@ -21,6 +21,8 @@ export interface AdminWorkspaceOverview {
     refundClaims: number;
     /** Not answered yet. */
     supportRequests: number;
+    /** Customers who ask to order from a store farther away. */
+    areaRequests: number;
   };
 }
 
@@ -49,6 +51,21 @@ export type AdminApplicationStatus =
   | "rejected"
   | "suspended";
 
+/** Who has to do what before a store or driver can start. "check", "approve" and "show" are LIA's turn. */
+export type AdminApplicationStep = "unsent" | "documents" | "agreement" | "bank" | "check" | "approve" | "show" | "done";
+
+/** What the server says is done, by the same rules as its own approval. */
+export interface AdminApplicationProgress {
+  step: AdminApplicationStep;
+  /** Required documents LIA hasn't looked at. */
+  toCheck: number;
+  canApprove: boolean;
+  /** Stores only. */
+  canShow: boolean;
+  documentsReady: boolean;
+  bankReady: boolean;
+}
+
 export interface AdminApplicationListItem {
   id: string;
   name: string;
@@ -56,9 +73,17 @@ export interface AdminApplicationListItem {
   state: string;
   status: AdminApplicationStatus;
   submittedAt: string | null;
+  step: AdminApplicationStep;
+  toCheck: number;
+  /* Stores only. */
   ownerName?: string;
-  /* Store applications only. */
   storeKind?: StoreKind;
+  isActive?: boolean;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
+  /* Drivers only. */
+  vehicle?: string;
+  firstToExpire?: {label: string; date: string} | null;
 }
 
 export interface AdminApplicationCounts {
@@ -82,12 +107,13 @@ export interface AdminReviewDocument {
   };
 }
 
-export interface AdminStoreApplicationDetail {
+export interface AdminStoreApplicationDetail extends AdminApplicationProgress {
   id: string;
   status: AdminApplicationStatus;
   submittedAt: string | null;
   isApproved: boolean;
   isActive: boolean;
+  logoUrl: string | null;
   /* Missing when the Functions predate store kinds; treat as grocery. */
   storeKind?: StoreKind;
   zoneAssignment: {homeZoneId: string | null; serviceZoneIds: string[]};
@@ -99,7 +125,7 @@ export interface AdminStoreApplicationDetail {
   applicationReview: Record<string, unknown>;
 }
 
-export interface AdminDriverApplicationDetail {
+export interface AdminDriverApplicationDetail extends AdminApplicationProgress {
   id: string;
   status: AdminApplicationStatus;
   submittedAt: string | null;
@@ -239,6 +265,16 @@ export interface AdminCustomerListItem {
   accountStatus: "active" | "suspended";
   createdAt: string | null;
   profileImageUrl: string | null;
+}
+
+/** A customer who asks to order from a store farther away. */
+export interface AdminAreaRequest {
+  id: string;
+  customerId: string;
+  customerName: string;
+  city: string;
+  storeName: string | null;
+  createdAt: string | null;
 }
 
 export interface AdminCustomerDetail {

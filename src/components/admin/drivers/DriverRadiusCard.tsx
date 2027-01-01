@@ -47,7 +47,7 @@ export function DriverRadiusCard({driver, writable, onSaved}: DriverRadiusCardPr
 
   return (
     <section aria-labelledby="radius-heading" className={reviewCardClass}>
-      <h2 id="radius-heading" className="text-base font-semibold text-slate-900">Delivery radius</h2>
+      <h2 id="radius-heading" className="text-lg font-semibold text-slate-900">Delivery radius</h2>
       <p className="mt-0.5 text-sm text-slate-500">
         {requested === null ? "The driver hasn’t asked for a radius yet." : `The driver asked for ${miles(requested)}. ${approved ? `LIA approved ${miles(approved)}.` : "LIA hasn’t approved a radius yet."}`}
       </p>

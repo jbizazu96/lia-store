@@ -66,8 +66,8 @@ export function ZoneAssignmentCard({accountType, accountId, homeZoneId, extraZon
   const locked = !writable || saving;
 
   return (
-    <section aria-labelledby="zones-heading" className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6">
-      <h2 id="zones-heading" className="text-base font-semibold text-slate-900">Delivery zones</h2>
+    <section aria-labelledby="zones-heading" className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6">
+      <h2 id="zones-heading" className="text-lg font-semibold text-slate-900">Delivery zones</h2>
       <p className="mt-0.5 text-sm text-slate-500">LIA picks the home zone from the address. Change it only if it’s wrong.</p>
       {zones && (
         <>

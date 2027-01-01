@@ -81,6 +81,24 @@ beforeAll(async () => {
   put("users/finch-store", {accountType: "store_owner", displayName: "Finch Owner", createdAt: daysAgo(1)});
   for (let index = 0; index < 18; index += 1) put(`admins/lists-admin/notifications/n${index}`, {title: "News", read: index % 2 === 0, createdAt: daysAgo(index)});
   for (let index = 0; index < 18; index += 1) put(`adminAuditLogs/log${index}`, {action: index === 17 ? "store_suspended" : "settings_saved", actor: {email: "lists@example.com"}, target: {type: "x", id: "y"}, createdAt: daysAgo(400 + index)});
+  /* Stores and drivers who join. */
+  const checked = (reviewStatus: string) => ({reviewStatus});
+  const store = (id: string, name: string, days: number, review: string, data = {}) => put(`stores/${id}`, {
+    name, ownerId: id, status: "pending_review", onboardingCompleted: true, submittedAt: daysAgo(days), storeKind: "grocery",
+    merchantAgreementAcceptance: {accepted: true, version: "lia-merchant-agreement-v1", acceptedByUid: id},
+    owner: {photoIdUrl: "x", photoIdReview: checked(review)},
+    ...Object.fromEntries(["logo", "banner", "storeFront", "storeInside"].flatMap((key) => [[`${key}Url`, "x"], [`${key}Review`, checked(review)]])), ...data,
+  });
+  store("join-new", "New Shop", 1, "pending");
+  store("join-ready", "Ready Shop", 5, "approved");
+  store("join-fix", "Fix Shop", 9, "rejected");
+  store("join-draft", "Draft Shop", 0, "pending", {onboardingCompleted: false, submittedAt: null, status: "draft"});
+  store("join-b", "Banana Shop", 20, "approved", {status: "approved", isApproved: true, isActive: true});
+  store("join-a", "Apple Shop", 30, "approved", {status: "approved", isApproved: true});
+  store("join-changed", "Changed Shop", 3, "approved", {status: "approved", isApproved: true, logoReview: checked("pending")});
+  put("orderZoneRequests/area-late", {customerId: "finch", customerName: "Walter Finch", requestedStoreCity: "MEMPHIS", status: "pending_review", createdAt: daysAgo(4)});
+  put("orderZoneRequests/area-new", {customerId: "person1", customerName: "Plain Person", requestedStoreCity: "MEMPHIS", status: "pending_review", createdAt: daysAgo(1)});
+  put("orderZoneRequests/area-done", {customerId: "person2", status: "approved", createdAt: daysAgo(9)});
   await batch.commit();
 }, 60_000);
 
@@ -154,6 +172,17 @@ describe("other admin lists", () => {
     expect((await pages("getAdminStoreApplications", "applications", {status: "suspended"})).flat()).toContain("lists-closed");
     expect((await ask<{applications: Row[]}>("getAdminDriverApplications", {search: "Vance"})).applications).toMatchObject([{id: "lists-driver"}]);
   });
+  it("puts stores LIA must look at first, the longest wait leading", async () => {
+    const {applications} = await ask<{applications: Row[]}>("getAdminStoreApplications");
+    const joining = applications.filter(({id}) => id.startsWith("join-"));
+    expect(joining.map(({id, step}) => [id, step])).toEqual([["join-ready", "approve"], ["join-changed", "check"], ["join-new", "check"], ["join-fix", "documents"], ["join-draft", "unsent"]]);
+  });
+  it("lists approved stores by name, and only those", async () => {
+    expect((await pages("getAdminStoreApplications", "applications", {status: "approved"})).flat()).toEqual(["join-a", "join-b"]);
+  });
+  it("lists customers who wait to order from another area", async () => {
+    expect((await ask<{requests: Row[]}>("getAdminAreaRequests")).requests.map(({id}) => id)).toEqual(["area-late", "area-new"]);
+  });
   it("pages notifications, and counts without reading them", async () => {
     expect((await pages("getAdminNotifications", "notifications", {})).map((page) => page.length)).toEqual([15, 3]);
     expect((await pages("getAdminNotifications", "notifications", {unreadOnly: true})).flat()).toHaveLength(9);
@@ -161,7 +190,7 @@ describe("other admin lists", () => {
   });
   it("counts what waits and the orders under way, without unpaid ones", async () => {
     const {reviewQueue} = await ask<{reviewQueue: Record<string, number>}>("getAdminWorkspaceOverview", {part: "queue"});
-    expect(reviewQueue).toMatchObject({failedTransfers: 20, failedRefunds: 1, refundClaims: 1, supportRequests: 2});
+    expect(reviewQueue).toMatchObject({failedTransfers: 20, failedRefunds: 1, refundClaims: 1, supportRequests: 2, areaRequests: 2});
     const home = await ask<{totals: Record<string, number>; orders: Record<string, number>}>("getAdminWorkspaceOverview", {part: "home"});
     expect(home.orders).toEqual({pending: 1, accepted: 1, preparing: 1, ready_for_pickup: 0, out_for_delivery: 0});
     expect(home.totals.orders).toBe(24);

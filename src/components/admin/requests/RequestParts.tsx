@@ -91,18 +91,18 @@ export function RequestNav({type, id, status}: {type: AdminRequestType; id: stri
 }
 
 /** On phones the answer is further down. This floats over the page until someone gets there. */
-function AnswerButton() {
+export function JumpButton({to, label}: {to: string; label: string}) {
   const [far, setFar] = useState(false);
   useEffect(() => {
-    const answer = document.getElementById("your-answer");
+    const answer = document.getElementById(to);
     if (!answer) return;
     const observer = new IntersectionObserver(([entry]) => setFar(!entry.isIntersecting && entry.boundingClientRect.top > 0), {rootMargin: "0px 0px -96px"});
     observer.observe(answer);
     return () => observer.disconnect();
-  }, []);
+  }, [to]);
 
   if (!far) return null;
-  return <a href="#your-answer" className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 inline-flex h-12 -translate-x-1/2 items-center whitespace-nowrap rounded-full bg-orange-600/90 px-6 font-semibold text-white shadow-lg shadow-orange-950/20 backdrop-blur-md hover:bg-orange-700 lg:hidden ${focusRing}`}>Give your answer</a>;
+  return <a href={`#${to}`} className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 inline-flex h-12 -translate-x-1/2 items-center whitespace-nowrap rounded-full bg-orange-600/90 px-6 font-semibold text-white shadow-lg shadow-orange-950/20 backdrop-blur-md hover:bg-orange-700 lg:hidden ${focusRing}`}>{label}</a>;
 }
 
 interface RequestPageProps {
@@ -145,7 +145,7 @@ export function RequestPage({type, id, request, failed, onRetry, answerTitle, an
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
           <div className="min-w-0 space-y-5">
             {children}
-            {toAnswer && <AnswerButton />}
+            {toAnswer && <JumpButton to="your-answer" label="Give your answer" />}
           </div>
           <section id="your-answer" aria-labelledby="answer-heading" className={`min-w-0 scroll-mt-20 p-5 sm:p-6 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto ${requestCardClass}`}>
             <h2 id="answer-heading" className="text-lg font-semibold text-slate-900">{answerTitle}</h2>

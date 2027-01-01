@@ -85,7 +85,7 @@ export function OrderZoneRequestCard({request, zones, writable, onDecided}: Orde
           </label>
           {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
           <div className="flex flex-wrap gap-3">
-            <button type="button" disabled={saving !== ""} onClick={() => void decide("approved")} className={`inline-flex h-11 items-center gap-2 rounded-xl bg-orange-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-orange-700 disabled:opacity-60 ${focusRing}`}>
+            <button type="button" disabled={saving !== "" || zones.length === 0} onClick={() => void decide("approved")} className={`inline-flex h-11 items-center gap-2 rounded-xl bg-orange-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-orange-700 disabled:opacity-60 ${focusRing}`}>
               {saving === "approved" && <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />} Approve
             </button>
             <button type="button" disabled={saving !== ""} onClick={() => void decide("rejected")} className={`inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-red-700 transition-colors hover:border-red-200 hover:bg-red-50 disabled:opacity-60 ${focusRing}`}>

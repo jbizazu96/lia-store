@@ -45,6 +45,7 @@ function AdminFrame({children}: {children: React.ReactNode}) {
   const badges = {
     "/store-applications": waiting(queue?.pendingStoreApplications),
     "/driver-applications": waiting(queue?.pendingDriverApplications),
+    "/customers": waiting(queue?.areaRequests, "to answer"),
     "/requests": waiting(queue && REQUEST_TYPES.reduce((sum, type) => sum + (can(type.permission) ? queue[type.queue] : 0), 0), "to answer"),
     "/finance": waiting(queue && queue.failedTransfers + queue.failedRefunds, "failed payments"),
   };

@@ -44,10 +44,10 @@ export function StoreKindCard({store, writable, onSaved}: StoreKindCardProps) {
   };
 
   return (
-    <section aria-labelledby="kind-heading" className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6">
+    <section aria-labelledby="kind-heading" className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 id="kind-heading" className="text-base font-semibold text-slate-900">Kind of store</h2>
+          <h2 id="kind-heading" className="text-lg font-semibold text-slate-900">Kind of store</h2>
           <p className="mt-0.5 text-sm text-slate-600">{STORE_KIND_CONFIG[current].label}</p>
         </div>
         {writable && !open && <button type="button" onClick={() => setOpen(true)} className={`h-10 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 ${focusRing}`}>Change</button>}

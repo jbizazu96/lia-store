@@ -38,6 +38,7 @@ import type {
   AdminDriverApplicationPolicy,
   AdminOrderDeliveryPolicy,
   AdminCustomerDetail,
+  AdminAreaRequest,
   AdminCustomerListItem,
   AdminPlatformReport,
   AdminAuditLog,
@@ -361,6 +362,7 @@ export const adminWorkspaceClientService = {
   getCustomers: adminRead<[input?: {search?: string; status?: "all" | "active" | "suspended"; cursor?: string}], {customers: AdminCustomerListItem[]; nextCursor: string | null}>(
     call, "getAdminCustomers", (input) => input,
   ),
+  getAreaRequests: adminRead<[], {requests: AdminAreaRequest[]}>(call, "getAdminAreaRequests"),
   getCustomer: adminRead<[customerId: string], AdminCustomerDetail>(call, "getAdminCustomer", (customerId) => ({customerId})),
   setCustomerSuspension: (customerId: string, isSuspended: boolean, reason?: string) => call<{success: boolean}>("setAdminCustomerSuspension", {customerId, isSuspended, ...(reason ? {reason} : {})}),
   decideOrderZoneRequest: (input: {requestId: string; decision: "approved" | "rejected"; message: string; zoneId?: string}) => call<{success: boolean}>("decideAdminOrderZoneRequest", input),

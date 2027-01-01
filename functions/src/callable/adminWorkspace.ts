@@ -25,7 +25,8 @@ import {
   requireActiveAdmin,
   requireAdminPermission,
 } from "../admin/adminAuthorizationService";
-import {ADMIN_PAGE_SIZE, findDriverIds, findStoreIds} from "../admin/adminLists";
+import {cursorDocument, findDriverIds, findStoreIds, listRows} from "../admin/adminLists";
+import {applicationStep, byTurn, type ApplicationStep} from "../admin/applicationSteps";
 import {
   getStoreApplicationPolicy,
   type StoreApplicationPolicy,
@@ -204,7 +205,7 @@ function storeReviewStatus(
 ) {
   const saved = applicationStatus(data.status);
   if (saved === "rejected" || saved === "suspended") return saved;
-  return allRequiredStoreDocumentsApproved(data, policy)
+  return data.isApproved === true && allRequiredStoreDocumentsApproved(data, policy)
     ? "approved"
     : "pending_review";
 }
@@ -220,12 +221,49 @@ function driverReviewStatus(
     : "pending_review";
 }
 
+function storeStep(data: Record<string, unknown>, policy: StoreApplicationPolicy) {
+  return applicationStep({
+    sent: data.onboardingCompleted === true,
+    isApproved: data.isApproved === true,
+    documents: reviewFieldsForStore(data, policy).map(({required, url, review: {reviewStatus}}) => ({required, uploaded: Boolean(url), reviewStatus})),
+    agreed: hasCurrentStoreMerchantAgreement(data),
+    /* Only the bank account: approval is a step of its own. */
+    bankReady: isStoreReadyForActivation({...data, onboardingCompleted: true, isApproved: true}),
+    approvalNeeds: {documents: !policy.allowWorkspaceApprovalBeforeDocumentReview, bank: false},
+    marketplace: {isActive: data.isActive === true, needsDocuments: policy.requireApprovedDocumentsForActivation},
+  });
+}
+
+function driverStep(data: Record<string, unknown>, policy: DriverApplicationPolicy) {
+  const license = record(data.driversLicense);
+  const wholeLicense = (!policy.requiredDocuments.driversLicenseFront || Boolean(text(license.frontDocumentUrl))) &&
+    (!policy.requiredDocuments.driversLicenseBack || Boolean(text(license.backDocumentUrl)));
+  return applicationStep({
+    sent: data.onboardingCompleted === true,
+    isApproved: data.isApproved === true,
+    documents: reviewFieldsForDriver(data, policy).map(({key, required, urls, review: {reviewStatus}}) => (
+      {required, uploaded: key === "drivers-license" ? wholeLicense && urls.length > 0 : urls.length > 0, reviewStatus}
+    )),
+    agreed: true,
+    bankReady: isDriverPayoutReady(data),
+    approvalNeeds: {documents: policy.requireApprovedDocumentsForApproval, bank: policy.requireStripeAccount},
+  });
+}
+
+/** The document that runs out first. */
+function firstToExpire(data: Record<string, unknown>, policy: DriverApplicationPolicy): {label: string; date: string} | null {
+  return reviewFieldsForDriver(data, policy)
+    .flatMap(({label, urls, expirationDate}) => urls.length && expirationDate ? [{label, date: expirationDate}] : [])
+    .sort((left, right) => left.date.localeCompare(right.date))[0] ?? null;
+}
+
 function storeListItem(
   document: FirebaseFirestore.QueryDocumentSnapshot,
   policy: StoreApplicationPolicy,
 ) {
   const data = document.data();
   const owner = record(data.owner);
+  const {step, toCheck} = storeStep(data, policy);
   return {
     id: document.id,
     name: text(data.name) || "Unnamed store",
@@ -235,6 +273,11 @@ function storeListItem(
     storeKind: resolveStoreKind(data.storeKind),
     status: storeReviewStatus(data, policy),
     submittedAt: timestamp(data.submittedAt),
+    step,
+    toCheck,
+    isActive: data.isActive === true,
+    logoUrl: text(data.logoUrl) || null,
+    bannerUrl: text(data.bannerUrl) || null,
   };
 }
 
@@ -243,6 +286,8 @@ function driverListItem(
   policy: DriverApplicationPolicy,
 ) {
   const data = document.data();
+  const vehicle = record(data.vehicle);
+  const {step, toCheck} = driverStep(data, policy);
   return {
     id: document.id,
     name: [text(data.firstName), text(data.lastName)].filter(Boolean).join(" ") || "Driver information incomplete",
@@ -250,6 +295,10 @@ function driverListItem(
     state: text(record(data.address).state),
     status: driverReviewStatus(data, policy),
     submittedAt: timestamp(data.submittedAt),
+    step,
+    toCheck,
+    vehicle: [vehicle.year, text(vehicle.make), text(vehicle.model)].filter(Boolean).join(" ") || text(data.deliveryMethod),
+    firstToExpire: firstToExpire(data, policy),
   };
 }
 
@@ -283,7 +332,7 @@ export const getAdminWorkspaceOverview = onCall(
     if (part === "queue") {
       const [
         pendingStoreApplications, pendingDriverApplications, newDeletionRequests, failedDeletions, failedTransfers,
-        failedRefunds, refundClaims, openSupport, supportInReview,
+        failedRefunds, refundClaims, openSupport, supportInReview, areaRequests,
       ] = await Promise.all([
         countCollection("stores", "status", "pending_review"),
         countCollection("drivers", "status", "pending_review"),
@@ -294,10 +343,11 @@ export const getAdminWorkspaceOverview = onCall(
         countCollection("refundClaims", "status", "pending_review"),
         countCollection("accountSupportRequests", "status", "open"),
         countCollection("accountSupportRequests", "status", "in_review"),
+        countCollection("orderZoneRequests", "status", "pending_review"),
       ]);
       return {reviewQueue: {
         pendingStoreApplications, pendingDriverApplications, pendingDeletionRequests: newDeletionRequests + failedDeletions, failedTransfers,
-        failedRefunds, refundClaims, supportRequests: openSupport + supportInReview,
+        failedRefunds, refundClaims, supportRequests: openSupport + supportInReview, areaRequests,
       }};
     }
 
@@ -362,8 +412,11 @@ export const getAdminWorkspaceOverview = onCall(
  * applications, private document images, and decisions are retrieved through
  * separate authenticated calls below.
  */
-const ADMIN_APPLICATION_PAGE_SIZE = ADMIN_PAGE_SIZE;
 const ADMIN_APPLICATION_SCAN_SIZE = 100;
+/* More than anyone answers in a day. */
+const MAXIMUM_WAITING = 200;
+
+type ListItem = {id: string; status: string; submittedAt: string | null; step: ApplicationStep};
 
 async function applicationCounts(collection: "stores" | "drivers") {
   const [pending, approved, rejected] = await Promise.all([
@@ -378,40 +431,39 @@ async function applicationCounts(collection: "stores" | "drivers") {
   };
 }
 
-async function applicationPage<T extends {status: string; submittedAt: string | null}>(input: {
+/* Waiting depends on each document's review too, so this looks at every application, once for all pages. */
+async function waitingApplications<T extends ListItem>(collection: "stores" | "drivers", accept: (item: T) => boolean, map: (document: FirebaseFirestore.QueryDocumentSnapshot) => T) {
+  const items: T[] = [];
+  let last: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+  for (;;) {
+    const query = db.collection(collection).orderBy(admin.firestore.FieldPath.documentId()).limit(ADMIN_APPLICATION_SCAN_SIZE);
+    const page = await (last ? query.startAfter(last) : query).get();
+    items.push(...page.docs.map(map).filter(accept));
+    if (page.size < ADMIN_APPLICATION_SCAN_SIZE) break;
+    last = page.docs[page.size - 1];
+  }
+  return {applications: items.sort(byTurn).slice(0, MAXIMUM_WAITING), nextCursor: null};
+}
+
+async function applicationPage<T extends ListItem>(input: {
   collection: "stores" | "drivers";
   status: string;
   cursor: string;
   map: (document: FirebaseFirestore.QueryDocumentSnapshot) => T;
   include?: (item: T) => boolean;
 }) {
-  const items: T[] = [];
-  let cursor = input.cursor;
-  let exhausted = false;
+  const {collection, status, map} = input;
+  const accept = (item: T) => item.status === status && (!input.include || input.include(item));
+  if (status === "pending_review") return waitingApplications(collection, accept, map);
 
-  while (items.length < ADMIN_APPLICATION_PAGE_SIZE && !exhausted) {
-    const all = db.collection(input.collection);
-    /* The other two also depend on each document's own review, so they need the whole application. */
-    const saved = input.status === "rejected" || input.status === "suspended" ? all.where("status", "==", input.status) : all;
-    let query = saved.orderBy(admin.firestore.FieldPath.documentId())
-      .limit(ADMIN_APPLICATION_SCAN_SIZE);
-    if (cursor) query = query.startAfter(cursor);
-    const snapshot = await query.get();
-    let consumed = 0;
-    for (const document of snapshot.docs) {
-      consumed += 1;
-      cursor = document.id;
-      const item = input.map(document);
-      if (item.status === input.status && (!input.include || input.include(item))) items.push(item);
-      if (items.length >= ADMIN_APPLICATION_PAGE_SIZE) break;
-    }
-    exhausted = consumed === snapshot.size && snapshot.size < ADMIN_APPLICATION_SCAN_SIZE;
-  }
-
-  return {
-    applications: sortedNewest(items),
-    nextCursor: exhausted ? null : cursor,
-  };
+  const all = db.collection(collection);
+  /* The approved ones by name; the others are few. */
+  const query = status === "approved"
+    ? all.where("isApproved", "==", true).orderBy(collection === "stores" ? "name" : "firstName")
+    : all.where("status", "==", status).orderBy(admin.firestore.FieldPath.documentId());
+  const {documents, nextCursor} = await listRows(query, await cursorDocument(all, input.cursor), (document) => accept(map(document)));
+  const applications = documents.map(map);
+  return {applications: status === "approved" ? applications : sortedNewest(applications), nextCursor};
 }
 
 /* A search looks at every status. */
@@ -506,8 +558,10 @@ export const getAdminStoreApplication = onCall(
       id: store.id,
       status: storeReviewStatus(data, policy),
       submittedAt: timestamp(data.submittedAt),
+      ...storeStep(data, policy),
       isApproved: data.isApproved === true,
       isActive: data.isActive === true,
+      logoUrl: text(data.logoUrl) || null,
       storeKind: resolveStoreKind(data.storeKind),
       zoneAssignment: {
         homeZoneId: text(data.homeZoneId) || null,
@@ -560,6 +614,7 @@ export const getAdminDriverApplication = onCall(
       id: driver.id,
       status: driverReviewStatus(data, policy),
       submittedAt: timestamp(data.submittedAt),
+      ...driverStep(data, policy),
       isApproved: data.isApproved === true,
       zoneAssignment: {
         homeZoneId: text(data.homeZoneId) || null,

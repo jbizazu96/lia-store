@@ -1,10 +1,10 @@
 import type {ReactNode} from "react";
-import {CheckCircle, Circle, LoaderCircle} from "lucide-react";
+import {LoaderCircle} from "lucide-react";
 import {focusRing} from "@/components/store/StoreFormFields";
 
 /* Pieces shared by the store and driver review pages. */
 
-export const reviewCardClass = "rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6";
+export const reviewCardClass = "rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6";
 const contactLink = "break-words rounded font-medium text-orange-700 outline-none hover:text-orange-800 focus-visible:ring-2 focus-visible:ring-orange-500";
 
 export function Fact({label, children}: {label: string; children: ReactNode}) {
@@ -35,16 +35,6 @@ export function StateRow({on, label, note}: {on: boolean; label: string; note: s
         <span className="block text-sm font-semibold text-slate-900">{label}</span>
         <span className="block text-sm text-slate-500">{note}</span>
       </span>
-    </li>
-  );
-}
-
-export function CheckRow({done, label, note}: {done: boolean; label: string; note: string}) {
-  const Icon = done ? CheckCircle : Circle;
-  return (
-    <li className="flex items-start gap-2.5">
-      <Icon aria-hidden="true" className={`mt-0.5 h-4 w-4 shrink-0 ${done ? "text-green-700" : "text-slate-400"}`} />
-      <span className="min-w-0 text-sm"><span className="font-medium text-slate-900">{label}</span> <span className="text-slate-500">{note}</span></span>
     </li>
   );
 }

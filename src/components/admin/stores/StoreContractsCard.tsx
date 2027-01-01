@@ -82,10 +82,10 @@ export function StoreContractsCard({storeId, writable}: {storeId: string; writab
   };
 
   return (
-    <section aria-labelledby="contracts-heading" className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6">
+    <section aria-labelledby="contracts-heading" className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-60">
-          <h2 id="contracts-heading" className="text-base font-semibold text-slate-900">Signed contracts</h2>
+          <h2 id="contracts-heading" className="text-lg font-semibold text-slate-900">Signed contracts</h2>
           <p className="mt-0.5 text-sm text-slate-500">Private PDFs that only LIA and the store owner can open</p>
         </div>
         {writable && (

@@ -4,8 +4,10 @@ import {useCallback, useState} from "react";
 import {DriverRadiusCard} from "@/components/admin/drivers/DriverRadiusCard";
 import {DriverStatusCard, type DriverAction} from "@/components/admin/drivers/DriverStatusCard";
 import {ReasonDialog} from "@/components/admin/review/ReasonDialog";
-import {ReviewDocumentCard} from "@/components/admin/review/ReviewDocumentCard";
-import {ReviewFrame} from "@/components/admin/review/ReviewFrame";
+import {RequestFace} from "@/components/admin/requests/RequestParts";
+import {AccountPage, type AccountPart} from "@/components/admin/review/AccountPage";
+import {ApplicationLine, ApplicationPill} from "@/components/admin/review/ApplicationRows";
+import {needsCheck, ReviewDocuments} from "@/components/admin/review/ReviewDocuments";
 import {ContactFacts, Fact, reviewCardClass} from "@/components/admin/review/ReviewParts";
 import {ZoneAssignmentCard} from "@/components/admin/review/ZoneAssignmentCard";
 import type {ReviewStatus} from "@/config/applicationStatus";
@@ -13,6 +15,7 @@ import {useAdminAccess} from "@/context/AdminAccessContext";
 import {useConfirmation} from "@/context/ConfirmationContext";
 import {useSuccessToast} from "@/context/SuccessToastContext";
 import {useApplicationReview} from "@/hooks/useApplicationReview";
+import {useNextApplication} from "@/hooks/useNextApplication";
 import {adminWorkspaceClientService} from "@/services/admin/adminWorkspaceClientService";
 import type {AdminDriverApplicationDetail, AdminReviewDocument} from "@/types/adminWorkspace";
 import {sentenceLabel} from "@/utils/adminOrders";
@@ -41,22 +44,38 @@ const SIMPLE_ACTIONS = {
 
 type ReasonTarget = "suspend" | "reject" | AdminReviewDocument;
 
-function DriverFacts({driver: {profile, serviceArea, vehicle}}: {driver: AdminDriverApplicationDetail}) {
-  const vehicleName = [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" ");
+const birthday = (value: string) => value && formatOrderDateOnly(new Date(`${value}T12:00:00`));
+const plate = ({vehicle}: AdminDriverApplicationDetail) => [vehicle.licensePlate, vehicle.registrationState && `(${vehicle.registrationState})`].filter(Boolean).join(" ");
+const vehicleName = ({vehicle}: AdminDriverApplicationDetail) => [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" ") || (vehicle.deliveryMethod && sentenceLabel(vehicle.deliveryMethod));
+
+/** What to look for on each document. */
+function documentHint(driver: AdminDriverApplicationDetail, key: string): string {
+  const {name, dateOfBirth} = driver.profile;
+  const car = vehicleName(driver) || "the driver’s vehicle";
+  switch (key) {
+    case "drivers-license": return `Is it clear? The name should be ${name || "the driver’s"}${dateOfBirth ? `, born ${birthday(dateOfBirth)}` : ""}.`;
+    case "vehicle-insurance": return `Is it clear? It should cover ${car}.`;
+    case "vehicle-registration": return `Is it clear? It should say ${[car, plate(driver) && `plate ${plate(driver)}`].filter(Boolean).join(", ")}.`;
+    default: return "";
+  }
+}
+
+function DriverFacts({driver}: {driver: AdminDriverApplicationDetail}) {
+  const {profile, serviceArea, vehicle} = driver;
   return (
     <section aria-labelledby="facts-heading" className={reviewCardClass}>
-      <h2 id="facts-heading" className="text-base font-semibold text-slate-900">Driver and vehicle</h2>
+      <h2 id="facts-heading" className="text-lg font-semibold text-slate-900">Driver and vehicle</h2>
       <div className="mt-5 grid gap-6 sm:grid-cols-2">
         <dl className="space-y-4">
           <ContactFacts email={profile.email} phone={profile.phone} address={profile.address} />
-          <Fact label="Date of birth">{profile.dateOfBirth && formatOrderDateOnly(new Date(`${profile.dateOfBirth}T12:00:00`))}</Fact>
+          <Fact label="Date of birth">{birthday(profile.dateOfBirth)}</Fact>
           <Fact label="Wants to deliver in">{[serviceArea.city, serviceArea.state].filter(Boolean).join(", ")}</Fact>
         </dl>
         <dl className="space-y-4 border-t border-slate-100 pt-6 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
           <Fact label="Delivers by">{vehicle.deliveryMethod && sentenceLabel(vehicle.deliveryMethod)}</Fact>
-          <Fact label="Vehicle">{vehicleName}</Fact>
+          <Fact label="Vehicle">{[vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" ")}</Fact>
           <Fact label="Color">{vehicle.color}</Fact>
-          <Fact label="License plate">{[vehicle.licensePlate, vehicle.registrationState && `(${vehicle.registrationState})`].filter(Boolean).join(" ")}</Fact>
+          <Fact label="License plate">{plate(driver)}</Fact>
         </dl>
       </div>
     </section>
@@ -75,6 +94,7 @@ export function AdminDriverReviewView({driverId, from}: AdminDriverReviewViewPro
   const {showSuccess} = useSuccessToast();
   const review = useApplicationReview(useCallback(() => adminWorkspaceClientService.getDriverApplication(driverId), [driverId]));
   const {application, busy, run, reload} = review;
+  const next = useNextApplication("driver", driverId, application?.status, application?.step);
   const [reasonTarget, setReasonTarget] = useState<ReasonTarget | null>(null);
 
   const onAction = async (action: DriverAction) => {
@@ -97,44 +117,54 @@ export function AdminDriverReviewView({driverId, from}: AdminDriverReviewViewPro
 
   const backStatus = from ?? (application && application.status !== "draft" ? application.status : "pending_review");
 
+  const partsOf = (driver: AdminDriverApplicationDetail): AccountPart[] => [
+    {id: "documents", label: "Documents", count: driver.documents.filter(needsCheck).length, content: (
+      <ReviewDocuments
+        documents={driver.documents}
+        from="driver"
+        hintOf={(document) => documentHint(driver, document.key)}
+        writable={writable}
+        busy={busy !== ""}
+        onApprove={(document) => void run(document.key, () => adminWorkspaceClientService.decideDocument({type: "driver", applicationId: driverId, documentKey: document.key, decision: "approved"}), `${document.label} approved.`)}
+        onReject={setReasonTarget}
+      />
+    )},
+    {id: "about", label: "Driver and vehicle", content: <DriverFacts driver={driver} />},
+    {id: "area", label: "Where they deliver", content: (
+      <>
+        <DriverRadiusCard key={`radius-${driver.serviceArea.approvedRadiusMiles}`} driver={driver} writable={writable} onSaved={reload} />
+        <ZoneAssignmentCard
+          key={JSON.stringify(driver.zoneAssignment)}
+          accountType="driver"
+          accountId={driverId}
+          homeZoneId={driver.zoneAssignment.homeZoneId}
+          extraZoneIds={driver.zoneAssignment.serviceZoneIds}
+          writable={writable}
+          onSaved={reload}
+        />
+      </>
+    )},
+  ];
+
   return (
     <>
-      <ReviewFrame
-        review={review}
-        backHref={`/driver-applications?status=${backStatus}`}
-        backLabel="All drivers"
-        title={({profile}) => profile.name || "Unnamed driver"}
-        side={(driver) => <DriverStatusCard driver={driver} writable={writable} busy={busy} onAction={(action) => void onAction(action)} />}
-      >
-        {(driver) => <>
-          <section aria-labelledby="documents-heading" className={reviewCardClass}>
-            <h2 id="documents-heading" className="text-base font-semibold text-slate-900">Documents</h2>
-            <ul className="mt-4 grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3">
-              {driver.documents.map((document) => (
-                <ReviewDocumentCard
-                  key={document.key}
-                  document={document}
-                  writable={writable}
-                  busy={busy !== ""}
-                  onApprove={() => void run(document.key, () => adminWorkspaceClientService.decideDocument({type: "driver", applicationId: driverId, documentKey: document.key, decision: "approved"}), `${document.label} approved.`)}
-                  onReject={() => setReasonTarget(document)}
-                />
-              ))}
-            </ul>
-          </section>
-          <DriverFacts driver={driver} />
-          <DriverRadiusCard key={`radius-${driver.serviceArea.approvedRadiusMiles}`} driver={driver} writable={writable} onSaved={reload} />
-          <ZoneAssignmentCard
-            key={JSON.stringify(driver.zoneAssignment)}
-            accountType="driver"
-            accountId={driverId}
-            homeZoneId={driver.zoneAssignment.homeZoneId}
-            extraZoneIds={driver.zoneAssignment.serviceZoneIds}
-            writable={writable}
-            onSaved={reload}
-          />
-        </>}
-      </ReviewFrame>
+      <AccountPage
+        one="driver"
+        back={{href: `/driver-applications?status=${backStatus}`, label: "Drivers"}}
+        next={next}
+        header={application && {
+          picture: <RequestFace name={application.profile.name} />,
+          name: application.profile.name || "Unnamed driver",
+          pill: <ApplicationPill status={application.status} />,
+          line: <ApplicationLine application={application} kind={vehicleName(application)} />,
+        }}
+        failed={review.failed}
+        onRetry={() => void reload()}
+        error={review.error}
+        side={application && <DriverStatusCard driver={application} writable={writable} busy={busy} onAction={(action) => void onAction(action)} />}
+        sideButton={application && writable && application.canApprove ? "Your decision" : null}
+        parts={application ? partsOf(application) : []}
+      />
 
       {reasonTarget && (
         <ReasonDialog
