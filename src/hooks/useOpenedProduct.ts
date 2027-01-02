@@ -1,7 +1,7 @@
 "use client";
 
-import {useRef, useState} from "react";
-import {usePathname, useSearchParams} from "next/navigation";
+import {useEffect, useRef, useState} from "react";
+import {usePathname, useRouter, useSearchParams} from "next/navigation";
 import type {Product} from "@/types/product";
 
 /** The product shown in a pop-up over this page. It is in the address, so Back closes it and the link can be shared. */
@@ -34,4 +34,15 @@ export function useOpenedProduct() {
       window.history.back();
     },
   };
+}
+
+/** For a page with products of several stores. A link to one that it doesn't know opens at its store. */
+export function useProductOverPage() {
+  const router = useRouter();
+  const opened = useOpenedProduct();
+  const unknownId = opened.id && !opened.known ? opened.id : "";
+  useEffect(() => {
+    if (unknownId) router.replace(`/product/${encodeURIComponent(unknownId)}`);
+  }, [router, unknownId]);
+  return opened;
 }

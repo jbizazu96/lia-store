@@ -107,7 +107,7 @@ There were 310; the goal is about 90. **Step 1 is done and published (2026-12-29
 - A function loads only its own file, when Firebase asks for it by name (`functions/src/index.ts`), so it wakes faster. Never import `index.ts`, and don't import something large, such as Stripe, in a file many functions share.
 - Keep functions that need a secret key apart from those that don't: a group gets the keys of all its members.
 - When a callable moves to another group: deploy the group, release the website, then delete the old function. Don't call hundreds of functions at once to test them; Google answers "Rate exceeded".
-- Only the website uses `getCustomerOrderMetrics`, `customerOrderMetricsSync`, `getCustomerFavoriteStores`, `getCustomerTermsStatus` and `saveCustomerRecentSearch`. They stay until step 10 decides whether the new website needs them: without them, 90.
+- Only the website uses `getCustomerOrderMetrics`, `customerOrderMetricsSync`, `getCustomerFavoriteStores`, `getCustomerTermsStatus` and `saveCustomerRecentSearch` (since 2027-01-01 not even the website uses that last one). They stay until step 10 decides whether the new website needs them: without them, 90.
 
 ## Database reads and indexes
 
@@ -149,7 +149,8 @@ Mostly white, large pictures, plain words, and orange only for what is chosen, t
 - [x] **2. Checkout** on one page, with the total beside it (2027-01-01)
 - [x] **The order page** with its four stops on the road, help and support history, and **the list of orders** (2027-01-01)
 - [x] **Product pop-up, and the grocery page like a restaurant's** (2027-01-01)
-- [ ] **3. The other pages:** search, notifications, support, account. They still have the old design
+- [x] **Search** (2027-01-01)
+- [ ] **3. The other pages:** notifications, support, account. They still have the old design
 
 - `CustomerShell` is the top, the left menu, the phone's floating menu and the footer. A redesigned page is added to `IN_SHELL` in `src/app/(customer)/layout.tsx` and draws none of these itself.
 - The address comes from `useCustomerAddress`; `change()` opens the form, or the sign-in page for a guest. Every page starts again when it changes.
@@ -169,6 +170,9 @@ Mostly white, large pictures, plain words, and orange only for what is chosen, t
 - An order page starts with its four stops on the road (`OrderRoad`). Help, a refund and the support history open in pop-ups on the same page (`OrderHelp`). The server takes no help requests for cancelled orders. Never show an arrival time that nobody gave.
 - What an order's status means in the customer's words, its stops and its refund steps are shared with the app in `shared/order/customerOrder.ts`. The admin has its own words (`src/utils/orderWords.ts`).
 - The tip isn't taxed, so the tax estimate is asked without it. The times and tips to choose from are shared with the app (`shared/delivery/orderTimes.ts`, `shared/utils/tip.ts`).
+- Search is a panel under the field at the top of every page (`SearchBox`, `SearchPanel`), not a page of its own (the owner's choice, like DoorDash): the last 6 searches and the last 2 stores opened from a search, or what fits while typing. Enter leads to the results, `/search?q=`; `/search` without words opens the panel over Home. On the results the arrow in the field leads to Home (the owner's choice); elsewhere it closes the panel.
+- `SearchResults` shows stores, then the products found in each store, first where someone can order now. "See all" opens the store with the same search (`?search=`). `useMeasuredStores` works out the distances of just those stores. `StoreRow` and `OpenedProduct` (`StorePart`) are shared with Home. The old `/store/<id>/search` and `/store/<id>/category/<id>` lead to the store.
+- Recent searches and stores stay in the browser only, per account, and go at sign-out (`services/search/recentSearches.ts`), with the app's rules in `shared/utils/recentSearches.ts`.
 - "Hours and address" opens `StoreInfoDialog`; the old `/store/<id>/info` leads there. Pricing and fees uses plain words, without percentages.
 - What the app and the website both work out from a store's products is in `shared/store/storeCatalog.ts`.
 

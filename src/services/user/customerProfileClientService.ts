@@ -149,15 +149,6 @@ export const customerProfileClientService = {
     );
   },
 
-  async saveRecentSearch(query: string): Promise<string[]> {
-    const payload = await call<{ recentSearches: string[] }>(
-      "saveCustomerRecentSearch",
-      { query },
-    );
-    invalidateCached("customer-profile");
-    return payload.recentSearches;
-  },
-
   updateNotificationPreferences: updateCustomerNotificationPreferences,
 
   async uploadProfileImage(file: File): Promise<void> {

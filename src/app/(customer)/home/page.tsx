@@ -1,9 +1,8 @@
 "use client";
 
-import {useCallback, useEffect, useMemo, useState, type ReactNode} from "react";
+import {useCallback, useMemo, type ReactNode} from "react";
 import Link from "next/link";
-import dynamic from "next/dynamic";
-import {useRouter, useSearchParams} from "next/navigation";
+import {useSearchParams} from "next/navigation";
 import {AnimatePresence} from "framer-motion";
 import {ArrowLeft} from "lucide-react";
 import {CategoryPills} from "@/components/customer/home/CategoryPills";
@@ -13,30 +12,20 @@ import {PromotionRow} from "@/components/customer/home/PromotionRow";
 import {SaleCard} from "@/components/customer/home/SaleCard";
 import {StoreCard} from "@/components/customer/home/StoreCard";
 import {TopCard} from "@/components/customer/home/TopCard";
-import {ProductDialog} from "@/components/customer/product/ProductDialog";
 import {OpenProduct} from "@/components/customer/product/ProductLink";
+import {OpenedProduct, StoreRow} from "@/components/customer/store/StorePart";
 import {CustomerPageState} from "@/components/customer/ui/CustomerPageState";
-import {StoreProducts} from "@/components/customer/store/StoreProducts";
 import {Row} from "@/components/customer/ui/Row";
 import {useCustomerFavoriteStores} from "@/hooks/useCustomerFavoriteStores";
-import {useCart} from "@/context/CartContext";
 import {useHomeContent} from "@/hooks/useHomeContent";
 import {useHomeStores} from "@/hooks/useHomeStores";
-import {useOpenedProduct} from "@/hooks/useOpenedProduct";
-import {useStoreCart} from "@/hooks/useStoreCart";
-import {useStoreCatalogs, type CustomerStoreCatalog} from "@/hooks/useStoreCatalogs";
+import {useProductOverPage} from "@/hooks/useOpenedProduct";
+import {useStoreCatalogs} from "@/hooks/useStoreCatalogs";
 import {useWayToOrder} from "@/hooks/useWayToOrder";
-import {formatDistance} from "@/services/delivery/distance";
 import {isPickupLocationAllowed} from "@/services/pricing/pickupAvailability";
-import type {Product} from "@/types/product";
 import type {CustomerStore} from "@/types/view-models/customerStore";
 import {resolveStoreKind} from "../../../../shared/config/storeKinds";
 import {homeCategories, isNamedAll, mixedProducts, salesNear} from "../../../../shared/store/storeCatalog";
-
-const FarStoreDialog = dynamic(
-  () => import("@/components/customer/store/FarStoreDialog").then((module) => module.FarStoreDialog),
-  {ssr: false},
-);
 
 /* Home shows a row of products for only the nearest stores, so that it stays short. */
 const STORES_WITH_PRODUCTS = 3;
@@ -51,62 +40,6 @@ const VIEWS: Record<string, {title: string; empty: string}> = {
   saved: {title: "Saved stores", empty: "Tap the heart on a store to find it here again."},
   promotion: {title: "Stores with this offer", empty: "These stores aren't available near you."},
 };
-
-interface StorePartProps {
-  catalog: CustomerStoreCatalog;
-  /* A store that can't deliver here says so before anything goes in the cart. */
-  far?: boolean;
-  mayPickUp?: boolean;
-}
-
-function useCartWithWarning({catalog: {store}, far = false, mayPickUp = false}: StorePartProps) {
-  const {fulfillmentType, setFulfillmentType} = useCart();
-  const [warns, setWarns] = useState(false);
-  const cart = useStoreCart(store, () => {
-    if (!far || (mayPickUp && fulfillmentType === "pickup")) return true;
-    setWarns(true);
-    return false;
-  });
-  const warning = (
-    <AnimatePresence>
-      {warns && (
-        <FarStoreDialog
-          store={store}
-          distance={store.distance}
-          mayPickUp={mayPickUp}
-          onPickUp={() => {
-            setFulfillmentType("pickup");
-            setWarns(false);
-          }}
-          onClose={() => setWarns(false)}
-        />
-      )}
-    </AnimatePresence>
-  );
-  return {cart, warning};
-}
-
-function StoreRow({title, href, products, ...part}: StorePartProps & {title: string; href: string; products: Product[]}) {
-  const {cart, warning} = useCartWithWarning(part);
-  const {catalog: {store}, far, mayPickUp} = part;
-  if (products.length === 0) return null;
-  return (
-    <>
-      <Row title={title} note={far ? `${formatDistance(store.distance)} • ${mayPickUp ? "Pickup only" : "Too far to deliver to you"}` : undefined} href={href}><StoreProducts products={products} cart={cart} inRow /></Row>
-      {warning}
-    </>
-  );
-}
-
-function OpenedProduct({opened: {id, known, close}, ...part}: StorePartProps & {opened: ReturnType<typeof useOpenedProduct>}) {
-  const {cart, warning} = useCartWithWarning(part);
-  return (
-    <>
-      <ProductDialog productId={id} known={known} catalog={part.catalog} cart={cart} showsStore onClose={close} />
-      {warning}
-    </>
-  );
-}
 
 function Section({title, note, children}: {title: string; note?: string; children: ReactNode}) {
   return (
@@ -157,14 +90,8 @@ export default function CustomerHomePage() {
   const sales = useMemo(() => salesNear(catalogs), [catalogs]);
   const offers = new Map(salesNear(everyCatalog).map(({store, offer}) => [store.id, offer]));
 
-  /* A link to a product that this page doesn't know opens at its store. */
-  const router = useRouter();
-  const opened = useOpenedProduct();
+  const opened = useProductOverPage();
   const openedCatalog = everyCatalog.find(({store}) => store.id === opened.known?.storeId);
-  const unknownId = opened.id && !opened.known ? opened.id : "";
-  useEffect(() => {
-    if (unknownId) router.replace(`/product/${encodeURIComponent(unknownId)}`);
-  }, [router, unknownId]);
 
   const categoryId = params.get("category");
   const category = categories.find(({id}) => id === categoryId);

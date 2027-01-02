@@ -13,6 +13,8 @@ interface RowProps {
   note?: string;
   /* Where "See all" leads, or what it does on this page. */
   href?: string;
+  /* Instead of the title, which then only names the row. */
+  heading?: ReactNode;
   onSeeAll?: () => void;
   /* Cards without an edge of their own fade out where the row ends. */
   fades?: boolean;
@@ -23,7 +25,7 @@ interface RowProps {
 const seeAll = "rounded-full px-2 py-1.5 text-sm font-semibold text-slate-900 hover:bg-stone-100";
 
 /** Cards side by side: swiped on a phone, moved with the arrows on a computer. */
-export function Row({title, label, note, href, onSeeAll, fades = false, className = "gap-4", children}: RowProps) {
+export function Row({title, label, note, href, heading, onSeeAll, fades = false, className = "gap-4", children}: RowProps) {
   const list = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
   const [more, setMore] = useState({before: false, after: false});
@@ -72,13 +74,15 @@ export function Row({title, label, note, href, onSeeAll, fades = false, classNam
   return (
     <section aria-label={title ?? label} className={title ? "" : "flex items-center gap-2"}>
       {title && (
-        <div className="mb-3 flex items-end justify-between gap-4">
-          <div className="min-w-0">
-            <h2 className="truncate text-xl font-bold tracking-tight text-slate-900 md:text-2xl">{title}</h2>
-            {note && <p className="mt-0.5 text-sm text-slate-600">{note}</p>}
-          </div>
+        <div className={`mb-3 flex justify-between gap-4 ${heading ? "items-center" : "items-end"}`}>
+          {heading ?? (
+            <div className="min-w-0">
+              <h2 className="truncate text-xl font-bold tracking-tight text-slate-900 md:text-2xl">{title}</h2>
+              {note && <p className="mt-0.5 text-sm text-slate-600">{note}</p>}
+            </div>
+          )}
           <div className="flex shrink-0 items-center gap-2">
-            {href && <Link href={href} className={seeAll}>See all</Link>}
+            {href && <Link href={href} className={`${seeAll} ${heading ? "hidden md:block" : ""}`}>See all</Link>}
             {onSeeAll && <button type="button" onClick={onSeeAll} className={seeAll}>See all</button>}
             {arrows}
           </div>

@@ -18,7 +18,7 @@ const MISSING_DISTANCES = "Some stores could not be shown because their delivery
 type Bootstrap = Awaited<ReturnType<typeof marketplacePricingClientService.getHomeBootstrap>>;
 
 /* Before the distances are known, and without an address: nothing made up. */
-const withoutDistance = (store: Store): CustomerStore => storeMapper.toCustomerStore(store, {
+export const withoutDistance = (store: Store): CustomerStore => storeMapper.toCustomerStore(store, {
   distance: 0,
   deliveryFee: 0,
   deliveryFeeDisplay: "",
@@ -33,7 +33,7 @@ const withoutDistance = (store: Store): CustomerStore => storeMapper.toCustomerS
   pickupZoneAccessAllowed: false,
 });
 
-function withDistance(store: Store, distance: number, bootstrap: Bootstrap): CustomerStore {
+export function withDistance(store: Store, distance: number, bootstrap: Bootstrap): CustomerStore {
   const applicable = bootstrap.byStoreId[store.id];
   const policy = applicable?.policy ?? bootstrap.policy;
   const limited = applicable?.decision?.zoneAccessType !== "customer_order_zone";

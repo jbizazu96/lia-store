@@ -13,7 +13,7 @@ export function CustomerShell({children}: {children: ReactNode}) {
   const inStore = pathname.startsWith("/store/");
   return (
     <div className="min-h-screen bg-white text-slate-900">
-      <CustomerHeader inStore={inStore} onHome={pathname === "/home"} />
+      <CustomerHeader inStore={inStore} choosesWay={pathname === "/home" || pathname === "/search"} />
       <div className="flex">
         <CustomerMenu small={inStore} />
         {/* The line beside the menu runs as far as the page does. */}

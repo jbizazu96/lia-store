@@ -21,7 +21,7 @@ export interface StoreCardInfo {
 }
 
 const initial = (store: CustomerStore) => store.name.trim().charAt(0).toUpperCase();
-const rated = ({reviewCount, rating}: CustomerStore) => reviewCount > 0 && `${(rating ?? 0).toFixed(1)}★ (${reviewCount})`;
+export const rated = ({reviewCount = 0, rating}: Partial<Pick<CustomerStore, "reviewCount" | "rating">>) => reviewCount > 0 && `${(rating ?? 0).toFixed(1)}★ (${reviewCount})`;
 const facts = (parts: (string | false)[]) => parts.filter(Boolean).join(" • ");
 
 function deliveryLine({store, delivery, mayPickUp, pickup}: StoreCardInfo): string {
@@ -32,30 +32,63 @@ function deliveryLine({store, delivery, mayPickUp, pickup}: StoreCardInfo): stri
   return mayPickUp ? `${fee} • Pickup available` : fee;
 }
 
-interface StoreCardProps extends StoreCardInfo {
-  saved: boolean;
-  onSave: (storeId: string, saved: boolean) => Promise<void>;
-  /* What the store takes off today. */
-  offer?: string;
-  first?: boolean;
+/** The same in one line, for a store without a card. */
+export function storeLine(info: StoreCardInfo): string {
+  const {store, delivery, pickup} = info;
+  if (delivery === "loading") return "";
+  const status = getOrderStatus(store);
+  const known = delivery === "ready";
+  return facts([
+    !status.isOpen && (status.isScheduleSet ? status.message : "Closed"),
+    known ? formatDistance(store.distance) : cityName(store.city),
+    /* A closed store brings nothing in 25 minutes. */
+    known && !pickup && status.isOpen && deliversHere(store) && store.estimatedDeliveryTime,
+    deliveryLine(info),
+  ]);
 }
 
-/** A store with its large picture, and what someone needs to choose it. */
-export function StoreCard({saved, onSave, offer, first = false, ...info}: StoreCardProps) {
-  const {store, delivery, pickup} = info;
+interface SaveStoreProps {
+  store: Pick<CustomerStore, "id" | "name">;
+  saved: boolean;
+  onSave: (storeId: string, saved: boolean) => Promise<void>;
+  className?: string;
+}
+
+/** The heart that keeps a store under "Saved stores". */
+export function SaveStore({store, saved, onSave, className = ""}: SaveStoreProps) {
   const [saving, setSaving] = useState(false);
-  const status = getOrderStatus(store);
-  const banner = store.bannerImageVariants?.large || store.bannerUrl;
-  const picture = banner || store.logoImageVariants?.medium || store.logoUrl;
   const save = () => {
     setSaving(true);
     void onSave(store.id, !saved)
       .catch((error) => console.error("Unable to update saved store:", error))
       .finally(() => setSaving(false));
   };
+  return (
+    <button type="button" disabled={saving} onClick={save} aria-pressed={saved} aria-label={`Save ${store.name.trim()}`} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-700 outline-none transition hover:bg-stone-100 focus-visible:ring-2 focus-visible:ring-orange-600 disabled:opacity-50 ${className}`}>
+      <Heart className={`h-[22px] w-[22px] ${saved ? "fill-orange-700 text-orange-700" : ""}`} aria-hidden="true" />
+    </button>
+  );
+}
+
+interface StoreCardProps extends StoreCardInfo {
+  saved: boolean;
+  onSave: (storeId: string, saved: boolean) => Promise<void>;
+  /* What the store takes off today. */
+  offer?: string;
+  first?: boolean;
+  /* Its width in a row; a grid gives its own. */
+  className?: string;
+}
+
+/** A store with its large picture, and what someone needs to choose it. */
+export function StoreCard({saved, onSave, offer, first = false, className = "", ...info}: StoreCardProps) {
+  const {store, delivery, pickup} = info;
+  const status = getOrderStatus(store);
+  const banner = store.bannerImageVariants?.large || store.bannerUrl;
+  const picture = banner || store.logoImageVariants?.medium || store.logoUrl;
 
   return (
-    <article className="relative">
+    <article className={`relative ${className}`}>
       <Link href={`/store/${store.id}`} className="group block rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-orange-600 focus-visible:ring-offset-4">
         <div className="relative aspect-[5/3] overflow-hidden rounded-2xl bg-stone-100">
           {picture
@@ -73,9 +106,7 @@ export function StoreCard({saved, onSave, offer, first = false, ...info}: StoreC
       {/* Beside the name, just below the picture. */}
       <div className="pointer-events-none absolute inset-x-0 top-0">
         <div className="aspect-[5/3]" />
-        <button type="button" disabled={saving} onClick={save} aria-pressed={saved} aria-label={`Save ${store.name.trim()}`} className="pointer-events-auto float-right -mr-1.5 mt-1 flex h-9 w-9 items-center justify-center rounded-full text-slate-700 outline-none transition hover:bg-stone-100 focus-visible:ring-2 focus-visible:ring-orange-600 disabled:opacity-50">
-          <Heart className={`h-[22px] w-[22px] ${saved ? "fill-orange-700 text-orange-700" : ""}`} aria-hidden="true" />
-        </button>
+        <SaveStore store={store} saved={saved} onSave={onSave} className="pointer-events-auto float-right -mr-1.5 mt-1" />
       </div>
     </article>
   );

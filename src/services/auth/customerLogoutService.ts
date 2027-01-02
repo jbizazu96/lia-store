@@ -1,4 +1,5 @@
 import {beforeAuthStateChanged, signOut} from "firebase/auth";
+import {forgetSearches} from "@/services/search/recentSearches";
 import {auth} from "@/lib/firebase";
 import {firebaseMessaging} from "@/services/notification/firebaseMessaging";
 import {reportClientIssue} from "@/services/monitoring/clientErrorReporter";
@@ -65,6 +66,7 @@ export const accountLogoutService = {
   installSessionCleanup(): () => void {
     return beforeAuthStateChanged(auth, async (nextUser) => {
       if (nextUser === null && auth.currentUser) {
+        forgetSearches(auth.currentUser.uid);
         // Cleanup handles and records its own failure, so it never prevents
         // Firebase from completing a requested or forced sign-out.
         await cleanupCurrentRegistration();

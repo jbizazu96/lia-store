@@ -97,8 +97,8 @@ export default function StorePage({params}: {params: Promise<{storeId: string}>}
 
   /* What is chosen is in the address, so that it is still there after looking at a product. */
   const chosen = query.get("show") === "sale" ? SALE : query.get("category") ?? ALL;
-  const [words, setWords] = useState("");
-  const [searched, setSearched] = useState("");
+  const [words, setWords] = useState(() => query.get("search") ?? "");
+  const [searched, setSearched] = useState(words.trim());
   useEffect(() => {
     const timer = setTimeout(() => setSearched(words.trim()), TYPING_PAUSE_MS);
     return () => clearTimeout(timer);
@@ -110,6 +110,7 @@ export default function StorePage({params}: {params: Promise<{storeId: string}>}
     const next = new URLSearchParams(query);
     next.delete("category");
     next.delete("show");
+    next.delete("search");
     if (id === SALE) next.set("show", "sale");
     else if (id) next.set("category", id);
     window.history.replaceState(null, "", `/store/${storeId}${next.size ? `?${next}` : ""}`);

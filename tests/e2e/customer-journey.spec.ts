@@ -50,7 +50,7 @@ test.describe("authenticated customer journey", () => {
     await signInCustomer(page);
     await page.goto("/search");
 
-    const search = page.getByRole("textbox").first();
+    const search = page.getByRole("searchbox", {name: "Search LIA"});
     await expect(search).toBeVisible();
     await search.fill("market");
     await expect(search).toHaveValue("market");

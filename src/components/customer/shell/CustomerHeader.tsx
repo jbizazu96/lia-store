@@ -1,12 +1,12 @@
 "use client";
 
-import {useState, type FormEvent} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {Bell, ChevronDown, MapPin, Search, ShoppingCart} from "lucide-react";
+import {Bell, ChevronDown, MapPin, ShoppingCart} from "lucide-react";
 import {CartLink} from "@/components/customer/cart/CartSide";
 import {HomeWayToOrder} from "@/components/customer/home/HomeWayToOrder";
+import {SearchBox} from "@/components/customer/search/SearchBox";
 import {useAuth} from "@/context/AuthContext";
 import {useCart} from "@/context/CartContext";
 import {useCustomerAddress} from "@/context/CustomerAddressContext";
@@ -16,23 +16,8 @@ import {signInLink} from "@/services/auth/nextPage";
 const ring = "outline-none focus-visible:ring-2 focus-visible:ring-orange-600";
 const short = (count: number) => count > 99 ? "99+" : String(count);
 
-function SearchBox({className}: {className: string}) {
-  const router = useRouter();
-  const [words, setWords] = useState("");
-  const search = (event: FormEvent) => {
-    event.preventDefault();
-    router.push(words.trim() ? `/search?q=${encodeURIComponent(words.trim())}` : "/search");
-  };
-  return (
-    <form role="search" onSubmit={search} className={`relative ${className}`}>
-      <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-600" aria-hidden="true" />
-      <input type="search" enterKeyHint="search" value={words} onChange={(event) => setWords(event.target.value)} aria-label="Search LIA" placeholder="Search stores, food and products" className={`h-11 w-full rounded-full bg-stone-100 pl-12 pr-4 text-[15px] text-slate-900 transition placeholder:text-slate-600 hover:bg-stone-200/70 focus:bg-white ${ring}`} />
-    </form>
-  );
-}
-
-/** On a phone a store has its own search instead. Delivery or pickup is chosen on Home, and in each store. */
-export function CustomerHeader({inStore, onHome}: {inStore: boolean; onHome: boolean}) {
+/** On a phone a store has its own search instead. Delivery or pickup is chosen on Home and the search page, and in each store. */
+export function CustomerHeader({inStore, choosesWay}: {inStore: boolean; choosesWay: boolean}) {
   const router = useRouter();
   const {user} = useAuth();
   const {itemCount} = useCart();
@@ -49,15 +34,18 @@ export function CustomerHeader({inStore, onHome}: {inStore: boolean; onHome: boo
   );
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-xl has-[[data-search-open]]:z-50">
       <div className="flex h-14 items-center gap-3 px-4 md:h-[68px] md:gap-4 md:px-5">
-        <Link href="/home" aria-label="LIA, Home" className={`hidden shrink-0 rounded-lg md:block ${ring}`}>
-          <Image src="/brand/lia-logo-transparent-256.png" alt="" width={56} height={56} className="h-14 w-14 object-contain" priority />
-        </Link>
-        <SearchBox className="hidden min-w-0 flex-1 md:block" />
+        {/* As wide as the menu below it, so that the search starts where the page does. */}
+        <div className={`hidden shrink-0 md:block ${inStore ? "" : "xl:w-[204px]"}`}>
+          <Link href="/home" aria-label="LIA, Home" className={`block w-14 rounded-lg ${ring}`}>
+            <Image src="/brand/lia-logo-transparent-256.png" alt="" width={56} height={56} className="h-14 w-14 object-contain" priority />
+          </Link>
+        </div>
+        <SearchBox className="relative hidden min-w-0 flex-1 md:block" />
         {addressButton("mr-auto flex h-10 bg-stone-200/70 px-3.5 text-[15px] md:hidden")}
         {addressButton("hidden h-11 max-w-60 shrink-0 bg-stone-200/70 px-4 text-sm transition hover:bg-stone-200 md:flex")}
-        {onHome && <HomeWayToOrder className="hidden w-48 shrink-0 lg:grid" />}
+        {choosesWay && <HomeWayToOrder className="hidden w-48 shrink-0 lg:grid" />}
         {user ? (
           <Link href="/notifications" aria-label={unreadCount ? `Notifications, ${unreadCount} new` : "Notifications"} className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-stone-200/70 text-slate-900 transition hover:bg-stone-200 ${ring}`}>
             <Bell className="h-[22px] w-[22px]" aria-hidden="true" />
