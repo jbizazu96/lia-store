@@ -1,3 +1,4 @@
+import type {RefundClaim, RefundReason} from "@shared/order/customerOrder";
 import type {Order} from "@shared/types/order";
 import {Image} from "expo-image";
 import {useLocalSearchParams} from "expo-router";
@@ -25,8 +26,6 @@ import {useSubmit} from "@/hooks/useSubmit";
 import {
   getRefundClaim,
   requestRefund,
-  type RefundClaim,
-  type RefundReason,
 } from "@/services/orderHelp";
 import {pickPhoto, type Photo, type PhotoSource} from "@/services/photo";
 import {colors, type} from "@/theme";

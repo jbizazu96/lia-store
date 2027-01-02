@@ -16,7 +16,8 @@ export function CustomerShell({children}: {children: ReactNode}) {
       <CustomerHeader inStore={inStore} onHome={pathname === "/home"} />
       <div className="flex">
         <CustomerMenu small={inStore} />
-        <div className="min-w-0 flex-1">
+        {/* The line beside the menu runs as far as the page does. */}
+        <div className="min-w-0 flex-1 border-slate-300 md:border-l">
           <main className="min-h-[70vh]">{children}</main>
           <CustomerFooter />
         </div>

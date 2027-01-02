@@ -1,16 +1,8 @@
+import type {Step} from "@shared/order/customerOrder";
 import {StyleSheet, View} from "react-native";
 import {Icon} from "@/components/Icon";
 import {Text} from "@/components/Text";
 import {colors} from "@/theme";
-
-export interface Step {
-  title: string;
-  detail?: string;
-  done: boolean;
-  current?: boolean;
-  /* An ending the customer didn't want, such as "Cancelled". */
-  bad?: boolean;
-}
 
 /* Progress from top to bottom, for an order or a refund request. */
 export function Steps({steps}: {steps: Step[]}) {

@@ -21,7 +21,7 @@ import {BrandedLoader} from "@/components/ui/BrandedLoader";
 const OPEN_PAGES = /^\/(home|search|store|product|cart)(\/|$)/;
 
 /* The redesigned pages (step 10). The others still draw their own top and bottom. */
-const IN_SHELL = /^\/(home|cart|store\/[^/]+|product\/[^/]+)$/;
+const IN_SHELL = /^\/(home|cart|store\/[^/]+|product\/[^/]+|orders(\/[^/]+)?)$/;
 
 export default function CustomerLayout({
   children,

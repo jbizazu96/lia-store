@@ -1,8 +1,7 @@
+import type {OrderHelpTopic, RefundClaim, RefundReason} from "@shared/order/customerOrder";
 import {auth, callFunction, errorCode} from "@/lib/firebase";
 import {AccountError} from "@/services/account";
 import {PHOTO_TYPES, uploadPhoto, type Photo} from "@/services/photo";
-
-export type OrderHelpTopic = "late_delivery" | "missing_items" | "contact_support";
 
 export interface OrderHelpRequest {
   reason: string;
@@ -36,22 +35,6 @@ export async function requestArea(input: {address: string; storeCity: string; st
     if (errorCode(error) !== "functions/resource-exhausted") throw error;
     throw new AccountError("You can send 3 requests a day. Please try again tomorrow.");
   }
-}
-
-export type RefundReason =
-  | "missing_items" | "incorrect_items" | "damaged_items" | "quality_issue"
-  | "delivery_failed" | "pickup_failed" | "duplicate_charge" | "other";
-
-export interface RefundClaim {
-  reason: RefundReason;
-  description: string;
-  status: string;
-  createdAt: string | null;
-  decisionReason: string | null;
-  decisionAt: string | null;
-  refundStatus: string | null;
-  refundCompletedAt: string | null;
-  hasPhotoEvidence: boolean;
 }
 
 export async function getRefundClaim(orderId: string): Promise<RefundClaim | null> {

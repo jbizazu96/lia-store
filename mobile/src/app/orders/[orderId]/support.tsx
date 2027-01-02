@@ -1,3 +1,4 @@
+import {ORDER_HELP_TOPICS, type OrderHelpTopic} from "@shared/order/customerOrder";
 import {useLocalSearchParams} from "expo-router";
 import {useState} from "react";
 import {StyleSheet, View} from "react-native";
@@ -15,15 +16,9 @@ import {TopBar} from "@/components/TopBar";
 import {useAuth} from "@/context/AuthContext";
 import {useLoad} from "@/hooks/useLoad";
 import {useSubmit} from "@/hooks/useSubmit";
-import {askForOrderHelp, getOrderHelp, type OrderHelpRequest, type OrderHelpTopic} from "@/services/orderHelp";
+import {askForOrderHelp, getOrderHelp, type OrderHelpRequest} from "@/services/orderHelp";
 import {colors, type} from "@/theme";
 import {formatDateTime} from "@/utils/orders";
-
-const TOPICS: [OrderHelpTopic, string][] = [
-  ["late_delivery", "Late order"],
-  ["missing_items", "Missing items"],
-  ["contact_support", "Something else"],
-];
 
 const TOPIC_ICONS: Record<OrderHelpTopic, IconName> = {
   late_delivery: "clock",
@@ -76,7 +71,7 @@ function HelpForm({orderId, onSent}: {orderId: string; onSent: () => Promise<voi
         <Text accessibilityRole="header" style={styles.title}>What do you need help with?</Text>
         <Text style={styles.detail}>LIA Support answers here and talks to the store for you.</Text>
       </View>
-      <ChoiceRows options={TOPICS} icons={TOPIC_ICONS} value={topic} onChange={setTopic}/>
+      <ChoiceRows options={ORDER_HELP_TOPICS} icons={TOPIC_ICONS} value={topic} onChange={setTopic}/>
       <Field label="What happened?" value={message} onChangeText={setMessage} multiline maxLength={2000}/>
     </FooterScreen>
   );
@@ -89,7 +84,7 @@ function SentRequest({request}: {request: OrderHelpRequest}) {
     <FooterScreen footer={null}>
       <View style={styles.mine}>
         <Text style={styles.topic}>
-          {TOPICS.find(([value]) => value === request.reason)?.[1] ?? "Your request"}
+          {ORDER_HELP_TOPICS.find(([value]) => value === request.reason)?.[1] ?? "Your request"}
         </Text>
         <Text style={styles.text}>{request.message}</Text>
         <Text style={styles.detail}>Sent {formatDateTime(request.createdAt)}</Text>

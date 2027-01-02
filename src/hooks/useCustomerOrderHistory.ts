@@ -58,6 +58,9 @@ export function useCustomerOrderHistory() {
   const [error, setError] = useState<string | null>(null);
   const latestPageCursorRef =
     useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
+  /* Once older orders were asked for, only that answer says whether there are more. */
+  const askedForMoreRef = useRef(false);
+  const [attempt, setAttempt] = useState(0);
   const paginationCursorRef =
     useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
 
@@ -68,6 +71,7 @@ export function useCustomerOrderHistory() {
 
     latestPageCursorRef.current = null;
     paginationCursorRef.current = null;
+    askedForMoreRef.current = false;
 
     if (!user) {
       queueMicrotask(() => {
@@ -116,7 +120,7 @@ export function useCustomerOrderHistory() {
               ),
             ),
           );
-          setHasMore(snapshot.docs.length === ORDERS_PAGE_SIZE);
+          if (!askedForMoreRef.current) setHasMore(snapshot.docs.length === ORDERS_PAGE_SIZE);
           setError(null);
         } catch (mappingError) {
           console.error("Unable to map customer order history:", mappingError);
@@ -133,13 +137,14 @@ export function useCustomerOrderHistory() {
         setLoading(false);
       },
     );
-  }, [authLoading, user]);
+  }, [authLoading, user, attempt]);
 
-  const loadMore = useCallback(async () => {
+  /* Resolves to false when nothing came. */
+  const loadMore = useCallback(async (): Promise<boolean> => {
     const cursor = paginationCursorRef.current ?? latestPageCursorRef.current;
 
     if (!user || !cursor || loadingMore || !hasMore) {
-      return;
+      return false;
     }
 
     setLoadingMore(true);
@@ -162,10 +167,12 @@ export function useCustomerOrderHistory() {
 
       paginationCursorRef.current = nextPage.docs.at(-1) ?? cursor;
       setOrders((previousOrders) => mergeOrders(previousOrders, nextOrders));
+      askedForMoreRef.current = true;
       setHasMore(nextPage.docs.length === ORDERS_PAGE_SIZE);
+      return nextOrders.length > 0;
     } catch (loadMoreError) {
       console.error("Unable to load more customer orders:", loadMoreError);
-      setError("Failed to load more orders.");
+      return false;
     } finally {
       setLoadingMore(false);
     }
@@ -178,6 +185,7 @@ export function useCustomerOrderHistory() {
     hasMore,
     loadMore,
     error,
+    retry: () => setAttempt((current) => current + 1),
     isAuthenticated: Boolean(user),
   };
 }

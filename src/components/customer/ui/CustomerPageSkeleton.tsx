@@ -6,7 +6,6 @@ type CustomerSkeletonVariant =
   | "cart"
   | "orders"
   | "profile"
-  | "order-detail"
   | "search";
 
 const messages: Record<Exclude<CustomerSkeletonVariant, "search">, string> = {
@@ -15,7 +14,6 @@ const messages: Record<Exclude<CustomerSkeletonVariant, "search">, string> = {
   cart: "Loading cart",
   orders: "Loading orders",
   profile: "Loading profile",
-  "order-detail": "Loading order",
 };
 
 function Block({ className }: { className: string }) {

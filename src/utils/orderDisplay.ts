@@ -16,13 +16,8 @@
 */
 
 import type {
-  Order,
   StatusHistory,
 } from "@/types/order";
-
-import {
-  ORDER_STATUS_STEPS,
-} from "@/config/orderStatus";
 
 /*
 |--------------------------------------------------------------------------
@@ -128,32 +123,6 @@ export function formatOrderTime(
 
 /*
 |--------------------------------------------------------------------------
-| Format Price
-|--------------------------------------------------------------------------
-*/
-
-export function formatOrderPrice(
-  price: number
-) {
-  const dollars =
-    Math.floor(price);
-
-  const cents =
-    Math.round(
-      (price - dollars) * 100
-    );
-
-  return {
-    dollars,
-
-    cents: cents
-      .toString()
-      .padStart(2, "0"),
-  };
-}
-
-/*
-|--------------------------------------------------------------------------
 | Format Currency
 |--------------------------------------------------------------------------
 |
@@ -172,21 +141,6 @@ export function formatOrderCurrency(
   }
 
   return `$${value.toFixed(2)}`;
-}
-
-/*
-|--------------------------------------------------------------------------
-| Find Timeline Step
-|--------------------------------------------------------------------------
-*/
-
-export function getCurrentOrderStep(
-  status: Order["status"]
-): number {
-  return ORDER_STATUS_STEPS.findIndex(
-    (step) =>
-      step.key === status
-  );
 }
 
 /*

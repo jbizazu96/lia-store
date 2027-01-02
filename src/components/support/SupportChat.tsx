@@ -110,18 +110,20 @@ function Failed({onRetry}: {onRetry: () => void}) {
   );
 }
 
-/** What LIA finished, to read again. */
-function SupportHistory({onBack, onNew}: {onBack: () => void; onNew: () => void}) {
+/** What LIA finished, to read again. In a pop-up it has no way back, and the pop-up has the title. */
+export function SupportHistory({onBack, onNew}: {onBack?: () => void; onNew: () => void}) {
   const list = useConversations("history");
   const [chosen, setChosen] = useState("");
   const {items, loading, failed} = list;
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-slate-900">Support history</h2>
-        <button type="button" onClick={chosen ? () => setChosen("") : onBack} className={plainButton}><ArrowLeft aria-hidden="true" className="h-4 w-4" /> {chosen ? "All history" : "Back to support"}</button>
-      </div>
+      {(onBack || chosen) && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {onBack && <h2 className="text-lg font-semibold text-slate-900">Support history</h2>}
+          <button type="button" onClick={chosen ? () => setChosen("") : onBack} className={plainButton}><ArrowLeft aria-hidden="true" className="h-4 w-4" /> {chosen ? "All history" : "Back to support"}</button>
+        </div>
+      )}
       {chosen ? <Conversation key={chosen} id={chosen} known={items.find(({id}) => id === chosen)} onNew={onNew} />
         : items.length > 0 ? <ConversationList list={list} onOpen={setChosen} />
         : loading ? <Loading />

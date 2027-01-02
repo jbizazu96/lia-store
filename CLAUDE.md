@@ -147,9 +147,9 @@ Admin pages read only what the administrator asks for, 15 rows at a time.
 Mostly white, large pictures, plain words, and orange only for what is chosen, the main button and sale badges (the owner's choice, 2027-01-01, after rejecting an orange top). Each part is shown to the owner before the next one.
 - [x] **1. Frame, Home, store and cart** (2027-01-01)
 - [x] **2. Checkout** on one page, with the total beside it (2027-01-01)
-- [ ] **The order page** with its four stops on the road, help and support history
+- [x] **The order page** with its four stops on the road, help and support history, and **the list of orders** (2027-01-01)
 - [x] **Product pop-up, and the grocery page like a restaurant's** (2027-01-01)
-- [ ] **3. The other pages:** search, orders, notifications, support, account. They still have the old design
+- [ ] **3. The other pages:** search, notifications, support, account. They still have the old design
 
 - `CustomerShell` is the top, the left menu, the phone's floating menu and the footer. A redesigned page is added to `IN_SHELL` in `src/app/(customer)/layout.tsx` and draws none of these itself.
 - The address comes from `useCustomerAddress`; `change()` opens the form, or the sign-in page for a guest. Every page starts again when it changes.
@@ -166,6 +166,8 @@ Mostly white, large pictures, plain words, and orange only for what is chosen, t
 - A restaurant's page is its whole menu in parts, with names that lead to them (`useMenuPlace`), and a search beside its name. `OrderWayCard` says what delivery or pickup means; on a wide screen `StoreSideInfo` stands beside it, above the menu (the owner's choice). Reviews shows only the average and the number of ratings, because customers don't write text.
 - Checkout is three numbered boxes (your details, delivery or pickup, payment) with `CheckoutSide` beside them. One button leads to what is missing, then opens the payment, then pays; on a phone it floats. Why it is off is said right beside it.
 - An open payment belongs to exactly the order it was made for: any change closes it, and the next one asks the server again. After it opens, show only the server's prices. Nothing can be changed while a payment is on its way, and after 45 seconds without an answer `/checkout/payment-result` takes over.
+- An order page starts with its four stops on the road (`OrderRoad`). Help, a refund and the support history open in pop-ups on the same page (`OrderHelp`). The server takes no help requests for cancelled orders. Never show an arrival time that nobody gave.
+- What an order's status means in the customer's words, its stops and its refund steps are shared with the app in `shared/order/customerOrder.ts`. The admin has its own words (`src/utils/orderWords.ts`).
 - The tip isn't taxed, so the tax estimate is asked without it. The times and tips to choose from are shared with the app (`shared/delivery/orderTimes.ts`, `shared/utils/tip.ts`).
 - "Hours and address" opens `StoreInfoDialog`; the old `/store/<id>/info` leads there. Pricing and fees uses plain words, without percentages.
 - What the app and the website both work out from a store's products is in `shared/store/storeCatalog.ts`.

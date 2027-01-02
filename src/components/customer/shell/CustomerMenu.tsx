@@ -33,7 +33,7 @@ export function CustomerMenu({small}: {small: boolean}) {
   const word = small ? "sr-only" : "sr-only xl:not-sr-only";
 
   const row = ({name, href, icon: Icon, show, count = 0}: MenuRow) => {
-    const current = show !== undefined && show === shown;
+    const current = show !== undefined ? show === shown : href === "/orders" && pathname.startsWith(href);
     return (
       <li key={name}>
         <Link href={href} title={name} aria-current={current ? "page" : undefined} className={`relative flex h-12 items-center gap-3.5 rounded-xl text-[15px] outline-none transition focus-visible:ring-2 focus-visible:ring-orange-600 ${small ? "justify-center" : "justify-center xl:justify-start xl:px-3.5"} ${current ? "bg-orange-50 font-semibold text-orange-800" : "font-medium text-slate-800 hover:bg-stone-100"}`}>
