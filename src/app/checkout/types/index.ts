@@ -17,8 +17,6 @@
 |
 */
 
-import type {CartItemChoice} from "@/types/optionGroup";
-
 /**
  * Customer delivery address entered or selected during checkout.
  */
@@ -36,42 +34,6 @@ export interface CheckoutAddress {
   longitude?: number;
 
   formattedAddress?: string;
-}
-
-/**
- * Product displayed in the checkout order summary.
- */
-export interface CheckoutItem {
-  id: string;
-
-  storeId: string;
-
-  storeName: string;
-
-  name: string;
-
-  price: number;
-
-  /** Regular unit price before an active product discount. */
-  originalPrice?: number;
-
-  buyOneGetOne?: boolean;
-
-  quantity: number;
-
-  imageUrl?: string;
-
-  size?: {
-    value: number;
-    unit: string;
-  } | null;
-
-  /* Restaurant lines: line key, picked choices, and note. */
-  lineId?: string;
-
-  choices?: CartItemChoice[];
-
-  specialInstructions?: string;
 }
 
 export interface CheckoutTotals {

@@ -1,51 +1,41 @@
 "use client";
 
-import {useEffect, useMemo, useState} from "react";
-import {
-  checkoutPaymentClientService,
-  type CheckoutTaxEstimate,
-  type EstimateCustomerTaxInput,
-} from "@/services/payment/checkoutPaymentClientService";
+import {useEffect, useRef, useState} from "react";
+import {checkoutPaymentClientService, type EstimateCustomerTaxInput} from "@/services/payment/checkoutPaymentClientService";
 
-export function useCheckoutTaxEstimate(
-  input: EstimateCustomerTaxInput | null,
-): {estimate: CheckoutTaxEstimate | null; loading: boolean; error: string | null} {
-  const key = useMemo(() => input ? JSON.stringify(input) : "", [input]);
-  const [state, setState] = useState<{
-    key: string;
-    estimate: CheckoutTaxEstimate | null;
-    loading: boolean;
-    error: string | null;
-  }>({key: "", estimate: null, loading: false, error: null});
+/* The server allows a number of estimates in 5 minutes, so wait for changes to stop. */
+const PAUSE_MS = 500;
+
+/** The tax in cents, "loading", or null when it can't be estimated. Who orders doesn't change it. */
+export function useCheckoutTaxEstimate(input: EstimateCustomerTaxInput | null): number | "loading" | null {
+  const key = input ? JSON.stringify({...input, contactName: "", contactPhone: ""}) : "";
+  const latest = useRef(input);
+  const [result, setResult] = useState<{key: string; cents: number | null}>();
 
   useEffect(() => {
-    if (!input || !key) return;
+    latest.current = input;
+  }, [input]);
+
+  useEffect(() => {
+    if (!key) return;
     let active = true;
     const timer = window.setTimeout(() => {
-      setState({key, estimate: null, loading: true, error: null});
-      void checkoutPaymentClientService.estimateCheckoutTax(input)
-        .then((estimate) => {
-          if (active) setState({key, estimate, loading: false, error: null});
+      if (!latest.current) return;
+      checkoutPaymentClientService.estimateCheckoutTax(latest.current)
+        .then(({taxAmount}) => {
+          if (active) setResult({key, cents: taxAmount});
         })
-        .catch((reason: unknown) => {
-          if (active) setState({
-            key,
-            estimate: null,
-            loading: false,
-            error: reason instanceof Error
-              ? reason.message
-              : "Sales tax could not be estimated right now.",
-          });
+        .catch((error) => {
+          console.warn("Unable to estimate the tax:", error);
+          if (active) setResult({key, cents: null});
         });
-    }, 350);
+    }, PAUSE_MS);
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [input, key]);
+  }, [key]);
 
-  if (!input || state.key !== key) {
-    return {estimate: null, loading: Boolean(input), error: null};
-  }
-  return {estimate: state.estimate, loading: state.loading, error: state.error};
+  if (!key) return null;
+  return result?.key === key ? result.cents : "loading";
 }

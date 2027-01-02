@@ -1,162 +1,35 @@
 "use client";
 
-/*
-|--------------------------------------------------------------------------
-| Stripe Checkout
-|--------------------------------------------------------------------------
-|
-| Initializes Stripe Elements for one prepared LIA payment.
-|
-| Responsibilities:
-|
-| - Receive the PaymentIntent client secret
-| - Receive the Customer Session client secret
-| - Configure Stripe Elements
-| - Render CheckoutPaymentForm
-|
-| The Customer Session enables:
-|
-| - Saved payment methods
-| - Saving a new payment method with consent
-| - Removing saved payment methods
-*/
-
-import {
-  Elements,
-} from "@stripe/react-stripe-js";
-
-import {
-  CheckoutPaymentForm,
-} from "@/components/checkout/CheckoutPaymentForm";
-
-import {
-  stripePromise,
-} from "@/lib/stripe/stripeClient";
-
-
-/*
-|--------------------------------------------------------------------------
-| Props
-|--------------------------------------------------------------------------
-*/
+import {useMemo} from "react";
+import {Elements} from "@stripe/react-stripe-js";
+import {stripePromise} from "@/lib/stripe/stripeClient";
+import type {PrepareCheckoutPaymentResult} from "@/types/checkoutPayment";
+import {CheckoutPaymentForm, type PaymentState} from "./CheckoutPaymentForm";
 
 interface StripeCheckoutProps {
-  orderId: string;
-
-  checkoutSessionId: string;
-
-  clientSecret: string;
-
-  customerSessionClientSecret: string;
-
-  totalAmount: number;
-
-  customerEmail: string;
-
-  customerPhone: string;
-
-  onPaymentConfirmed: (
-    orderId: string
-  ) => void;
-
-  onPaymentError: (
-    message: string
-  ) => void;
+  formId: string;
+  payment: PrepareCheckoutPaymentResult;
+  email: string;
+  phone: string;
+  onState: (state: PaymentState) => void;
+  onPaid: () => void;
 }
 
-
-/*
-|--------------------------------------------------------------------------
-| Component
-|--------------------------------------------------------------------------
-*/
-
-export function StripeCheckout({
-  orderId,
-  checkoutSessionId,
-  clientSecret,
-  customerSessionClientSecret,
-  totalAmount,
-  customerEmail,
-  customerPhone,
-  onPaymentConfirmed,
-  onPaymentError,
-}: StripeCheckoutProps) {
-  /*
-    The two secrets serve different purposes:
-
-    clientSecret
-      Confirms this order's PaymentIntent.
-
-    customerSessionClientSecret
-      Gives Stripe Elements temporary access to the authenticated
-      customer's saved payment methods.
-  */
-  const options = {
+/** Stripe's own fields for one prepared payment. Card numbers never reach LIA. */
+export function StripeCheckout({formId, payment, email, phone, onState, onPaid}: StripeCheckoutProps) {
+  const {clientSecret, customerSessionClientSecret} = payment;
+  const options = useMemo(() => ({
     clientSecret,
-
+    /* Shows the cards this customer saved before. */
     customerSessionClientSecret,
-
-    /*
-      Match LIA's current visual language.
-
-      These appearance values affect only Stripe-controlled fields.
-    */
     appearance: {
-      theme:
-        "stripe" as const,
-
-      variables: {
-        colorPrimary:
-          "#f97316",
-
-        colorText:
-          "#1f2937",
-
-        colorDanger:
-          "#dc2626",
-
-        borderRadius:
-          "12px",
-
-        fontFamily:
-          "Arial, sans-serif",
-      },
+      theme: "stripe" as const,
+      variables: {colorPrimary: "#ca3500", colorText: "#0f172b", colorDanger: "#c10007", borderRadius: "12px", fontFamily: "Inter, system-ui, sans-serif", fontSizeBase: "16px"},
     },
-  };
-
+  }), [clientSecret, customerSessionClientSecret]);
   return (
-    <Elements
-      stripe={
-        stripePromise
-      }
-      options={
-        options
-      }
-    >
-      <CheckoutPaymentForm
-        orderId={
-          orderId
-        }
-        checkoutSessionId={
-          checkoutSessionId
-        }
-        totalAmount={
-          totalAmount
-        }
-        customerEmail={
-          customerEmail
-        }
-        customerPhone={
-          customerPhone
-        }
-        onPaymentConfirmed={
-          onPaymentConfirmed
-        }
-        onPaymentError={
-          onPaymentError
-        }
-      />
+    <Elements stripe={stripePromise} options={options}>
+      <CheckoutPaymentForm formId={formId} orderId={payment.orderId} checkoutSessionId={payment.checkoutSessionId} email={email} phone={phone} onState={onState} onPaid={onPaid} />
     </Elements>
   );
 }

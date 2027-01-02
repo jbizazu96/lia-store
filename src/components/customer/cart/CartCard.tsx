@@ -36,7 +36,8 @@ export function FulfillmentSwitch({chosen, onChoose, mayDeliver, mayPickUp, clas
   );
 }
 
-function Line({item, onQuantity}: {item: CartItem; onQuantity: (key: string, quantity: number) => void}) {
+/** One product of the cart, with − and +. */
+export function CartLine({item, onQuantity}: {item: CartItem; onQuantity: (key: string, quantity: number) => void}) {
   const name = formatProductName(item.name);
   const key = cartLineKey(item);
   const total = lineTotalCents(item);
@@ -119,7 +120,7 @@ export function CartCard({besideStoreId, className = ""}: CartCardProps) {
         {!guest && pricesReady && !needsAddress && fulfillmentType === "delivery" && <FreeDelivery missing={checkout.amountUntilFreeDelivery} subtotal={subtotal} done={hasFreeDelivery} />}
       </div>
 
-      <ul className="min-h-24 flex-1 divide-y divide-slate-100 overflow-y-auto px-5">{items.map((item) => <Line key={cartLineKey(item)} item={item} onQuantity={updateQuantity} />)}</ul>
+      <ul className="min-h-24 flex-1 divide-y divide-slate-100 overflow-y-auto px-5">{items.map((item) => <CartLine key={cartLineKey(item)} item={item} onQuantity={updateQuantity} />)}</ul>
 
       <div className="space-y-3 border-t border-slate-200 px-5 pb-5 pt-4">
         <dl className="space-y-1.5 text-sm text-slate-900 [&>div]:flex [&>div]:justify-between [&_dd]:tabular-nums">

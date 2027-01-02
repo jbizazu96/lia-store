@@ -146,7 +146,8 @@ Admin pages read only what the administrator asks for, 15 rows at a time.
 
 Mostly white, large pictures, plain words, and orange only for what is chosen, the main button and sale badges (the owner's choice, 2027-01-01, after rejecting an orange top). Each part is shown to the owner before the next one.
 - [x] **1. Frame, Home, store and cart** (2027-01-01)
-- [ ] **2. Checkout** on one page, with the total beside it, and **the order page** with its four stops on the road
+- [x] **2. Checkout** on one page, with the total beside it (2027-01-01)
+- [ ] **The order page** with its four stops on the road, help and support history
 - [x] **Product pop-up, and the grocery page like a restaurant's** (2027-01-01)
 - [ ] **3. The other pages:** search, orders, notifications, support, account. They still have the old design
 
@@ -163,6 +164,9 @@ Mostly white, large pictures, plain words, and orange only for what is chosen, t
 - Every store has the same top: banner, name with the search beside it, `StoreSideInfo` and `OrderWayCard`. Below it a grocery shows its categories with pictures (`StoreCategories`), which become a line of names once they scroll away; a restaurant shows its menu beside the dishes.
 - A store filters in place (`?category=`, `?show=sale`) and has its cart beside the products. `CartCard` is that cart, and also the one at the side of every customer page (`CartSide`, the owner's choice): open it with `CartLink` or `openCart`, never as a page. It is `?cart=open` in the address, so Back closes it; `/cart` leads to the cart's store with it open. A fee is explained next to its name while the mouse is on it, or after a tap (`FeeInfo`), never in a pop-up with a button (the owner's choice). The cart's rules are in `useCartCheckout`.
 - A restaurant's page is its whole menu in parts, with names that lead to them (`useMenuPlace`), and a search beside its name. `OrderWayCard` says what delivery or pickup means; on a wide screen `StoreSideInfo` stands beside it, above the menu (the owner's choice). Reviews shows only the average and the number of ratings, because customers don't write text.
+- Checkout is three numbered boxes (your details, delivery or pickup, payment) with `CheckoutSide` beside them. One button leads to what is missing, then opens the payment, then pays; on a phone it floats. Why it is off is said right beside it.
+- An open payment belongs to exactly the order it was made for: any change closes it, and the next one asks the server again. After it opens, show only the server's prices. Nothing can be changed while a payment is on its way, and after 45 seconds without an answer `/checkout/payment-result` takes over.
+- The tip isn't taxed, so the tax estimate is asked without it. The times and tips to choose from are shared with the app (`shared/delivery/orderTimes.ts`, `shared/utils/tip.ts`).
 - "Hours and address" opens `StoreInfoDialog`; the old `/store/<id>/info` leads there. Pricing and fees uses plain words, without percentages.
 - What the app and the website both work out from a store's products is in `shared/store/storeCatalog.ts`.
 

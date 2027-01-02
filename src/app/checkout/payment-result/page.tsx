@@ -1,19 +1,10 @@
 "use client";
 
-import {
-  Suspense,
-  useEffect,
-  useState,
-} from "react";
-import {
-  useRouter,
-  useSearchParams,
-} from "next/navigation";
-import {
-  AlertCircle,
-  CheckCircle2,
-  Clock3,
-} from "lucide-react";
+import {Suspense, useEffect, useState, type ReactNode} from "react";
+import Link from "next/link";
+import {useRouter, useSearchParams} from "next/navigation";
+import {AlertCircle, Check, Clock3} from "lucide-react";
+import {mainButton, quietButton} from "@/components/customer/ui/Dialog";
 import {
   BrandedLoader,
 } from "@/components/ui/BrandedLoader";
@@ -70,133 +61,49 @@ function PaymentResultContent() {
     setRetrySignal((current) => current + 1);
   };
 
-  const uncertainPaymentActions = (
-    <div className="mt-6 grid gap-2.5">
-      <button
-        type="button"
-        onClick={retryVerification}
-        className="min-h-11 rounded-full bg-orange-500 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-orange-600"
-      >
-        Retry verification
-      </button>
-      <button
-        type="button"
-        onClick={() => router.push("/orders")}
-        className="min-h-11 rounded-full border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-800 transition hover:bg-gray-50"
-      >
-        Check order status
-      </button>
-      <button
-        type="button"
-        onClick={() => router.push(`/help?from=payment&orderId=${encodeURIComponent(orderId)}`)}
-        className="min-h-11 rounded-full px-4 py-2.5 text-sm font-bold text-orange-600 transition hover:bg-orange-50"
-      >
-        Contact LIA Support
-      </button>
-    </div>
-  );
+  const tryAgain = <Link href="/checkout" className={mainButton}>Back to checkout</Link>;
 
   if (!orderId || !checkoutSessionId) {
-    return (
-      <ResultCard
-        icon={<AlertCircle className="h-7 w-7" />}
-        title="We couldn&apos;t resume this payment"
-        message="Return to your cart and try checkout again."
-        actionLabel="Return to cart"
-        onAction={() => router.replace("/cart")}
-        tone="orange"
-      />
-    );
+    return <Result kind="problem" title="We couldn&apos;t find this payment" message="Your cart is still here. Go back to checkout and try again.">{tryAgain}</Result>;
   }
 
   if (timedOut || error) {
     return (
-      <ResultCard
-        icon={<AlertCircle className="h-7 w-7" />}
-        title={error ? "We couldn’t verify your payment status" : "Confirmation is taking longer than expected"}
-        message="Your payment may still be processing. Do not submit another payment until its status is known. Retry verification, check your orders, or contact LIA Support."
-        tone="orange"
-        actions={uncertainPaymentActions}
-      />
+      <Result kind="problem" title={error ? "We couldn’t check your payment" : "This is taking longer than usual"} message="Your payment may still go through, so please don’t pay again yet. Check again, or look at your orders.">
+        <button type="button" onClick={retryVerification} className={mainButton}>Check again</button>
+        <Link href="/orders" className={quietButton}>See your orders</Link>
+        <Link href={`/help?from=payment&orderId=${encodeURIComponent(orderId)}`} className="flex h-12 items-center justify-center rounded-full text-[15px] font-semibold underline decoration-slate-300 underline-offset-4 outline-none hover:decoration-slate-900 focus-visible:ring-2 focus-visible:ring-orange-600">Contact LIA Support</Link>
+      </Result>
     );
   }
 
   if (loading || isProcessing || isAwaitingPayment || isConfirmed) {
-    return (
-      <ResultCard
-        icon={<Clock3 className="h-7 w-7" />}
-        title="Confirming your payment"
-        message="Please keep this screen open while LIA confirms your order. Do not submit another payment while confirmation is in progress."
-        tone="orange"
-      />
-    );
+    return <Result kind="wait" title="Confirming your payment" message="Please keep this page open, and don’t pay again." />;
   }
 
   if (hasPaymentFailed) {
-    return (
-      <ResultCard
-        icon={<AlertCircle className="h-7 w-7" />}
-        title="Your payment needs attention"
-        message={failureMessage || "Your payment was not completed."}
-        actionLabel="Return to cart"
-        onAction={() => router.replace("/cart")}
-        tone="red"
-      />
-    );
+    return <Result kind="problem" title="Your payment didn’t go through" message={failureMessage || "Your payment was not completed."}>{tryAgain}</Result>;
   }
 
-  return (
-    <ResultCard
-      icon={<CheckCircle2 className="h-7 w-7" />}
-      title="Payment received"
-      message="LIA is finishing your order. This usually takes only a moment."
-      tone="green"
-    />
-  );
+  return <Result kind="done" title="Payment received" message="LIA is finishing your order. This usually takes only a moment." />;
 }
 
-function ResultCard({
-  icon,
-  title,
-  message,
-  actionLabel,
-  onAction,
-  actions,
-  tone,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  message: string;
-  actionLabel?: string;
-  onAction?: () => void;
-  actions?: React.ReactNode;
-  tone: "orange" | "red" | "green";
-}) {
-  const classes = {
-    orange: "bg-orange-50 text-orange-600",
-    red: "bg-red-50 text-red-600",
-    green: "bg-green-50 text-green-600",
-  }[tone];
+const ICONS = {
+  wait: {Icon: Clock3, look: "bg-stone-100 text-slate-900"},
+  problem: {Icon: AlertCircle, look: "bg-amber-50 text-amber-800"},
+  done: {Icon: Check, look: "bg-emerald-50 text-emerald-700"},
+};
 
+/* The same look as the page of a placed order. */
+function Result({kind, title, message, children}: {kind: keyof typeof ICONS; title: string; message: string; children?: ReactNode}) {
+  const {Icon, look} = ICONS[kind];
   return (
-    <main className="flex min-h-screen items-center justify-center bg-white px-6 text-center">
-      <section className="max-w-sm rounded-3xl border border-gray-200 bg-white p-8 shadow-sm">
-        <div className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full ${classes}`}>
-          {icon}
-        </div>
-        <h1 className="mt-5 text-xl font-bold text-gray-900">{title}</h1>
-        <p className="mt-2 text-sm leading-6 text-gray-600">{message}</p>
-        {actionLabel && onAction && (
-          <button
-            type="button"
-            onClick={onAction}
-            className="mt-6 min-h-11 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-orange-600"
-          >
-            {actionLabel}
-          </button>
-        )}
-        {actions}
-      </section>
+    <main className="flex min-h-dvh items-center justify-center bg-white px-4 py-10 text-slate-900">
+      <div className="w-full max-w-md text-center">
+        <span className={`mx-auto flex h-20 w-20 items-center justify-center rounded-full ${look}`}><Icon className="h-10 w-10" aria-hidden="true" /></span>
+        <div role="status"><h1 className="mt-6 text-balance text-3xl font-bold tracking-tight">{title}</h1><p className="mt-3 text-pretty text-[15px] leading-6 text-slate-600">{message}</p></div>
+        {children && <div className="mt-7 grid gap-3">{children}</div>}
+      </div>
     </main>
   );
 }

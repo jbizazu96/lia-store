@@ -71,7 +71,8 @@ interface UseCheckoutPricingParams {
 */
 
 interface UseCheckoutPricingResult {
-  distanceMiles: number;
+  /* Null until the route is known. */
+  distanceMiles: number | null;
 
   isCalculatingDistance: boolean;
 
@@ -109,14 +110,14 @@ export function useCheckoutPricing({
   const marketplacePolicy =
     useMarketplacePricingPolicy(fulfillmentType === "pickup" ? undefined : store?.id);
   const orderDeliveryPolicy = useOrderDeliveryPolicy(store?.id);
-  const [distanceMiles, setDistanceMiles] = useState(0);
+  const [distanceMiles, setDistanceMiles] = useState<number | null>(null);
   const [isCalculatingDistance, setIsCalculatingDistance] = useState(false);
   const [distanceError, setDistanceError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!store || address?.latitude === undefined || address?.longitude === undefined) {
       queueMicrotask(() => {
-        setDistanceMiles(0);
+        setDistanceMiles(null);
         setIsCalculatingDistance(false);
         setDistanceError(
           address
@@ -132,7 +133,7 @@ export function useCheckoutPricing({
       longitude: store.longitude,
     })) {
       queueMicrotask(() => {
-        setDistanceMiles(0);
+        setDistanceMiles(null);
         setIsCalculatingDistance(false);
         setDistanceError(
           "This store address is not ready for delivery calculations."
@@ -146,7 +147,7 @@ export function useCheckoutPricing({
       longitude: address.longitude,
     })) {
       queueMicrotask(() => {
-        setDistanceMiles(0);
+        setDistanceMiles(null);
         setIsCalculatingDistance(false);
         setDistanceError(
           "Your delivery address needs valid map coordinates. Please update it before checkout."
@@ -170,7 +171,7 @@ export function useCheckoutPricing({
       .then((route) => {
         if (isMounted) {
           if (route === null) {
-            setDistanceMiles(0);
+            setDistanceMiles(null);
             setDistanceError(
               "We could not calculate a driving route for this delivery address. Please try again shortly."
             );
@@ -184,7 +185,7 @@ export function useCheckoutPricing({
       .catch(() => {
         pricingTrace.stop({status: "error"});
         if (isMounted) {
-          setDistanceMiles(0);
+          setDistanceMiles(null);
           setDistanceError(
             "We could not calculate a driving route for this delivery address. Please try again shortly."
           );
@@ -205,7 +206,7 @@ export function useCheckoutPricing({
   return useMemo(() => {
     const pricing = marketplacePolicy
       ? calculateDeliveryFee(
-          distanceMiles,
+          distanceMiles ?? 0,
           subtotal,
           marketplacePolicy,
           marketplacePolicy.peakSurchargeEnabled,
@@ -263,7 +264,7 @@ export function useCheckoutPricing({
 
       estimatedDeliveryMinutes:
         getEstimatedTimeNumber(
-          distanceMiles
+          distanceMiles ?? 0
           , orderDeliveryPolicy
         ),
 
