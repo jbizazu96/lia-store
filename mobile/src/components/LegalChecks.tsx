@@ -8,6 +8,7 @@ const SITE = "https://www.liamarketplace.com";
 /* The website holds the only copy of the legal text. */
 export const openCustomerTerms = () => void Linking.openURL(`${SITE}/legal/customer-terms`);
 export const openPrivacyPolicy = () => void Linking.openURL(`${SITE}/legal/privacy`);
+export const openRefundPolicy = () => void Linking.openURL(`${SITE}/legal/refund-policy`);
 
 export interface LegalAnswers {
   terms: boolean;

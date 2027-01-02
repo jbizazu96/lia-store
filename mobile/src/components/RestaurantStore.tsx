@@ -1,4 +1,5 @@
 import {FlashList, type FlashListRef} from "@shopify/flash-list";
+import {restaurantMenu} from "@shared/store/restaurantMenu";
 import type {Product} from "@shared/types/product";
 import type {Store} from "@shared/types/store";
 import {useRouter} from "expo-router";
@@ -21,16 +22,29 @@ import {Icon} from "@/components/Icon";
 import {SECTION_TABS, SectionTabs} from "@/components/SectionTabs";
 import {StoreBanner, TALL_STORE_NAME_END} from "@/components/StoreBanner";
 import {StoreFilter} from "@/components/StoreFilter";
+import {OrderTypeInfo} from "@/components/OrderTypeInfo";
 import {StoreOrderType} from "@/components/StoreOrderType";
+import {StoreRatings} from "@/components/StoreRatings";
 import {STORE_BAR, StoreTopBar} from "@/components/StoreTopBar";
 import {Text} from "@/components/Text";
-import type {StoreCategory} from "@/services/catalog";
 import {colors, GUTTER} from "@/theme";
-import {menuSections, type MenuSection} from "@/utils/restaurant";
+
+/* A long menu is drawn a few dishes at a time. */
+const DISHES_PER_PIECE = 12;
+const REVIEWS = "reviews";
+
+interface Piece {
+  key: string;
+  /* Only on the first piece of a part. */
+  title?: string;
+  /* Without dishes, it is the reviews. */
+  dishes?: Product[];
+  row?: boolean;
+}
 
 interface RestaurantStoreProps {
   store: Store;
-  categories: StoreCategory[];
+  dishes: Product[];
   onSale: Product[];
   /* Shown in place of dishes while there are none. */
   empty: ReactElement;
@@ -38,16 +52,32 @@ interface RestaurantStoreProps {
 }
 
 /* A restaurant: its banner, delivery or pickup, then its menu with tabs to move through it. */
-export function RestaurantStore({store, categories, onSale, empty, refreshControl}: RestaurantStoreProps) {
+export function RestaurantStore({store, dishes, onSale, empty, refreshControl}: RestaurantStoreProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const space = useCartBarSpace();
   const [solid, setSolid] = useState(false);
   const [active, setActive] = useState(0);
-  const list = useRef<FlashListRef<MenuSection>>(null);
+  const list = useRef<FlashListRef<Piece>>(null);
   /* After a tap the tapped tab stays chosen until the page is moved by hand. */
   const tapped = useRef(false);
-  const sections = useMemo(() => menuSections(categories), [categories]);
+  /* `starts` says which piece each part begins with. */
+  const {pieces, titles, starts} = useMemo(() => {
+    const parts = restaurantMenu(dishes);
+    const all: Piece[] = [];
+    const first: number[] = [];
+    for (const {id, title, dishes: some, row} of parts) {
+      first.push(all.length);
+      const size = row ? some.length : DISHES_PER_PIECE;
+      for (let from = 0; from < some.length; from += size) {
+        all.push({key: `${id}-${from}`, title: from ? undefined : title, dishes: some.slice(from, from + size), row});
+      }
+    }
+    if (!parts.length) return {pieces: all, titles: [], starts: first};
+    first.push(all.length);
+    all.push({key: REVIEWS, title: "Reviews"});
+    return {pieces: all, titles: [...parts.map(({title}) => title), "Reviews"], starts: first};
+  }, [dishes]);
   const covered = insets.top + STORE_BAR + SECTION_TABS;
 
   /* The dishes on sale stay in their own part of the menu; the first tab shows only them. */
@@ -58,13 +88,13 @@ export function RestaurantStore({store, categories, onSale, empty, refreshContro
     setSolid(contentOffset.y > TALL_STORE_NAME_END);
     if (tapped.current || !list.current) return;
     if (contentOffset.y > 0 && contentOffset.y + layoutMeasurement.height >= contentSize.height - 2) {
-      setActive(Math.max(0, sections.length - 1));
+      setActive(Math.max(0, starts.length - 1));
       return;
     }
     const top = contentOffset.y + covered + 24 - list.current.getFirstItemOffset();
     let current = 0;
-    for (let index = 1; index < sections.length; index += 1) {
-      const place = list.current.getLayout(index);
+    for (let index = 1; index < starts.length; index += 1) {
+      const place = list.current.getLayout(starts[index]);
       if (!place || place.y > top) break;
       current = index;
     }
@@ -74,15 +104,15 @@ export function RestaurantStore({store, categories, onSale, empty, refreshContro
   function jumpTo(index: number) {
     tapped.current = true;
     setActive(index);
-    void list.current?.scrollToIndex({index, animated: true, viewOffset: -covered});
+    void list.current?.scrollToIndex({index: starts[index], animated: true, viewOffset: -covered});
   }
 
   return (
     <View style={styles.screen}>
       <StoreTopBar storeId={store.id} storeName={store.name} solid={solid} search>
-        {sections.length + sale > 1 ? (
+        {titles.length + sale > 1 ? (
           <SectionTabs
-            titles={[...(sale ? ["On sale"] : []), ...sections.map(({title}) => title)]}
+            titles={[...(sale ? ["On sale"] : []), ...titles]}
             active={onlySale ? 0 : active + sale}
             onPress={(index) => {
               const showSale = index < sale;
@@ -95,14 +125,15 @@ export function RestaurantStore({store, categories, onSale, empty, refreshContro
       </StoreTopBar>
       <FlashList
         ref={list}
-        data={sections}
-        keyExtractor={({id}) => id}
-        renderItem={({item, index}) => <Section section={item} storeId={store.id} first={index === 0}/>}
+        data={pieces}
+        keyExtractor={({key}) => key}
+        renderItem={({item, index}) => <MenuPiece piece={item} store={store} first={index === 0}/>}
         contentContainerStyle={{paddingBottom: space}}
         ListHeaderComponent={(
           <>
             <StoreBanner store={store} tall/>
             <StoreOrderType store={store}/>
+            <OrderTypeInfo store={store}/>
             {sale ? (
               <Pressable
                 accessibilityRole="button"
@@ -128,26 +159,14 @@ export function RestaurantStore({store, categories, onSale, empty, refreshContro
   );
 }
 
-function Section({section: {title, products, more, rail}, storeId, first}: {
-  section: MenuSection;
-  storeId: string;
-  first: boolean;
-}) {
-  const router = useRouter();
+function MenuPiece({piece: {title, dishes, row}, store, first}: {piece: Piece; store: Store; first: boolean}) {
   return (
-    <View style={[styles.section, !first && styles.divider]}>
-      <Heading
-        title={title}
-        action={more && `See all ${more.count}`}
-        onPress={more && (() => router.push({
-          pathname: "/store/[storeId]/category/[categoryId]",
-          params: {storeId, categoryId: more.categoryId, name: title},
-        }))}
-      />
-      {rail ? (
+    <View style={[title ? styles.section : styles.more, title && !first && styles.divider]}>
+      {title ? <Heading title={title}/> : null}
+      {!dishes ? <StoreRatings rating={store.rating} count={store.reviewCount ?? 0}/> : row ? (
         <FlatList
           horizontal
-          data={products}
+          data={dishes}
           keyExtractor={({id}) => id}
           renderItem={({item}) => <DishCard product={item} width={160}/>}
           showsHorizontalScrollIndicator={false}
@@ -155,8 +174,8 @@ function Section({section: {title, products, more, rail}, storeId, first}: {
         />
       ) : (
         <View style={styles.grid}>
-          {products.map((product) => (
-            <View key={product.id} style={styles.dish}><DishCard product={product}/></View>
+          {dishes.map((dish) => (
+            <View key={dish.id} style={styles.dish}><DishCard product={dish}/></View>
           ))}
         </View>
       )}
@@ -181,6 +200,7 @@ const styles = StyleSheet.create({
   saleText: {flex: 1, fontSize: 16, lineHeight: 21, fontWeight: "700", color: colors.primary},
   pressed: {opacity: 0.6},
   section: {paddingTop: 10, paddingBottom: 24},
+  more: {paddingBottom: 24},
   divider: {borderTopWidth: 6, borderTopColor: colors.fill},
   rail: {gap: 12, paddingHorizontal: GUTTER, paddingTop: 4},
   /* Half of the space between two dishes is on each side of a dish. */

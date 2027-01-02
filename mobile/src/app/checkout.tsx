@@ -1,7 +1,7 @@
 import {useStripe} from "@stripe/stripe-react-native";
 import {getEstimatedTime} from "@shared/delivery/distance";
 import {fulfillmentSlots, isSchedulingEnabled, storeTimezone} from "@shared/delivery/fulfillmentSlots";
-import {getStoreStatus} from "@shared/store/storeSchedule";
+import {getOrderStatus} from "@shared/store/orderHours";
 import {formatMoney} from "@shared/utils/formatMoney";
 import {formatPhoneNumber} from "@shared/utils/phone";
 import {useLocalSearchParams, useRouter} from "expo-router";
@@ -110,7 +110,7 @@ function Checkout({profile}: {profile: CustomerProfile}) {
   if (failed) return <PageState message="We couldn't load your order." onRetry={() => void reload()}/>;
   if (!store || !prices || !quote || !policy) return <PageState/>;
 
-  const {isOpen} = getStoreStatus(store.schedule, store.isOpen);
+  const {isOpen} = getOrderStatus(store);
   /* A closed store can only take orders for later. */
   const later = slots.length > 0 && (Boolean(time) || !isOpen);
   const slot = later ? slots.find(({start}) => start === time) ?? null : null;

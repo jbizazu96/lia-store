@@ -1,5 +1,6 @@
 
 import type {StoreKind} from "../config/storeKinds";
+import type {OrderHours} from "../store/orderHours";
 
 export type {StoreKind};
 
@@ -73,7 +74,11 @@ export interface Store {
   onboardingStep?: "owner" | "store-information" | "business-information" | "schedule" | "agreement" | "stripe";
   owner?: StoreOwnerProfile;
   isOpen: boolean;
+  /* When the store itself is open. LIA takes orders a little shorter, see orderHours. */
   schedule?: StoreScheduleDay[];
+  orderHours?: OrderHours;
+  /* The store's own website, if it has one. */
+  websiteUrl?: string;
   createdAt: string;
   updatedAt: string;
   // Stripe

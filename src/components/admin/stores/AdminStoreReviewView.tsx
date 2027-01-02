@@ -1,5 +1,6 @@
 "use client";
 
+import {websiteName} from "@/utils/website";
 import {useCallback, useState} from "react";
 import {ReasonDialog} from "@/components/admin/review/ReasonDialog";
 import {AccountPage, type AccountPart} from "@/components/admin/review/AccountPage";
@@ -60,6 +61,7 @@ function StoreFacts({store: {store, owner, merchantAgreement, storeKind}}: {stor
           <Fact label="Business type">{store.businessType && optionLabel(kind.businessTypes, store.businessType)}</Fact>
           {kind.usesPrepTime && <Fact label="Food">{store.cuisineType && optionLabel(kind.cuisineTypes, store.cuisineType)}</Fact>}
           {kind.usesPrepTime && <Fact label="Usual prep time">{store.defaultPrepTimeMinutes ? `${store.defaultPrepTimeMinutes} minutes` : ""}</Fact>}
+          {store.websiteUrl && <Fact label="Website"><a href={store.websiteUrl} target="_blank" rel="noreferrer" className="break-all underline underline-offset-2">{websiteName(store.websiteUrl)}</a></Fact>}
           <Fact label="Registered name">{store.registeredName}</Fact>
           <Fact label="Business structure">{store.businessStructure && (store.businessStructure.length <= 3 ? store.businessStructure.toUpperCase() : sentenceLabel(store.businessStructure))}</Fact>
         </dl>

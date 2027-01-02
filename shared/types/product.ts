@@ -361,6 +361,8 @@ export interface Product {
 
   /** Customer catalog: the item's option groups, in display order. */
   optionGroups?: MenuOptionGroup[];
+  /** In lists, which leave out the option groups: the customer chooses something on this dish. */
+  hasChoices?: boolean;
 
   /**
    * Audit timestamps stored as ISO strings.

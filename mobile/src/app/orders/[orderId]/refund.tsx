@@ -9,12 +9,14 @@ import {Field} from "@/components/Field";
 import {FooterScreen} from "@/components/FooterScreen";
 import type {IconName} from "@/components/Icon";
 import {IconCircle} from "@/components/IconCircle";
+import {openRefundPolicy} from "@/components/LegalChecks";
 import {Message} from "@/components/Message";
 import {PageState} from "@/components/PageState";
 import {Section} from "@/components/Section";
 import {SignInPrompt} from "@/components/SignInPrompt";
 import {Steps} from "@/components/Steps";
 import {Text} from "@/components/Text";
+import {TextLink} from "@/components/TextLink";
 import {TopBar} from "@/components/TopBar";
 import {useAuth} from "@/context/AuthContext";
 import {useLoad} from "@/hooks/useLoad";
@@ -126,6 +128,7 @@ function RefundForm({order, onSent}: {order: Order; onSent: () => Promise<void>}
           </View>
         </Section>
       ) : null}
+      <TextLink title="Read the Refund and Cancellation Policy" onPress={openRefundPolicy}/>
     </FooterScreen>
   );
 }

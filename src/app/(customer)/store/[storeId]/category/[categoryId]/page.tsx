@@ -27,7 +27,7 @@ import { useCart } from "@/context/CartContext";
 import { useCustomerStore } from "@/hooks/useCustomerStore";
 import { promotionService } from "@/services/promotion/promotionService";
 import { productService } from "@/services/product/productService";
-import { DistanceWarningModal } from "@/components/customer/store/DistanceWarningModal";
+import {FarStoreDialog} from "@/components/customer/store/FarStoreDialog";
 import { BottomBar } from "@/components/customer/store/BottomBar";
 import { ProductCard } from "@/components/customer/store/ProductCard";
 import { CustomerPageSkeleton } from "@/components/customer/ui/CustomerPageSkeleton";
@@ -363,19 +363,15 @@ export default function StoreCategoryPage({
 
       <AnimatePresence>
         {showDistanceWarning && (
-          <DistanceWarningModal
+          <FarStoreDialog
             store={store}
             distance={distanceValue}
-            onClose={() => {
-              closeDistanceWarning();
-              router.push("/home");
-            }}
-            onContinue={() => {
-              if (store.pickupEnabled && pickupLocationAllowed && isOutsideDeliveryRadius) {
-                setFulfillmentType("pickup");
-              }
+            mayPickUp={Boolean(store.pickupEnabled) && pickupLocationAllowed}
+            onPickUp={() => {
+              setFulfillmentType("pickup");
               closeDistanceWarning();
             }}
+            onClose={closeDistanceWarning}
           />
         )}
       </AnimatePresence>

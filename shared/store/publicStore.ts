@@ -3,6 +3,8 @@
  * the mobile app, so both show the same store in the same way.
  */
 import {resolveStoreKind} from "../config/storeKinds";
+import {readOrderHours} from "./orderHours";
+import {readWebsite} from "./website";
 import {isStoreActive, isStoreApproved} from "./storeAvailability";
 import type {Store} from "../types/store";
 
@@ -119,6 +121,8 @@ export function mapStoreDocument(
     owner: undefined,
     isOpen: data.isOpen === true,
     schedule: schedule(data.schedule),
+    orderHours: readOrderHours(data.orderHours),
+    websiteUrl: readWebsite(data.websiteUrl) || undefined,
 
     createdAt: "",
     updatedAt: text(data.updatedAt),

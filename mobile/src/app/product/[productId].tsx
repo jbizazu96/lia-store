@@ -20,6 +20,7 @@ import {Button} from "@/components/Button";
 import {CartButton} from "@/components/CartButton";
 import {Field} from "@/components/Field";
 import {FooterScreen} from "@/components/FooterScreen";
+import {FreshnessNote} from "@/components/FreshnessNote";
 import {Icon} from "@/components/Icon";
 import {MenuOptions} from "@/components/MenuOptions";
 import {PageState} from "@/components/PageState";
@@ -32,9 +33,10 @@ import {TopBar} from "@/components/TopBar";
 import {useMarketplace} from "@/context/MarketplaceContext";
 import {useAddToCart} from "@/hooks/useAddToCart";
 import {useLoad} from "@/hooks/useLoad";
-import {getProduct} from "@/services/catalog";
+import {getProduct, getStorePreview} from "@/services/catalog";
 import {colors, GUTTER} from "@/theme";
 import {cartLine, isPurchasable, maxQuantity} from "@/utils/cart";
+import {saleEnd} from "@/utils/saleEnd";
 
 export default function ProductScreen() {
   const {productId} = useLocalSearchParams<{productId: string}>();
@@ -83,6 +85,7 @@ function ProductDetails({product, store}: {product: Product; store: Store}) {
   const detail = [product.brand, product.size?.value ? `${product.size.value} ${product.size.unit}` : ""]
     .filter(Boolean).join(" · ");
   const offer = promotionService.getOffer(product);
+  const ends = saleEnd(product);
   const storePage = {pathname: "/store/[storeId]", params: {storeId: store.id}} as const;
 
   const addToCart = () => add(store, cartLine(product, store, choices, note), quantity, () => {
@@ -136,8 +139,15 @@ function ProductDetails({product, store}: {product: Product; store: Store}) {
                 </Text>
               </View>
             ) : null}
+            {ends ? (
+              <View style={styles.ends}>
+                <Icon name="clock" size={18} color={colors.primary}/>
+                <Text style={styles.endsText}>{ends}</Text>
+              </View>
+            ) : null}
             {stock ? <Text style={[styles.stock, soldOut && styles.soldOut]}>{stock}</Text> : null}
             {product.description ? <Text style={styles.description}>{product.description}</Text> : null}
+            {resolveStoreKind(store.storeKind) === "grocery" ? <Freshness product={product}/> : null}
             <MenuOptions groups={groups} selections={selections} onChange={setSelections}/>
             {product.storeKind === "restaurant" && product.allowSpecialInstructions ? (
               <Field
@@ -157,6 +167,12 @@ function ProductDetails({product, store}: {product: Product; store: Store}) {
       </FooterScreen>
     </View>
   );
+}
+
+/* The same request as the suggestions below, so it costs nothing more. */
+function Freshness({product: {storeId, category}}: {product: Product}) {
+  const {data} = useLoad(`freshness ${storeId}`, () => getStorePreview(storeId));
+  return data?.categories.find(({id}) => id === category)?.freshnessEligible ? <FreshnessNote/> : null;
 }
 
 function Gallery({product, offer}: {product: Product; offer: string}) {
@@ -222,6 +238,8 @@ const styles = StyleSheet.create({
   free: {flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 16, backgroundColor: colors.primarySoft},
   freeWords: {flex: 1, fontSize: 15, lineHeight: 21, color: colors.text},
   freeTitle: {fontWeight: "800"},
+  ends: {flexDirection: "row", alignItems: "center", gap: 7},
+  endsText: {flex: 1, fontSize: 15, lineHeight: 20, fontWeight: "700", color: colors.primary},
   store: {marginTop: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border},
   name: {fontSize: 27, lineHeight: 32, fontWeight: "800", letterSpacing: -0.5, color: colors.text},
   detail: {fontSize: 15, color: colors.muted},

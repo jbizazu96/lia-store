@@ -3,6 +3,7 @@ import * as Linking from "expo-linking";
 import {Stack, useRouter, type ErrorBoundaryProps} from "expo-router";
 import {StatusBar} from "expo-status-bar";
 import {useEffect} from "react";
+import {NoInternet} from "@/components/NoInternet";
 import {PageState} from "@/components/PageState";
 import {PushMessages} from "@/components/PushMessages";
 import {AuthProvider, useAuth} from "@/context/AuthContext";
@@ -66,6 +67,7 @@ export default function RootLayout() {
               </Stack>
               <AccountSteps/>
               <PushMessages/>
+              <NoInternet/>
             </FavoritesProvider>
           </CartProvider>
         </MarketplaceProvider>

@@ -27,7 +27,7 @@ export function StoreSchedule({store, onChange, errors}: StoreScheduleProps) {
     onChange({schedule: schedule.map((day) => day.day === name ? change(day) : day)});
 
   return (
-    <FormCard title="Weekly hours" description={`Open ${openCount} ${openCount === 1 ? "day" : "days"} a week. Customers see these hours.`}>
+    <FormCard title="Weekly hours" description={`Open ${openCount} ${openCount === 1 ? "day" : "days"} a week. Customers can order on LIA until a little before you close.`}>
       <ul className="divide-y divide-slate-100">
         {schedule.map((day) => (
           <li key={day.day} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 py-3.5 first:pt-0 last:pb-0 sm:grid-cols-[8rem_auto_1fr]">

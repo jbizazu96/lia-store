@@ -8,10 +8,12 @@ interface SearchFieldProps {
   placeholder: string;
   value: string;
   onChange: (value: string) => void;
+  /* Search was pressed on the keyboard. */
+  onSubmit?: () => void;
 }
 
 /* The search box inside a TopBar. */
-export function SearchField({placeholder, value, onChange}: SearchFieldProps) {
+export function SearchField({placeholder, value, onChange, onSubmit}: SearchFieldProps) {
   const input = useRef<FieldRef>(null);
   return (
     <View style={styles.box}>
@@ -24,6 +26,7 @@ export function SearchField({placeholder, value, onChange}: SearchFieldProps) {
         style={styles.input}
         value={value}
         onChangeText={onChange}
+        onSubmitEditing={onSubmit}
         autoFocus
         autoCorrect={false}
         returnKeyType="search"

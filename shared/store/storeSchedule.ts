@@ -1,3 +1,5 @@
+import {localParts} from "../utils/localTime";
+
 /*
 |--------------------------------------------------------------------------
 | Store Schedule Service
@@ -68,7 +70,10 @@ export function formatStoreTime(
  */
 export function getStoreStatus(
   schedule?: ScheduleDay[],
-  fallbackOpen = false
+  fallbackOpen = false,
+  /* The store's own time. Without it, the time on this device. */
+  timezone?: string,
+  now = new Date(),
 ): StoreStatus {
 
   if (
@@ -105,25 +110,11 @@ export function getStoreStatus(
 
   }
 
-  const now =
-    new Date();
-
-  const days = [
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-  ];
-
-  const today =
-    days[now.getDay()];
-
-  const currentMinutes =
-    now.getHours() * 60 +
-    now.getMinutes();
+  const {weekday: today, hour, minute} = localParts(
+    now,
+    timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Chicago",
+  );
+  const currentMinutes = hour * 60 + minute;
 
   const todaySchedule =
     schedule.find(

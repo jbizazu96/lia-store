@@ -2,7 +2,7 @@ import {useRouter} from "expo-router";
 import {Linking, ScrollView, StyleSheet, View} from "react-native";
 import {Button} from "@/components/Button";
 import {Icon} from "@/components/Icon";
-import {openCustomerTerms, openPrivacyPolicy} from "@/components/LegalChecks";
+import {openCustomerTerms, openPrivacyPolicy, openRefundPolicy} from "@/components/LegalChecks";
 import {Menu} from "@/components/Menu";
 import {TabScreen} from "@/components/TabScreen";
 import {Text} from "@/components/Text";
@@ -65,6 +65,12 @@ export default function SupportScreen() {
               title: "Customer Terms of Service",
               detail: "Opens the LIA website",
               onPress: openCustomerTerms,
+            },
+            {
+              icon: "refresh-cw",
+              title: "Refund and Cancellation Policy",
+              detail: "Opens the LIA website",
+              onPress: openRefundPolicy,
             },
             {icon: "lock", title: "Privacy Policy", detail: "Opens the LIA website", onPress: openPrivacyPolicy},
           ]}

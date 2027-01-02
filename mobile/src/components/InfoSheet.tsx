@@ -7,20 +7,22 @@ import {Text} from "@/components/Text";
 import {colors, GUTTER} from "@/theme";
 
 /* Explains something over the bottom of a page. */
-export function InfoSheet({open, title, onClose, children}: {
+export function InfoSheet({open, title, onClose, buttons, children}: {
   open: boolean;
   title: string;
   onClose: () => void;
+  /* Instead of "Got it". */
+  buttons?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <Modal visible={open} transparent statusBarTranslucent navigationBarTranslucent animationType="slide" onRequestClose={onClose}>
-      <Sheet title={title} onClose={onClose}>{children}</Sheet>
+      <Sheet title={title} onClose={onClose} buttons={buttons}>{children}</Sheet>
     </Modal>
   );
 }
 
-function Sheet({title, onClose, children}: {title: string; onClose: () => void; children: ReactNode}) {
+function Sheet({title, onClose, buttons, children}: {title: string; onClose: () => void; buttons?: ReactNode; children: ReactNode}) {
   const insets = useSafeAreaInsets();
   return (
     <View style={styles.screen}>
@@ -39,7 +41,7 @@ function Sheet({title, onClose, children}: {title: string; onClose: () => void; 
         </View>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>{children}</ScrollView>
         <View style={[styles.bottom, {paddingBottom: Math.max(insets.bottom, 12) + 4}]}>
-          <Button title="Got it" onPress={onClose}/>
+          {buttons ?? <Button title="Got it" onPress={onClose}/>}
         </View>
       </View>
     </View>
@@ -68,5 +70,5 @@ const styles = StyleSheet.create({
   },
   scroll: {flexGrow: 0, flexShrink: 1},
   content: {gap: 18, paddingHorizontal: GUTTER, paddingBottom: 12},
-  bottom: {paddingHorizontal: GUTTER, paddingTop: 8},
+  bottom: {gap: 10, paddingHorizontal: GUTTER, paddingTop: 8},
 });

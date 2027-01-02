@@ -30,6 +30,9 @@ interface NotificationContextType {
 
 }
 
+/* The pages with the bell at the top. */
+const COUNTS_ON = /^\/(home|cart|store\/[^/]+)$/;
+
 const NotificationContext =
   createContext<NotificationContextType>({
     unreadCount: 0,
@@ -49,7 +52,7 @@ export function NotificationProvider({
 
   useEffect(() => {
 
-    if (!user || pathname !== "/home") {
+    if (!user || !COUNTS_ON.test(pathname)) {
       return;
 
     }
@@ -88,7 +91,7 @@ export function NotificationProvider({
 
     <NotificationContext.Provider
       value={{
-        unreadCount: user && pathname === "/home" ? unreadCount : 0,
+        unreadCount: user && COUNTS_ON.test(pathname) ? unreadCount : 0,
       }}
     >
 

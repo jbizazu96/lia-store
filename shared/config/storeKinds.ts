@@ -201,3 +201,9 @@ export const MENU_OPTION_LIMITS = {
   maxChoicePrice: 100,
   specialInstructionsLength: 200,
 } as const;
+
+/** "West African" for a restaurant that says so, otherwise "Restaurant" or "Grocery". */
+export function storeTypeLabel({storeKind, cuisineType}: {storeKind?: StoreKind; cuisineType?: string}): string {
+  const {shortLabel, cuisineTypes} = storeKindConfig(storeKind);
+  return cuisineTypes.find(({value}) => value === cuisineType && value !== "other")?.label ?? shortLabel;
+}

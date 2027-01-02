@@ -1,13 +1,14 @@
 import {createHash} from "node:crypto";
 import {FieldValue, Timestamp, getFirestore} from "firebase-admin/firestore";
 import {HttpsError} from "firebase-functions/v2/https";
+import {orderSchedule, takesOrders} from "../common/orderHours";
 import type {OrderDeliveryPolicy} from "../admin/orderDeliveryPolicy";
 import type {PrepareCheckoutPaymentRequest, TrustedCheckoutStore} from "../payment/checkout/checkoutPaymentTypes";
 
 const db = getFirestore("default");
 type Reservation = {customerUid: string; expiresAt: Timestamp; status: "held" | "confirmed"};
-const STORE_OPENING_BUFFER_MINUTES = 30;
-const STORE_CLOSING_BUFFER_MINUTES = 30;
+/* The first order of the day still has to be made. */
+const FIRST_ORDER_MINUTES = 30;
 
 function localParts(date: Date, timezone: string) {
   const values = Object.fromEntries(new Intl.DateTimeFormat("en-US", {timeZone: timezone, weekday: "long", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"}).formatToParts(date).map((part) => [part.type, part.value]));
@@ -22,7 +23,11 @@ export async function reserveScheduledFulfillment(input: {request: PrepareChecko
   const timing = input.request.fulfillmentTiming;
   const timezone = input.store.fulfillmentTimezone;
   const preparation = input.request.fulfillmentType === "pickup" ? input.store.pickupPreparationMinutes ?? input.policy.defaultPreparationMinutes : input.policy.defaultPreparationMinutes;
-  if (timing !== "scheduled") return {timing: "asap", windowStart: null, windowEnd: null, timezone, preparationLeadMinutes: preparation, slotId: null, capacity: null, reservationId: null};
+  if (timing !== "scheduled") {
+    const now = localParts(new Date(), timezone);
+    if (!takesOrders(input.store.schedule, input.policy.orderHours, now.day, now.minutes)) throw new HttpsError("failed-precondition", "This store isn't taking orders right now. Try again when it opens.");
+    return {timing: "asap", windowStart: null, windowEnd: null, timezone, preparationLeadMinutes: preparation, slotId: null, capacity: null, reservationId: null};
+  }
   const window = input.request.scheduledWindow;
   if (!window || window.timezone !== timezone) throw new HttpsError("failed-precondition", "Choose a valid fulfillment time for this store.");
   const start = new Date(window.start); const end = new Date(window.end); const now = new Date();
@@ -34,14 +39,16 @@ export async function reserveScheduledFulfillment(input: {request: PrepareChecko
   if (start.getTime() > now.getTime() + input.policy.scheduling.maximumDaysAhead * 86_400_000) throw new HttpsError("failed-precondition", `Orders may be scheduled up to ${input.policy.scheduling.maximumDaysAhead} days ahead.`);
   if (end.getTime() - start.getTime() !== input.policy.scheduling.slotIntervalMinutes * 60_000) throw new HttpsError("invalid-argument", "The scheduled time-slot duration is invalid.");
   const startLocal = localParts(start, timezone); const endLocal = localParts(end, timezone);
-  const schedule = input.store.schedule.find((entry) => entry.day === startLocal.day);
+  const opens = input.store.schedule.find((entry) => entry.day === startLocal.day)?.open;
+  const schedule = orderSchedule(input.store.schedule, input.policy.orderHours).find((entry) => entry.day === startLocal.day);
   if (
     !schedule ||
+    !opens ||
     schedule.isClosed ||
     startLocal.date !== endLocal.date ||
-    startLocal.minutes < clock(schedule.open) + STORE_OPENING_BUFFER_MINUTES ||
-    endLocal.minutes > clock(schedule.close) - STORE_CLOSING_BUFFER_MINUTES
-  ) throw new HttpsError("failed-precondition", "Choose a time at least 30 minutes after the store opens and ending at least 30 minutes before it closes.");
+    startLocal.minutes < Math.max(clock(schedule.open), clock(opens) + FIRST_ORDER_MINUTES) ||
+    endLocal.minutes > clock(schedule.close)
+  ) throw new HttpsError("failed-precondition", "Choose a time when LIA takes orders from this store.");
   const id = slotId(input.store.id, input.request.fulfillmentType, window.start); const reference = db.collection("stores").doc(input.store.id).collection("fulfillmentSlots").doc(id);
   const capacity = input.store.scheduledOrdersPerSlot || input.policy.scheduling.defaultOrdersPerSlot;
   await db.runTransaction(async (transaction) => {

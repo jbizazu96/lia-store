@@ -1,7 +1,7 @@
 import {resolveStoreKind} from "@shared/config/storeKinds";
 import {getProductImageUrl} from "@shared/product/productImageSelector";
 import {promotionService} from "@shared/product/promotionService";
-import {getStoreStatus} from "@shared/store/storeSchedule";
+import {getOrderStatus} from "@shared/store/orderHours";
 import {formatMoney} from "@shared/utils/formatMoney";
 import {formatProductName} from "@shared/utils/productDisplay";
 import {useMemo} from "react";
@@ -13,7 +13,7 @@ const SEED = String(Math.random());
 
 function storeSlides(catalogs: StoreCatalog[]): Slide[][] {
   return storePicks(catalogs, SEED).map(({store, products}) => {
-    const {isOpen} = getStoreStatus(store.schedule, store.isOpen);
+    const {isOpen} = getOrderStatus(store);
     return products.map((product) => ({
       id: store.id,
       title: formatProductName(product.name),

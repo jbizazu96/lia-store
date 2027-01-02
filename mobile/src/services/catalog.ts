@@ -1,3 +1,4 @@
+import type {StoreCategory} from "@shared/store/storeCatalog";
 import {
   collection,
   doc,
@@ -8,6 +9,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  startAfter,
   where,
 } from "@react-native-firebase/firestore";
 import {
@@ -23,6 +25,7 @@ import type {HomeContent} from "@shared/types/homePromotion";
 import type {Product} from "@shared/types/product";
 import type {Store} from "@shared/types/store";
 import {normalizeSearchTerm} from "@shared/utils/searchTerm";
+import type {Page} from "@/hooks/usePages";
 import {callFunction, db} from "@/lib/firebase";
 import {cached, forget, forgetAll} from "@/services/cache";
 
@@ -31,6 +34,7 @@ const PRODUCT_CACHE_MS = 30_000;
 const PICTURE_CACHE_MS = 10 * 60_000;
 const PROMOTION_CACHE_MS = 5 * 60_000;
 const PAGE_SIZE = 40;
+const MENU_PAGE = 100;
 const SEARCH_LIMIT = 20;
 
 type RawProduct = ProductDocument & {id: string};
@@ -39,10 +43,7 @@ const toProducts = (raw: RawProduct[]): Product[] => raw
   .map((product) => mapProductDocument(product.id, product))
   .filter(isCustomerVisibleProduct);
 
-export interface StoreCategory extends Category {
-  /* How many products the store has here; `products` is only a sample. */
-  productCount: number;
-}
+export type {StoreCategory};
 
 const previewKey = (storeId: string) => `store-preview:${storeId}`;
 
@@ -80,15 +81,10 @@ export interface ProductCursor {
   id: string;
 }
 
-export interface ProductPage {
-  products: Product[];
-  nextCursor: ProductCursor | null;
-}
-
 export async function getProductPage(
   storeId: string,
-  options: {categoryId?: string; searchTerm?: string; onSale?: boolean; cursor?: ProductCursor | null},
-): Promise<ProductPage> {
+  options: {categoryId?: string; searchTerm?: string; onSale?: boolean; cursor?: ProductCursor | null; pageSize?: number},
+): Promise<Page<Product, ProductCursor>> {
   const result = await callFunction<{
     products: RawProduct[];
     hasMore: boolean;
@@ -96,16 +92,34 @@ export async function getProductPage(
   }>("getCustomerStoreProducts", {
     storeId,
     cursor: options.cursor ?? null,
-    pageSize: PAGE_SIZE,
+    pageSize: options.pageSize ?? PAGE_SIZE,
     ...(options.categoryId ? {categoryValues: [options.categoryId]} : {}),
     ...(options.searchTerm ? {searchTerm: options.searchTerm} : {}),
     ...(options.onSale ? {onSale: true} : {}),
   });
   const products = toProducts(result.products);
   return {
-    products: options.onSale ? products.filter((product) => promotionService.getOffer(product)) : products,
-    nextCursor: result.hasMore ? result.nextCursor : null,
+    items: options.onSale ? products.filter((product) => promotionService.getOffer(product)) : products,
+    next: result.hasMore ? result.nextCursor : null,
   };
+}
+
+const menuKey = (storeId: string) => `menu:${storeId}`;
+
+export const forgetMenu = (storeId: string) => forget(menuKey(storeId));
+
+/* Every dish of a restaurant. */
+export function getMenu(storeId: string): Promise<Product[]> {
+  return cached(menuKey(storeId), PRODUCT_CACHE_MS, async () => {
+    const dishes: Product[] = [];
+    let cursor: ProductCursor | null = null;
+    do {
+      const page: Page<Product, ProductCursor> = await getProductPage(storeId, {cursor, pageSize: MENU_PAGE});
+      dishes.push(...page.items);
+      cursor = page.next;
+    } while (cursor);
+    return dishes;
+  });
 }
 
 /* The full product, including restaurant options. Null if it was removed. */
@@ -134,37 +148,47 @@ export function listenToHomeChanges(onChange: () => void): () => void {
   }, (error) => console.warn("Unable to follow changes to Home", error));
 }
 
-export interface SearchResults {
-  stores: Store[];
-  products: {product: Product; storeName: string}[];
+export interface FoundProduct {
+  product: Product;
+  storeName: string;
 }
 
-export function searchMarketplace(text: string): Promise<SearchResults> {
+/* One page of a search through all stores. `next` is the last one's id. */
+function searchPage<Item>(
+  name: "storePublicProfiles" | "productPublicProfiles",
+  text: string,
+  after: string | null,
+  read: (id: string, data: ProductDocument) => Item[],
+): Promise<Page<Item, string>> {
   const term = normalizeSearchTerm(text);
-  if (term.length < 2) return Promise.resolve({stores: [], products: []});
-  return cached(`search:${term}`, PRODUCT_CACHE_MS, async () => {
-    const find = (name: string) => getDocs(query(
+  if (term.length < 2) return Promise.resolve({items: [], next: null});
+  return cached(`search:${name}:${term}:${after ?? ""}`, PRODUCT_CACHE_MS, async () => {
+    const {docs, metadata} = await getDocs(query(
       collection(db, name),
       where("searchTokens", "array-contains", term),
       orderBy(documentId()),
-      limit(SEARCH_LIMIT),
+      ...(after ? [startAfter(after)] : []),
+      /* One more, to know whether another page follows. */
+      limit(SEARCH_LIMIT + 1),
     ));
-    const [stores, products] = await Promise.all([
-      find("storePublicProfiles"),
-      find("productPublicProfiles"),
-    ]);
+    /* Without internet Firestore answers with what it remembers, often nothing. */
+    if (metadata.fromCache) throw new Error("The search needs the internet.");
+    const page = docs.slice(0, SEARCH_LIMIT);
     return {
-      stores: stores.docs
-        .map((document) => mapStoreDocument(document.id, document.data()))
-        .filter(isStoreCustomerVisible),
-      products: products.docs.flatMap((document) => {
-        const data: ProductDocument = document.data();
-        /* The product carries a copy of its store, so no second read. */
-        if (!data.storeSummary || !isStoreCustomerVisible(data.storeSummary)) return [];
-        const product = mapProductDocument(document.id, data);
-        if (!isCustomerVisibleProduct(product) || product.stock <= 0) return [];
-        return [{product, storeName: String(data.storeSummary.name ?? "")}];
-      }),
+      items: page.flatMap((document) => read(document.id, document.data())),
+      next: docs.length > SEARCH_LIMIT ? page[page.length - 1].id : null,
     };
   });
 }
+
+export const findStores = (text: string, after: string | null) =>
+  searchPage("storePublicProfiles", text, after, (id, data) => [mapStoreDocument(id, data)].filter(isStoreCustomerVisible));
+
+export const findProducts = (text: string, after: string | null) =>
+  searchPage<FoundProduct>("productPublicProfiles", text, after, (id, data) => {
+    /* The product carries a copy of its store, so no second read. */
+    if (!data.storeSummary || !isStoreCustomerVisible(data.storeSummary)) return [];
+    const product = mapProductDocument(id, data);
+    if (!isCustomerVisibleProduct(product) || product.stock <= 0) return [];
+    return [{product, storeName: String(data.storeSummary.name ?? "")}];
+  });

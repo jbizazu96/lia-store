@@ -42,6 +42,7 @@ import {
 } from "../reporting/storeAnalyticsPeriod";
 import {backfillStorePerformanceSummaries} from "../reporting/storePerformanceSummaryService";
 import {resolveHomeTimeZone, savedSummaryTimeZone} from "../reporting/storeTimeZoneService";
+import {readWebsite} from "../common/website";
 import {syncStorePublicProfile} from "../services/store/storePublicProfileService";
 import {
   isBusinessTypeAllowed,
@@ -493,7 +494,7 @@ function settingsStore(data: Record<string, unknown>, id: string) {
    */
   return {
     id,
-    name: text(data.name), email: text(data.email), phone: text(data.phone), description: text(data.description),
+    name: text(data.name), email: text(data.email), phone: text(data.phone), description: text(data.description), websiteUrl: text(data.websiteUrl),
     address: text(data.address), city: text(data.city), state: text(data.state), zip: text(data.zip), country: text(data.country) || "US",
     formattedAddress: text(data.formattedAddress), latitude: typeof data.latitude === "number" ? data.latitude : 0,
     longitude: typeof data.longitude === "number" ? data.longitude : 0, placeId: text(data.placeId),
@@ -1272,7 +1273,10 @@ export const saveStoreWorkspaceSettings = onCall({ region: "us-central1", secret
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !state || !/^\d{5}(?:-\d{4})?$/.test(zip)) {
     throw new HttpsError("invalid-argument", "Complete all store details with a valid email and two-letter state.");
   }
-    Object.assign(updates, {name, email, phone, description});
+    /* Pages from before this field don't send it. */
+    const websiteUrl = storeInput.websiteUrl === undefined ? text(existing.websiteUrl) : readWebsite(storeInput.websiteUrl);
+    if (websiteUrl === null) throw new HttpsError("invalid-argument", "Enter a full website address, like www.example.com, or leave it empty.");
+    Object.assign(updates, {name, email, phone, description, websiteUrl});
     Object.assign(userUpdates, {
       displayName: text(userInput.displayName),
       phone: text(userInput.phone),

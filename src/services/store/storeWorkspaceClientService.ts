@@ -35,6 +35,8 @@ export interface StoreWorkspaceStore {
   state: string;
   zip: string;
   country: string;
+  /* Missing until the newest Functions are published. */
+  websiteUrl?: string;
   formattedAddress: string;
   latitude: number;
   longitude: number;

@@ -7,11 +7,13 @@ import type {FulfillmentType} from "@shared/types/fulfillment";
 import {
   cartLineId,
   choicesExtraPrice,
-  hasBlockedRequiredGroup,
   type CartItemChoice,
 } from "@shared/types/optionGroup";
+import {isPurchasable} from "@shared/store/storeCatalog";
 import type {Product} from "@shared/types/product";
 import type {Store} from "@shared/types/store";
+
+export {isPurchasable};
 
 /* The server's limits. */
 const MAX_LINES = 100;
@@ -20,14 +22,6 @@ const MAX_QUANTITY = 99;
 export type NewCartLine = Omit<CartItem, "quantity">;
 
 export const toCents = (dollars: number) => Math.round(dollars * 100);
-
-/* Checkout refuses a product whose picture is still being prepared. */
-export function isPurchasable(product: Product): boolean {
-  return product.isAvailable
-    && product.stock > 0
-    && product.imageStatus === "ready"
-    && !hasBlockedRequiredGroup(product.optionGroups ?? []);
-}
 
 export function maxQuantity({stock}: Pick<CartItem, "stock">): number {
   return Math.min(stock ?? MAX_QUANTITY, MAX_QUANTITY);

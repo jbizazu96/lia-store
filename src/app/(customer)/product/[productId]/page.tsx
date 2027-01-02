@@ -67,9 +67,9 @@ import {
   type CartItemChoice,
 } from "@/types/optionGroup";
 
-const DistanceWarningModal = dynamic(
-  () => import("@/components/customer/home/DistanceWarningModal")
-    .then((module) => module.DistanceWarningModal),
+const FarStoreDialog = dynamic(
+  () => import("@/components/customer/store/FarStoreDialog")
+    .then((module) => module.FarStoreDialog),
   {ssr: false},
 );
 
@@ -831,20 +831,15 @@ export default function ProductPage({ params }: ProductPageProps) {
         </div>
       </div>
       {showPurchaseWarning && store && (
-        <DistanceWarningModal
-          storeId={store.id}
-          storeCity={store.city}
+        <FarStoreDialog
+          store={store}
           distance={purchaseDistance}
-          zoneAccessAllowed={applicablePricing?.decision?.allowed ?? false}
-          pickupAvailable={effectiveStorePickupEnabled && isPickupLocationAllowed(applicablePricing?.policy, applicablePricing?.pickupDecision?.allowed === true, purchaseDistanceKnown ? purchaseDistance : null)}
-          storePickupEnabled={effectiveStorePickupEnabled}
-          onClose={() => setShowPurchaseWarning(false)}
-          onContinue={() => {
-            if (effectiveStorePickupEnabled && isPickupLocationAllowed(applicablePricing?.policy, applicablePricing?.pickupDecision?.allowed === true, purchaseDistanceKnown ? purchaseDistance : null)) {
-              setFulfillmentType("pickup");
-            }
+          mayPickUp={effectiveStorePickupEnabled && isPickupLocationAllowed(applicablePricing?.policy, applicablePricing?.pickupDecision?.allowed === true, purchaseDistanceKnown ? purchaseDistance : null)}
+          onPickUp={() => {
+            setFulfillmentType("pickup");
             setShowPurchaseWarning(false);
           }}
+          onClose={() => setShowPurchaseWarning(false)}
         />
       )}
     </main>

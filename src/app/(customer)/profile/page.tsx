@@ -31,9 +31,9 @@ import {
   type NotificationDeviceStatus,
   type NotificationPermissionState,
 } from "@/services/notification/firebaseMessaging";
+import {useCustomerAddress} from "@/context/CustomerAddressContext";
 
 const EditProfileModal = dynamic(() => import("@/components/customer/profile/EditProfileModal").then((m) => m.EditProfileModal), {ssr: false});
-const AddressesModal = dynamic(() => import("@/components/customer/profile/AddressesModal").then((m) => m.AddressesModal), {ssr: false});
 const LanguageModal = dynamic(() => import("@/components/customer/profile/LanguageModal").then((m) => m.LanguageModal), {ssr: false});
 const SecurityModal = dynamic(() => import("@/components/customer/profile/SecurityModal").then((m) => m.SecurityModal), {ssr: false});
 const LogoutModal = dynamic(() => import("@/components/customer/profile/LogoutModal").then((m) => m.LogoutModal), {ssr: false});
@@ -53,7 +53,7 @@ export default function ProfilePage() {
     Modal states.
   */
   const [showEditProfile, setShowEditProfile] = useState(false);
-  const [showAddresses, setShowAddresses] = useState(false);
+  const {change: changeAddress} = useCustomerAddress();
   const [showLanguage, setShowLanguage] = useState(false);
   const [showSecurity, setShowSecurity] = useState(false);
   const [showLogout, setShowLogout] = useState(false);
@@ -182,7 +182,7 @@ export default function ProfilePage() {
       icon: MapPin,
       label: "Addresses",
       description: "Manage your delivery addresses",
-      onClick: () => setShowAddresses(true),
+      onClick: changeAddress,
     },
     {
       icon: Globe,
@@ -278,7 +278,7 @@ export default function ProfilePage() {
         <div className="space-y-6 px-4 pb-8">
           <button
             type="button"
-            onClick={() => setShowAddresses(true)}
+            onClick={changeAddress}
             className="flex w-full items-center gap-3 rounded-2xl border border-orange-100 bg-gradient-to-r from-white/85 to-orange-50/70 p-4 text-left shadow-sm transition hover:border-orange-200"
           >
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-100 text-orange-600">
@@ -397,14 +397,6 @@ export default function ProfilePage() {
             userData={profileData}
             onClose={() => setShowEditProfile(false)}
             onUpdate={setUserData}
-          />
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {showAddresses && (
-          <AddressesModal
-            onClose={() => setShowAddresses(false)}
           />
         )}
       </AnimatePresence>

@@ -69,7 +69,7 @@ import {
 
 
 import {
-  getStoreStatus,
+  getOrderStatus,
 } from "@/services/store/storeSchedule";
 
 import {
@@ -487,10 +487,7 @@ export default function CheckoutPage() {
 
   const storeStatus =
     store
-      ? getStoreStatus(
-          store.schedule,
-          store.isOpen
-        )
+      ? getOrderStatus(store)
       : null;
 
   const isStoreClosed =

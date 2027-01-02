@@ -1,7 +1,7 @@
 "use client";
 
 import {useEffect} from "react";
-import {ShoppingBag, Truck} from "lucide-react";
+import {FulfillmentSwitch} from "@/components/customer/cart/CartCard";
 import {
   useApplicableMarketplacePricing,
   useMarketplacePricingPolicy,
@@ -17,6 +17,8 @@ interface CustomerFulfillmentSelectorProps {
   distanceMiles: number | null;
   deliveryAvailable: boolean;
   compact?: boolean;
+  /* Only the switch; the page itself says what the choice means. */
+  plain?: boolean;
 }
 
 export function CustomerFulfillmentSelector({
@@ -27,6 +29,7 @@ export function CustomerFulfillmentSelector({
   distanceMiles,
   deliveryAvailable,
   compact = false,
+  plain = false,
 }: CustomerFulfillmentSelectorProps) {
   const policy = useMarketplacePricingPolicy();
   const applicablePricing = useApplicableMarketplacePricing(storeId);
@@ -62,31 +65,13 @@ export function CustomerFulfillmentSelector({
   if (!pickupAvailable) return null;
 
   return (
-    <section className={compact ? "my-3" : "mx-auto mt-4 max-w-2xl px-4"} aria-label="Fulfillment method">
-      <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
-        <button
-          type="button"
-          aria-pressed={fulfillmentType === "delivery"}
-          onClick={() => onChange("delivery")}
-          disabled={!deliveryAvailable}
-          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${fulfillmentType === "delivery" ? "bg-white text-orange-700 shadow-sm" : "text-slate-500"}`}
-        >
-          <Truck className="h-4 w-4" /> Delivery
-        </button>
-        <button
-          type="button"
-          aria-pressed={fulfillmentType === "pickup"}
-          onClick={() => onChange("pickup")}
-          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-bold transition ${fulfillmentType === "pickup" ? "bg-white text-orange-700 shadow-sm" : "text-slate-500"}`}
-        >
-          <ShoppingBag className="h-4 w-4" /> Pickup
-        </button>
-      </div>
-      {fulfillmentType === "pickup" && (
+    <section className={plain ? "" : compact ? "my-3" : "mx-auto mt-4 max-w-2xl px-4"} aria-label="Fulfillment method">
+      <FulfillmentSwitch chosen={fulfillmentType} onChoose={onChange} mayDeliver={deliveryAvailable} mayPickUp />
+      {!plain && fulfillmentType === "pickup" && (
         <p className="mt-2 text-center text-xs font-medium text-slate-500">
           {deliveryAvailable
-            ? `Pickup has no delivery fee. Outside your approved zones, it is available up to ${policy?.pickupMaximumDistanceMiles ?? 0} driving miles.`
-            : "This store is outside your delivery access. Only customer pickup is available for this order."}
+            ? `You pick it up at the store, without a delivery fee.`
+            : "This store can't deliver to your address. You can pick the order up."}
         </p>
       )}
     </section>

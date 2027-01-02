@@ -103,6 +103,8 @@ export interface StoreOnboardingDraft {
   email: string;
   phone: string;
   description: string;
+  /* Missing until the newest Functions are published. */
+  websiteUrl?: string;
   address: string;
   city: string;
   state: string;

@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from "react";
+import {useBackOnline} from "@/hooks/useOnline";
 
 /*
  * Loads something when a screen opens or `key` changes, and drops answers
@@ -32,5 +33,6 @@ export function useLoad<T>(key: string, load: () => Promise<T>) {
   }, [reload]);
 
   const current = state.key === key ? state : {key};
+  useBackOnline(() => { if (current.failed) void reload(); });
   return {data: current.data, failed: Boolean(current.failed), reload};
 }

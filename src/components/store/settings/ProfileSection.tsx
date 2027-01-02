@@ -34,6 +34,9 @@ export function ProfileSection({store, onChange, errors}: EditableSectionProps) 
             {(control) => <input {...control} type="tel" autoComplete="tel" maxLength={30} value={store.phone} onChange={(event) => onChange({phone: formatPhoneNumber(event.target.value)})} placeholder="(123) 456 - 7890" className={inputClass} />}
           </FormField>
         </div>
+        <FormField id="store-website" label="Website (optional)" hint="Customers can open it from your page." error={errors.websiteUrl}>
+          {(control) => <input {...control} type="text" inputMode="url" autoComplete="url" autoCapitalize="none" maxLength={200} value={store.websiteUrl ?? ""} onChange={(event) => onChange({websiteUrl: event.target.value})} placeholder="www.example.com" className={inputClass} />}
+        </FormField>
       </FormCard>
 
       <FormCard title="Address" description="Used for delivery distances and pickup. LIA checks it when you save.">

@@ -15,7 +15,7 @@ import type {Store} from "@shared/types/store";
 import {normalizeSearchTerm} from "@shared/utils/searchTerm";
 import {homeCategories, nextMoment, notEnded, outsideDates, promotionRows, salesNear, salesPlace, storeHighlights, storePicks, storePictures} from "@/utils/home";
 import {linkTarget} from "@/utils/links";
-import {menuSections} from "@/utils/restaurant";
+import {restaurantMenu} from "@shared/store/restaurantMenu";
 import {suggestionRows} from "@/utils/suggestions";
 import {sortStores, splitStores, stockNote, storeHours, storeTypeLabel} from "@/utils/stores";
 
@@ -179,16 +179,19 @@ describe("Home", () => {
     expect(storePictures(store, [])).toEqual(["banner.webp"]);
   });
 
-  it("says what is ordered most only when it has every dish", () => {
-    const dishes = [product("rice", {soldCount: 2}), product("soup", {soldCount: 9}), product("salad", {featured: true})];
-    const menu = (productCount: number) =>
-      menuSections([{...category("meals", dishes), productCount}, {...category("new", []), productCount: 1}]);
-    expect(menu(3).map(({title}) => title)).toEqual(["Featured", "meals"]);
-    const [featured, ordered, meals] = menuSections([{...category("meals", dishes), productCount: 3}]);
-    expect(featured.products.map(({id}) => id)).toEqual(["salad"]);
-    expect(ordered.products.map(({id}) => id)).toEqual(["soup", "rice"]);
-    expect(meals.more).toBeUndefined();
-    expect(menu(12).at(-1)?.more).toEqual({categoryId: "meals", count: 12});
+  it("gives a restaurant a menu instead of categories", () => {
+    const dishes = [
+      product("rice", {soldCount: 2}), product("soup", {soldCount: 9, hasChoices: true}),
+      product("salad", {featured: true}), product("fish", {soldCount: 20, stock: 0}),
+    ];
+    const parts = restaurantMenu(dishes).map(({title, dishes: some}) => [title, some.map(({id}) => id).join()]);
+    expect(parts).toEqual([["Featured", "salad"], ["Most ordered", "soup,rice"], ["Build your own", "soup"], ["All items", "rice,soup,salad,fish"]]);
+  });
+
+  it("leaves out a part that is the whole menu", () => {
+    const dishes = [product("rice", {soldCount: 2, hasChoices: true}), product("soup", {soldCount: 9, hasChoices: true})];
+    expect(restaurantMenu(dishes).map(({title}) => title)).toEqual(["All items"]);
+    expect(restaurantMenu([])).toEqual([]);
   });
 
   it("keeps a store's kind and cuisine from the database", () => {
@@ -206,7 +209,7 @@ describe("Home", () => {
     const day = new Date().toLocaleDateString("en-US", {weekday: "long"});
     const hours = (open: string, close: string, isClosed = false) =>
       storeHours({isOpen: true, schedule: [{day, open, close, isClosed}]});
-    expect(hours("00:00", "23:59")).toBe("Open until 11:59 PM");
+    expect(hours("00:00", "23:59")).toBe("Open until 11:29 PM");
     expect(hours("00:00", "23:59", true)).toBe("Closed today");
     expect(storeHours({isOpen: false})).toBe("Closed");
   });

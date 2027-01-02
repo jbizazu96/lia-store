@@ -48,6 +48,7 @@ export function StoreStep({kind, store, schedule, contactPrefilled, errors, phot
           <FormField id="email" label="Email" error={errors.email}>{(control) => <input {...control} type="email" autoComplete="email" value={store.email} onChange={(event) => onStore({email: event.target.value})} className={inputClass} />}</FormField>
           <FormField id="phone" label="Phone number" error={errors.phone}>{(control) => <input {...control} type="tel" autoComplete="tel-national" value={store.phone} onChange={(event) => onStore({phone: formatPhoneNumber(event.target.value)})} className={inputClass} />}</FormField>
         </div>
+        <FormField id="websiteUrl" label="Website (optional)" hint={`If your ${noun} has its own. Customers can open it from your page.`} error={errors.websiteUrl}>{(control) => <input {...control} type="text" inputMode="url" autoComplete="url" autoCapitalize="none" maxLength={200} placeholder="www.example.com" value={store.websiteUrl} onChange={(event) => onStore({websiteUrl: event.target.value})} className={inputClass} />}</FormField>
         <OnboardingAddressFields label="Street address" value={store} errors={errors} onChange={onStore} />
       </FormCard>
 

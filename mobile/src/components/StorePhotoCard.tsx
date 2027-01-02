@@ -1,7 +1,7 @@
 import {resolveStoreKind} from "@shared/config/storeKinds";
 import {formatDistance} from "@shared/delivery/distance";
 import type {StoreDelivery} from "@shared/delivery/storeDelivery";
-import {getStoreStatus} from "@shared/store/storeSchedule";
+import {getOrderStatus} from "@shared/store/orderHours";
 import type {Store} from "@shared/types/store";
 import {formatMoney} from "@shared/utils/formatMoney";
 import {Image} from "expo-image";
@@ -23,7 +23,7 @@ export const StorePhotoCard = memo(function StorePhotoCard({store, delivery}: {
   delivery?: StoreDelivery;
 }) {
   const router = useRouter();
-  const {isOpen} = getStoreStatus(store.schedule, store.isOpen);
+  const {isOpen} = getOrderStatus(store);
   const open = () => router.push({pathname: "/store/[storeId]", params: {storeId: store.id}});
   return (
     <View style={styles.card}>

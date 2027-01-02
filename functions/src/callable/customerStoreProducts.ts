@@ -96,6 +96,7 @@ function publicProduct(
     promotion: data.promotion ?? null,
     /* Restaurant items open the item page so customers can pick options. */
     storeKind: resolveStoreKind(storeKind ?? data.storeKind),
+    hasChoices: Array.isArray(data.optionGroups) && data.optionGroups.length > 0,
     createdAt: timestamp(data.createdAt),
     updatedAt: timestamp(data.updatedAt),
   };

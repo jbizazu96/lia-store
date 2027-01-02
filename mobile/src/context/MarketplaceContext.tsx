@@ -1,7 +1,8 @@
 import type {StoreDelivery} from "@shared/delivery/storeDelivery";
 import type {Store} from "@shared/types/store";
-import {createContext, use, useEffect, useMemo, useState, type ReactNode} from "react";
+import {createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode} from "react";
 import {useAuth} from "@/context/AuthContext";
+import {useBackOnline} from "@/hooks/useOnline";
 import {forgetHomeContent} from "@/services/catalog";
 import {listenToCheckout} from "@/services/checkout";
 import {forgetPrices, getStoreDeliveries} from "@/services/delivery";
@@ -34,6 +35,7 @@ export function MarketplaceProvider({children}: {children: ReactNode}) {
   const [attempt, setAttempt] = useState(0);
   const [watched, setWatched] = useState("");
   const [ordersPlaced, setOrdersPlaced] = useState(0);
+  const [priceAttempt, setPriceAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{owner: string; deliveries: Map<string, StoreDelivery>}>();
 
   useEffect(() => listenToStores(
@@ -59,7 +61,7 @@ export function MarketplaceProvider({children}: {children: ReactNode}) {
       .then((deliveries) => { if (current) setLoaded({owner, deliveries}); })
       .catch((error) => console.warn("Unable to load delivery prices", error));
     return () => { current = false; };
-  }, [uid, address, owner, stores, ordersPlaced]);
+  }, [uid, address, owner, stores, ordersPlaced, priceAttempt]);
 
   /* Here and not on the "Order placed" page, which the customer can leave early. */
   useEffect(() => {
@@ -77,17 +79,23 @@ export function MarketplaceProvider({children}: {children: ReactNode}) {
     );
   }, [uid, watched]);
 
+  const retry = useCallback(() => {
+    setFailed(false);
+    setAttempt((number) => number + 1);
+  }, []);
+  useBackOnline(() => {
+    if (failed) retry();
+    if (owner && loaded?.owner !== owner) setPriceAttempt((number) => number + 1);
+  });
+
   const value = useMemo<Marketplace>(() => ({
     stores,
     failed,
-    retry: () => {
-      setFailed(false);
-      setAttempt((number) => number + 1);
-    },
+    retry,
     watchOrder: setWatched,
     ordersPlaced,
     deliveries: owner && loaded?.owner === owner ? loaded.deliveries : NO_DELIVERIES,
-  }), [stores, failed, owner, loaded, ordersPlaced]);
+  }), [stores, failed, retry, owner, loaded, ordersPlaced]);
 
   return <MarketplaceContext value={value}>{children}</MarketplaceContext>;
 }

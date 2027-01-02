@@ -42,9 +42,7 @@ import {
 import {
   BottomBar,
 } from "@/components/customer/store/BottomBar";
-import {
-  DistanceWarningModal,
-} from "@/components/customer/store/DistanceWarningModal";
+import {FarStoreDialog} from "@/components/customer/store/FarStoreDialog";
 import {
   ProductCard,
 } from "@/components/customer/store/ProductCard";
@@ -444,19 +442,15 @@ export default function StoreSearchPage({
 
       <AnimatePresence>
         {showDistanceWarning && (
-          <DistanceWarningModal
+          <FarStoreDialog
             store={store}
             distance={distanceValue}
-            onClose={() => {
-              closeDistanceWarning();
-              router.push("/home");
-            }}
-            onContinue={() => {
-              if (store.pickupEnabled && pickupLocationAllowed && isOutsideDeliveryRadius) {
-                setFulfillmentType("pickup");
-              }
+            mayPickUp={Boolean(store.pickupEnabled) && pickupLocationAllowed}
+            onPickUp={() => {
+              setFulfillmentType("pickup");
               closeDistanceWarning();
             }}
+            onClose={closeDistanceWarning}
           />
         )}
       </AnimatePresence>

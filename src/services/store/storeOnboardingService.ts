@@ -122,6 +122,7 @@ export const storeOnboardingService = {
       email: string;
       phone: string;
       description: string;
+      websiteUrl: string;
       address: string;
       city: string;
       state: string;

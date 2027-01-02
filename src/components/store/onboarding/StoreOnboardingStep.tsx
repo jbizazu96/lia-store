@@ -58,7 +58,7 @@ function StoreOnboardingStepContent({step}: {step: StoreOnboardingStep}) {
 
   const [owner, setOwner] = useState<OwnerForm>({firstName: "", lastName: "", email: "", phone: "", address: "", city: "", state: "", zip: ""});
   const [business, setBusiness] = useState<BusinessForm>({businessType: "", registeredName: "", ein: "", businessStructure: ""});
-  const [store, setStore] = useState<StoreForm>({name: "", email: "", phone: "", description: "", address: "", city: "", state: "", zip: "", cuisineType: "", defaultPrepTimeMinutes: ""});
+  const [store, setStore] = useState<StoreForm>({name: "", email: "", phone: "", description: "", websiteUrl: "", address: "", city: "", state: "", zip: "", cuisineType: "", defaultPrepTimeMinutes: ""});
   const [schedule, setSchedule] = useState<StoreScheduleDay[]>(DEFAULT_STORE_SCHEDULE);
   const [contactPrefilled, setContactPrefilled] = useState(false);
   const [agreed, setAgreed] = useState(false);
@@ -88,6 +88,7 @@ function StoreOnboardingStepContent({step}: {step: StoreOnboardingStep}) {
       email: draft.email || (prefillContact ? email : ""),
       phone: draft.phone || (prefillContact ? phone : ""),
       description: draft.description,
+      websiteUrl: draft.websiteUrl ?? "",
       address: draft.address,
       city: draft.city,
       state: draft.state,

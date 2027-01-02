@@ -1,6 +1,6 @@
 import type {StoreDelivery} from "@shared/delivery/storeDelivery";
 import {getProductImageUrl} from "@shared/product/productImageSelector";
-import {getStoreStatus} from "@shared/store/storeSchedule";
+import {getOrderStatus} from "@shared/store/orderHours";
 import type {Product} from "@shared/types/product";
 import {formatProductName} from "@shared/utils/productDisplay";
 import {Image} from "expo-image";
@@ -20,7 +20,7 @@ export const SaleCard = memo(function SaleCard({sale: {store, offer, products}, 
   width: number;
 }) {
   const router = useRouter();
-  const {isOpen} = getStoreStatus(store.schedule, store.isOpen);
+  const {isOpen} = getOrderStatus(store);
   const time = isOpen ? delivery?.estimatedTime : "Closed";
   /* One large product with two small ones beside it, or one or two large ones. */
   const [large, small] = products.length === 3 ? [products.slice(0, 1), products.slice(1)] : [products, []];

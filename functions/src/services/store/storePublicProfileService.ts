@@ -16,6 +16,8 @@ import {
 import {
   createCatalogSearchTokens,
 } from "../catalog/catalogSearchTokens";
+import {getOrderDeliveryPolicy} from "../../admin/orderDeliveryPolicy";
+import {readWebsite} from "../../common/website";
 import {
   normalizePrepTimeMinutes,
   optionLabel,
@@ -59,6 +61,7 @@ export interface StorePublicProfileSource {
   isActive?: unknown;
   isOpen?: unknown;
   schedule?: unknown;
+  websiteUrl?: unknown;
 }
 
 function publicText(
@@ -112,6 +115,8 @@ export async function syncStorePublicProfile(
   const kindConfig = STORE_KIND_CONFIG[storeKind];
   const cuisineType = kindConfig.cuisineTypes.length > 0 ? publicText(store.cuisineType) : "";
   const cuisineLabel = cuisineType ? optionLabel(kindConfig.cuisineTypes, cuisineType) : "";
+
+  const {orderHours} = await getOrderDeliveryPolicy();
 
   await profileReference.set(
     {
@@ -170,6 +175,9 @@ export async function syncStorePublicProfile(
       schedule: Array.isArray(store.schedule)
         ? store.schedule
         : [],
+      /* A copy of the setting, so that every page knows LIA's hours without asking. */
+      orderHours,
+      websiteUrl: readWebsite(store.websiteUrl) ?? "",
       updatedAt: FieldValue.serverTimestamp(),
     },
     {

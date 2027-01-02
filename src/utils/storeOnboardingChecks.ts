@@ -1,3 +1,4 @@
+import {readWebsite} from "@/utils/website";
 import {MAX_PREP_TIME_MINUTES, MIN_PREP_TIME_MINUTES, normalizePrepTimeMinutes, type StoreKindConfig} from "@/config/storeKinds";
 import {getStoreScheduleValidationError} from "@/services/store/storeScheduleValidation";
 import type {StoreScheduleDay} from "@/types/store";
@@ -35,6 +36,7 @@ export interface StoreForm extends OnboardingAddress {
   email: string;
   phone: string;
   description: string;
+  websiteUrl: string;
   cuisineType: string;
   defaultPrepTimeMinutes: string;
 }
@@ -83,6 +85,7 @@ export function storeStepErrors(
     name: !store.name.trim() && `Enter your ${noun}’s name.`,
     description: !store.description.trim() && `Write a short description of your ${noun}.`,
     ...contactChecks(store),
+    websiteUrl: readWebsite(store.websiteUrl) === null && "Enter a full address, like www.example.com, or leave it empty.",
     cuisineType: kind.usesPrepTime && !store.cuisineType && "Choose a type of food.",
     defaultPrepTimeMinutes: kind.usesPrepTime && normalizePrepTimeMinutes(store.defaultPrepTimeMinutes) === null &&
       `Enter a whole number from ${MIN_PREP_TIME_MINUTES} to ${MAX_PREP_TIME_MINUTES}.`,

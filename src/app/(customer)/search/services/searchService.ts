@@ -27,7 +27,7 @@ import {
   calculateDeliveryFee,
 } from "@/services/delivery/deliveryPricing";
 import {
-  getStoreStatus,
+  getOrderStatus,
   type ScheduleDay,
 } from "@/services/store/storeSchedule";
 import {marketplacePricingClientService} from "@/services/pricing/marketplacePricingClientService";
@@ -111,10 +111,7 @@ function storeData(
 ): StoreData {
   const latitude = number(data.latitude);
   const longitude = number(data.longitude);
-  const isOpen = getStoreStatus(
-    schedule(data.schedule),
-    data.isOpen === true
-  ).isOpen;
+  const isOpen = getOrderStatus({schedule: schedule(data.schedule), isOpen: data.isOpen === true}).isOpen;
 
   return {
     id,

@@ -26,7 +26,7 @@ import {
 } from "@/services/store/storeService";
 
 import {
-  getStoreStatus,
+  getOrderStatus,
 } from "@/services/store/storeSchedule";
 
 /*
@@ -116,10 +116,7 @@ export function useCartStoreStatus({
         setStore(loadedStore);
 
         const status =
-          getStoreStatus(
-            loadedStore.schedule,
-            loadedStore.isOpen
-          );
+          getOrderStatus(loadedStore);
 
         setIsOpen(
           status.isOpen

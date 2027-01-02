@@ -12,7 +12,7 @@ Read this first, and update it in the same commit as the work it describes. Keep
 | Website | Stores, drivers, admins, public pages | `src/` (Next.js, on Vercel) | Live |
 | Shared code | Website and mobile app | `shared/` (plain TypeScript) | In use |
 | Backend | Every app | `functions/` (Firebase) | Live |
-| Customer site | Customers in a browser: stores, products and ordering | `src/app/(customer)`, `src/app/checkout`, at customer.liamarketplace.com | Works with the old design; redesign is step 10 |
+| Customer site | Customers in a browser: stores, products and ordering | `src/app/(customer)`, `src/app/checkout`, at customer.liamarketplace.com | Being redesigned, step 10 |
 | Marketing site | Everyone | `src/app/page.tsx` and the legal pages, at www.liamarketplace.com | Presents LIA; no shopping |
 
 LIA is still in development and has no real users yet.
@@ -35,7 +35,7 @@ LIA is still in development and has no real users yet.
 - [ ] **7. Profile and notifications:** favorites, preferences, account deletion, push links, App Check, crash reports
 - [x] **8. Remove the old customer app:** Capacitor, `ios/` and `android/` (2026-12-29). Website ordering stays
 - [ ] **9. Release:** TestFlight, Google Play testing, device checklists in `docs/`, stores
-- [ ] **10. Redesign the customer website:** stores with their products in a wide layout for computers, LIA orange with the road. Its own address and looking around without an account are done (2026-12-31). After an order, a QR code to get the app on a computer and a "Get the app" button on a phone, only once the app is in both stores
+- [ ] **10. Redesign the customer website:** see "Customer website redesign". After an order, a QR code to get the app on a computer and a "Get the app" button on a phone, only once the app is in both stores
 
 **Step 1 so far (2026-12-28):** the app, live store list, email sign-in, push and a test payment screen are written in `mobile/`. Not yet proven on real phones. The server changes for visible push and saved cards are written; `prepareCheckoutPayment` was published 2026-12-28, the rest is not: `sendTestNotification`, and every function that sends a push.
 
@@ -81,9 +81,9 @@ LIA is still in development and has no real users yet.
 - A grocery store's page (`GroceryStore`) has the store's banner up to the top of the phone and a search floating below, with the cart and its count beside it (`StoreSearchBar`). Every product card shows the price first and has the white "+", which opens a stepper and folds into a dark "2 ×" (`AddButton`).
 - A grocery store has the same delivery or pickup choice as a restaurant, but smaller (`StoreOrderType` with `small`, the owner's choice).
 - What a grocery store has on sale is the first category icon, which opens `/store/[storeId]/sale`, never a row of its own: the same product would show twice with its count, and the cart looks wrong (the owner's choice). When the icons scroll away, a line of categories (`SectionTabs`) takes their place under the store's name; tapping one shows only that category on the same page (`StoreFilter`), and "All" shows everything again (the owner's choice). The icons still open pages.
-- A restaurant's page (`RestaurantStore`) has a taller banner, search on top, delivery or pickup with their times (`StoreOrderType`, saved in the cart), and tabs that follow the menu (`SectionTabs`). What is on sale has no part of its own: a button opens `/store/[storeId]/sale`, and the first tab shows only those dishes on the same page. Its parts come from `menuSections`: "Most ordered" appears only when we have every dish and real sales. Dishes use `DishCard`, with the photo filling the square. Lists don't say which dishes have choices, so the "+" on a dish reads the dish first and opens its page if it has some.
+- A restaurant's page (`RestaurantStore`) has a taller banner, search on top, delivery or pickup with what each one means under it (`OrderTypeInfo`: address, fee and time, or the map and when it is ready), and tabs (`SectionTabs`) for the parts of its menu, then Reviews. It shows no categories (the owner's choice, 2027-01-01). The parts come from `shared/store/restaurantMenu.ts`, for the website too: featured, most ordered (real sales only), build your own (dishes with `hasChoices`) and all items. Later, restaurants make their own parts when they add dishes. Dishes use `DishCard`, with the photo filling the square. Its first tab shows only what is on sale.
 - Every store banner has "Pricing & fees" (`PricingFees`), like the website's. Its numbers come from the same prices as checkout (`useFulfillment`), never written in the page.
-- Store info starts with a map card (`StoreMap`, on the shared `StreetMap`, 2026-12-28): MapLibre with OpenFreeMap's streets, which need no key and allow business use. The credit on the map is required. It is a native package, so apps built before it need a rebuild. The website's store map asks Google for a picture, but its key's API restrictions don't include the Maps Static API, so the stand-in picture shows.
+- Store info also shows LIA's and the store's hours (a switch, `Segments`), and the store's own website. It starts with a map card (`StoreMap`, on the shared `StreetMap`, 2026-12-28): MapLibre with OpenFreeMap's streets, which need no key and allow business use. The credit on the map is required. It is a native package, so apps built before it need a rebuild. The website's store map asks Google for a picture, but its key's API restrictions don't include the Maps Static API, so the stand-in picture shows.
 - The delivery address page has the same map on top (`AddressMap`), which follows the address being typed. The phone's own address search finds the place, through a small native module, `mobile/modules/address-lookup`: no key and no location permission (`expo-location` asks for permission on Android). It is only for showing; the server still finds the address again when it is saved. Changing the module needs a rebuild.
 - Order details start with the map too (`OrderMap`), above the status, and checkout has it above the address: both pins joined by LIA's road for a delivery, the store with Directions for a pickup, nothing when cancelled. The road is a drawing, not the driver's way. The places come from the order itself; `utils/mapView.ts` works out the view.
 - The cart shows the store with its items, how far free delivery is, and the price line by line (`CartSummary`). A `SummaryRow` with `info` opens an explanation (`InfoSheet`, also used by Pricing & fees). Explain fees in plain words, without LIA's percentages. The Checkout button shows the total before tax.
@@ -91,6 +91,9 @@ LIA is still in development and has no real users yet.
 - The address is shown and changed at checkout only, not in the cart (the owner's choice). Checkout goes: delivery or pickup, where and who with the map, time, items (`OrderItems`), tip, prices (`CartSummary` with `checkout`). "Schedule for later" opens `app/order-time.tsx`, which sends the chosen time back in checkout's `time` parameter. The bottom button first leads to what is missing (address, time) and only then pays.
 - Delivery addresses are written from what the customer typed (`functions/src/common/deliveryAddress.ts`), because Google's text drops the house number when it only finds the street, and drivers got that. The app sends `askFirst`, so `saveCustomerDefaultAddress` answers `buildingNotFound` and the customer checks the address or saves it anyway. The website doesn't ask. Published 2026-12-28 with `getCustomerProfile`, `updateCustomerProfile`, `getCustomerStartup` and `prepareCheckoutPayment`, which also brought the mobile saved-card change.
 - Orders say things in words, on white cards (the owner's choice, after rejecting orange road cards): `OrderStatus` has the status, what it means and four named steps. Lists with one answer and room for pictures use `ChoiceRows`; short ones use `Chip`. "Order again" floats like every other bottom button.
+- From the website's list (2027-01-01): the last 6 searches stay on the phone only (`services/recentSearches.ts`) and go at sign-out, so the app doesn't need `saveCustomerRecentSearch`. Search loads 20 at a time. Lists with pages use `usePages`. The product page says when its sale ends (`utils/saleEnd.ts`).
+- `NoInternet` covers the app while the phone has no connection (`services/network.ts`, with `expo-network`, a native package: older builds need a rebuild and until then never show it). What failed loads again by itself when the internet is back (`useBackOnline`).
+- `FreshnessNote`, for categories with the freshness switch on in the admin, says customers can ask for a refund. It doesn't say "guaranteed or your money back", as the website does, because the refund policy says LIA decides on each request. Use the same words on both once the owner has decided.
 - Home asks the server once per store, for the 6 nearest stores (`mobile/src/hooks/useCatalogs.ts`). With many more stores it needs one server function that answers for all of them.
 
 ## Fewer Firebase Functions
@@ -138,6 +141,35 @@ Admin pages read only what the administrator asks for, 15 rows at a time.
 - `searchedOrders` finds orders by number, customer, store or driver. Payouts and refunds are found through their orders.
 - Payment records (`paymentLedger`, `paymentTransfers`, `paymentRefunds`, `paymentSettlements`) save dates as ISO text. Comparing them with a `Timestamp` finds nothing.
 - "To review" applications still read every store or driver, because the status also depends on each document's review. They come all at once (at most 200), so the next pages read nothing.
+
+## Customer website redesign
+
+Mostly white, large pictures, plain words, and orange only for what is chosen, the main button and sale badges (the owner's choice, 2027-01-01, after rejecting an orange top). Each part is shown to the owner before the next one.
+- [x] **1. Frame, Home, store and cart** (2027-01-01)
+- [ ] **2. Checkout** on one page, with the total beside it, and **the order page** with its four stops on the road
+- [ ] **3. The other pages:** product, search, orders, notifications, support, account. They still have the old design
+
+- `CustomerShell` is the top, the left menu, the phone's floating menu and the footer. A redesigned page is added to `IN_SHELL` in `src/app/(customer)/layout.tsx` and draws none of these itself.
+- The address comes from `useCustomerAddress`; `change()` opens the form, or the sign-in page for a guest. Every page starts again when it changes.
+- Home's menu and categories are the same page with `?show=`, `?category=` or `?promotion=`. It asks for the products of only the 6 nearest stores, like the app.
+- Delivery or pickup is chosen at the top of Home (`useWayToOrder`, remembered while the tab is open). Pickup shows only stores where it is possible, also the far ones. A store starts with that choice.
+- `TopCard`, below the categories, is the one orange card on Home, with a square picture (the owner's choice), and follows the admin's top card like the app does; both pick the products with `shared/store/topCard.ts`.
+- A store that is too far looks like any other, under "Farther away", and its categories stay in the row (the owner's choice); sales, products and the top card are only of stores that can serve the customer. Opening it, or the "+" on its products on Home, shows `FarStoreDialog`, with both places on a map. The app does the same with `FarStoreSheet`, once per visit and address.
+- Pop-ups use `Dialog` (`components/customer/ui`). Maps use `StreetMap`: MapLibre with OpenFreeMap, free and without a key, and the credit must stay. It loads only when a map shows. The map doesn't follow an address while it is typed, only once it is saved.
+- "All" is always the first category, on Home and in a store, and means everything. A category that is itself named "All" (`isNamedAll`) isn't listed a second time; in its store it is the part called "Menu" or "Products".
+- A row (`Row`) cuts off what sticks out of it, so give its cards a `border`, never a `ring`.
+- A store filters in place (`?category=`, `?show=sale`) and has its cart beside the products. `CartCard` is that cart and the cart page; its rules are in `useCartCheckout`.
+- A restaurant's page is its whole menu in parts, with names that lead to them (`useMenuPlace`), and a search beside its name. `OrderWayCard` says what delivery or pickup means; on a wide screen `StoreSideInfo` stands beside it, above the menu (the owner's choice). Reviews shows only the average and the number of ratings, because customers don't write text.
+- "Hours and address" opens `StoreInfoDialog`; the old `/store/<id>/info` leads there. Pricing and fees uses plain words, without percentages.
+- What the app and the website both work out from a store's products is in `shared/store/storeCatalog.ts`.
+
+## LIA hours
+
+Customers can order from a store during its own opening hours, but LIA starts and stops a little apart from them: at first 0 minutes after opening and 30 minutes before closing (the owner's choice, 2027-01-01). It counts for delivery and pickup. The admin changes both at Settings, Order times.
+- On every customer page "Open" means "takes LIA orders": use `getOrderStatus` (`shared/store/orderHours.ts`), never `getStoreStatus`. It works in the store's time zone. The server has the same rules in `functions/src/common/orderHours.ts`; a test compares them.
+- Saving the setting copies it to every store's public profile (`orderHours`). Product search has no copy and uses 0 and 30.
+- Checkout refuses an order for now outside LIA hours, and offers scheduled times only inside them.
+- A store's own website is optional (`websiteUrl`), in its application and settings. `readWebsite` accepts only http and https.
 
 ## Store sales
 

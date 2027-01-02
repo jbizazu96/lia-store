@@ -1,5 +1,5 @@
 import type {StoreDelivery} from "@shared/delivery/storeDelivery";
-import {getStoreStatus} from "@shared/store/storeSchedule";
+import {getOrderStatus} from "@shared/store/orderHours";
 import type {Store} from "@shared/types/store";
 import {Image} from "expo-image";
 import {useRouter} from "expo-router";
@@ -18,7 +18,7 @@ export const StoreCard = memo(function StoreCard({store, delivery, width}: {
   width: number;
 }) {
   const router = useRouter();
-  const {isOpen} = getStoreStatus(store.schedule, store.isOpen);
+  const {isOpen} = getOrderStatus(store);
   return (
     <View style={{width}}>
       <Pressable

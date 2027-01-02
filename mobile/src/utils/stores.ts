@@ -1,19 +1,14 @@
-import {storeKindConfig} from "@shared/config/storeKinds";
 import type {StoreDelivery} from "@shared/delivery/storeDelivery";
-import {getStoreStatus} from "@shared/store/storeSchedule";
+import {getOrderStatus} from "@shared/store/orderHours";
 import type {Store} from "@shared/types/store";
 import {formatMoney} from "@shared/utils/formatMoney";
 import {formatDistance} from "@shared/delivery/distance";
 
-/* "West African" for a restaurant that says so, otherwise "Restaurant" or "Grocery". */
-export function storeTypeLabel({storeKind, cuisineType}: Pick<Store, "storeKind" | "cuisineType">): string {
-  const {shortLabel, cuisineTypes} = storeKindConfig(storeKind);
-  return cuisineTypes.find(({value}) => value === cuisineType && value !== "other")?.label ?? shortLabel;
-}
+export {storeTypeLabel} from "@shared/config/storeKinds";
 
 /* "Open until 10 PM", "Closed · Opens at 9 AM" or "Closed today". */
-export function storeHours({schedule, isOpen}: Pick<Store, "schedule" | "isOpen">): string {
-  const status = getStoreStatus(schedule, isOpen);
+export function storeHours(store: Pick<Store, "schedule" | "isOpen" | "orderHours" | "fulfillmentTimezone">): string {
+  const status = getOrderStatus(store);
   const short = (text: string) => text.replace(":00", "");
   if (status.isOpen) return status.closingTime ? `Open until ${short(status.closingTime)}` : "Open";
   if (!status.isScheduleSet) return "Closed";

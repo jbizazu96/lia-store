@@ -1,784 +1,267 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
-import { useRouter } from "next/navigation";
+import {useCallback, useMemo, useState, type ReactNode} from "react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
-import { motion, AnimatePresence } from "framer-motion";
-import { auth } from "@/lib/firebase";
-import { onAuthStateChanged } from "firebase/auth";
-import type { CustomerStore } from "@/types/view-models/customerStore";
-import type { Store } from "@/types/store";
-import { storeMapper } from "@/mappers/storeMapper";
-import { storeService } from "@/services/store/storeService";
-import type { StoreCatalogCursor } from "@/services/store/storeService";
-import { isStoreCustomerVisible } from "@/services/store/storeAvailability";
-import {
-  calculateDeliveryFee,
-  getDeliveryFeeDisplay,
-} from "@/services/delivery/deliveryPricing";
-import {
-  getEstimatedTime,
-  getEstimatedTimeNumber,
-} from "@/services/delivery/distance";
-import {
-  hasValidRouteCoordinates,
-} from "@/services/delivery/routing";
-import {
-  getCachedStoreDeliveryRoutes,
-} from "@/services/delivery/deliveryRoutesClientService";
-import { userService } from "@/services/user/userService";
-import {
-  customerProfileClientService,
-  type CustomerProfileAddress,
-} from "@/services/user/customerProfileClientService";
-import { TopNavigation } from "@/components/customer/home/TopNavigation";
-import { SearchBar } from "@/components/customer/home/SearchBar";
-import { PromoCarousel } from "@/components/customer/home/PromoCarousel";
-import { StoreCard } from "@/components/customer/home/StoreCard";
-import { FloatingCart } from "@/components/customer/home/FloatingCart";
-import { CustomerBottomNavigation } from "@/components/customer/navigation/CustomerBottomNavigation";
-import { useAuth } from "@/context/AuthContext";
-import { useCart } from "@/context/CartContext";
-import { CustomerPageState } from "@/components/customer/ui/CustomerPageState";
-import { CustomerPageSkeleton } from "@/components/customer/ui/CustomerPageSkeleton";
-import { useCustomerFavoriteStores } from "@/hooks/useCustomerFavoriteStores";
-import { Heart, ShoppingBag, Sparkles } from "lucide-react";
-import { MarketplaceCategoryNav } from "@/components/customer/home/MarketplaceCategoryNav";
-import {marketplacePricingClientService} from "@/services/pricing/marketplacePricingClientService";
+import {useSearchParams} from "next/navigation";
+import {AnimatePresence} from "framer-motion";
+import {ArrowLeft} from "lucide-react";
+import {CategoryPills} from "@/components/customer/home/CategoryPills";
+import {HomeWayToOrder} from "@/components/customer/home/HomeWayToOrder";
+import {HomeWelcome} from "@/components/customer/home/HomeWelcome";
+import {PromotionRow} from "@/components/customer/home/PromotionRow";
+import {SaleCard} from "@/components/customer/home/SaleCard";
+import {StoreCard} from "@/components/customer/home/StoreCard";
+import {TopCard} from "@/components/customer/home/TopCard";
+import {CustomerPageState} from "@/components/customer/ui/CustomerPageState";
+import {StoreProducts} from "@/components/customer/store/StoreProducts";
+import {Row} from "@/components/customer/ui/Row";
+import {useCustomerFavoriteStores} from "@/hooks/useCustomerFavoriteStores";
+import {useCart} from "@/context/CartContext";
+import {useHomeContent} from "@/hooks/useHomeContent";
+import {useHomeStores} from "@/hooks/useHomeStores";
+import {useStoreCart} from "@/hooks/useStoreCart";
+import {useStoreCatalogs, type CustomerStoreCatalog} from "@/hooks/useStoreCatalogs";
+import {useWayToOrder} from "@/hooks/useWayToOrder";
+import {formatDistance} from "@/services/delivery/distance";
 import {isPickupLocationAllowed} from "@/services/pricing/pickupAvailability";
-import type {MarketplacePricingPolicy} from "@/services/pricing/marketplacePricingClientService";
-import {startCustomerPerformanceTrace} from "@/services/performance/customerPerformanceService";
+import type {Product} from "@/types/product";
+import type {CustomerStore} from "@/types/view-models/customerStore";
+import {resolveStoreKind} from "../../../../shared/config/storeKinds";
+import {homeCategories, isNamedAll, mixedProducts, salesNear} from "../../../../shared/store/storeCatalog";
 
-const DistanceWarningModal = dynamic(
-  () => import("@/components/customer/home/DistanceWarningModal").then((module) => module.DistanceWarningModal),
+const FarStoreDialog = dynamic(
+  () => import("@/components/customer/store/FarStoreDialog").then((module) => module.FarStoreDialog),
   {ssr: false},
 );
-const AddressesModal = dynamic(
-  () => import("@/components/customer/profile/AddressesModal").then((module) => module.AddressesModal),
-  {ssr: false},
-);
+
+/* Home shows a row of products for only the nearest stores, so that it stays short. */
+const STORES_WITH_PRODUCTS = 3;
+const PRODUCTS_IN_ROW = 14;
+const grid = "grid gap-x-5 gap-y-8 sm:grid-cols-2 xl:grid-cols-3";
+
+/* The same page with only some of the stores. */
+const VIEWS: Record<string, {title: string; empty: string}> = {
+  groceries: {title: "Groceries", empty: "No grocery stores here yet."},
+  restaurants: {title: "Restaurants", empty: "No restaurants here yet."},
+  sale: {title: "On sale", empty: "No store near you has a sale today."},
+  saved: {title: "Saved stores", empty: "Tap the heart on a store to find it here again."},
+  promotion: {title: "Stores with this offer", empty: "These stores aren't available near you."},
+};
+
+interface StoreRowProps {
+  catalog: CustomerStoreCatalog;
+  title: string;
+  href: string;
+  products: Product[];
+  /* A store that can't deliver here says so before anything goes in the cart. */
+  far?: boolean;
+  mayPickUp?: boolean;
+}
+
+function StoreRow({catalog: {store}, title, href, products, far = false, mayPickUp = false}: StoreRowProps) {
+  const {fulfillmentType, setFulfillmentType} = useCart();
+  const [warns, setWarns] = useState(false);
+  const cart = useStoreCart(store, () => {
+    if (!far || (mayPickUp && fulfillmentType === "pickup")) return true;
+    setWarns(true);
+    return false;
+  });
+  if (products.length === 0) return null;
+  return (
+    <>
+      <Row title={title} note={far ? `${formatDistance(store.distance)} • ${mayPickUp ? "Pickup only" : "Too far to deliver to you"}` : undefined} href={href}><StoreProducts products={products} cart={cart} inRow /></Row>
+      <AnimatePresence>
+        {warns && (
+          <FarStoreDialog
+            store={store}
+            distance={store.distance}
+            mayPickUp={mayPickUp}
+            onPickUp={() => {
+              setFulfillmentType("pickup");
+              setWarns(false);
+            }}
+            onClose={() => setWarns(false)}
+          />
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
+
+function Section({title, note, children}: {title: string; note?: string; children: ReactNode}) {
+  return (
+    <section>
+      <h2 className="text-xl font-bold tracking-tight md:text-2xl">{title}</h2>
+      {note && <p className="mt-0.5 text-sm text-slate-600">{note}</p>}
+      <div className="mt-3.5">{children}</div>
+    </section>
+  );
+}
+
+function Loading() {
+  return (
+    <div role="status" aria-label="Loading stores" className={`animate-pulse ${grid}`}>
+      {Array.from({length: 6}, (_, index) => (
+        <div key={index}>
+          <div className="aspect-[5/3] rounded-2xl bg-stone-100" />
+          <div className="mt-3 h-4 w-3/5 rounded bg-stone-100" />
+          <div className="mt-2 h-3.5 w-2/5 rounded bg-stone-100" />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function CustomerHomePage() {
-  const router = useRouter();
-  const { user } = useAuth();
-  const { itemCount, totalPrice, setFulfillmentType } = useCart();
-  const [userName, setUserName] = useState("Customer");
-  const [deliveryAddress, setDeliveryAddress] =
-    useState<CustomerProfileAddress | null>(null);
-  const [userLocation, setUserLocation] = useState<{lat: number; lng: number} | null>(null);
-  const [locationReady, setLocationReady] = useState(false);
-  const [distanceError, setDistanceError] = useState<string | null>(null);
-  const [nearbyStores, setNearbyStores] = useState<CustomerStore[]>([]);
-  const [farStores, setFarStores] = useState<CustomerStore[]>([]);
-  const [storeFilter, setStoreFilter] = useState<"all" | "favorites">("all");
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [deliveryDetailsLoading, setDeliveryDetailsLoading] = useState(false);
-  const [catalogStores, setCatalogStores] = useState<Store[]>([]);
-  const [catalogReady, setCatalogReady] = useState(false);
-  const [marketplacePolicy, setMarketplacePolicy] = useState<MarketplacePricingPolicy | null>(null);
-  const [storeCursor, setStoreCursor] = useState<StoreCatalogCursor | null>(null);
-  const [hasMoreStores, setHasMoreStores] = useState(false);
-  const [loadingMoreStores, setLoadingMoreStores] = useState(false);
-  const endOfListRef = useRef<HTMLDivElement>(null);
-  const hasLoadedStoresRef = useRef(false);
+  const params = useSearchParams();
+  const [way] = useWayToOrder();
+  const pickup = way === "pickup";
+  const {ready, known, withoutAddress, near: delivering, far: tooFar, policy, problem, hasMore, loadingMore, loadMore} = useHomeStores();
+  const {storeIds: savedIds, setFavorite} = useCustomerFavoriteStores();
+  const {ready: contentReady, promotions, topCard, offTopCard} = useHomeContent();
 
-  // Distance warning modal state
-  const [selectedStore, setSelectedStore] = useState<CustomerStore | null>(null);
-  const [selectedDistance, setSelectedDistance] = useState(0);
-  const [showDistanceWarning, setShowDistanceWarning] = useState(false);
-  const [showAddresses, setShowAddresses] = useState(false);
-  const {
-    storeIds: favoriteStoreIds,
-    setFavorite,
-  } = useCustomerFavoriteStores();
+  /* For pickup, every store where it is possible, however far its deliveries go. */
+  const mayPickUp = useCallback((store: CustomerStore) =>
+    policy?.pickupEnabled === true && store.pickupEnabled === true && (!known || isPickupLocationAllowed(policy, store.pickupZoneAccessAllowed, store.distance)), [known, policy]);
+  const near = useMemo(() => pickup
+    ? [...delivering, ...tooFar].filter(mayPickUp).sort((first, second) => first.distance - second.distance)
+    : delivering, [pickup, delivering, tooFar, mayPickUp]);
+  const far = pickup ? [] : tooFar;
 
-  const favoriteStoreIdSet = useMemo(
-    () => new Set(favoriteStoreIds),
-    [favoriteStoreIds]
-  );
+  /* Until the nearest are known, their products aren't worth asking for. */
+  const settled = known || withoutAddress || Boolean(problem);
+  /* The categories are of every store, also the far ones. The rest of Home is only about the near ones. */
+  const everyCatalog = useStoreCatalogs(useMemo(() => settled ? [...new Set([...near, ...delivering, ...tooFar])] : [], [settled, near, delivering, tooFar]));
+  const catalogs = useMemo(() => everyCatalog.filter(({store}) => near.includes(store)), [everyCatalog, near]);
+  const categories = useMemo(() => homeCategories(everyCatalog), [everyCatalog]);
+  const sales = useMemo(() => salesNear(catalogs), [catalogs]);
+  const offers = new Map(salesNear(everyCatalog).map(({store, offer}) => [store.id, offer]));
 
-  const storeCategories = useMemo(
-    () => Array.from(new Set(
-      catalogStores
-        .map((store) => store.category?.trim())
-        .filter((category): category is string => Boolean(category))
-    )).sort((first, second) => first.localeCompare(second)),
-    [catalogStores]
-  );
+  const categoryId = params.get("category");
+  const category = categories.find(({id}) => id === categoryId);
+  const promotionId = params.get("promotion");
+  const view = promotionId ? "promotion" : params.get("show") ?? "";
+  const filtered = view in VIEWS;
+  const promotionStores = promotions.find(({id}) => id === promotionId)?.storeIds ?? [];
 
-  const displayedProvisionalStores = useMemo(
-    () => catalogStores
-      .filter(isStoreCustomerVisible)
-      .map((store) => storeMapper.toCustomerStore(store, {
-        distance: 0,
-        deliveryFee: 0,
-        deliveryFeeDisplay: "Calculating…",
-        estimatedPrepTime: 0,
-        estimatedDeliveryTime: "Calculating…",
-        categories: [],
-        promotions: [],
-        isFavorite: favoriteStoreIdSet.has(store.id),
-        maxDeliveryMiles: Number.MAX_SAFE_INTEGER,
-        zoneAccessAllowed: true,
-        zoneAccessType: "default_pricing",
-        pickupZoneAccessAllowed: false,
-      }))
-      .filter((store) =>
-        (storeFilter === "all" || store.isFavorite) &&
-        (selectedCategory === null || store.category === selectedCategory)
-      ),
-    [catalogStores, favoriteStoreIdSet, selectedCategory, storeFilter],
-  );
-
-  const displayedNearbyStores = useMemo(
-    () => nearbyStores
-      .map((store) => ({
-        ...store,
-        isFavorite: favoriteStoreIdSet.has(store.id),
-      }))
-      .filter((store) =>
-        (storeFilter === "all" || store.isFavorite) &&
-        (selectedCategory === null || store.category === selectedCategory)
-      ),
-    [
-      favoriteStoreIdSet,
-      nearbyStores,
-      selectedCategory,
-      storeFilter,
-    ]
-  );
-
-  const displayedFarStores = useMemo(
-    () => farStores
-      .map((store) => ({
-        ...store,
-        isFavorite: favoriteStoreIdSet.has(store.id),
-      }))
-      .filter((store) =>
-        (storeFilter === "all" || store.isFavorite) &&
-        (selectedCategory === null || store.category === selectedCategory)
-      ),
-    [
-      favoriteStoreIdSet,
-      farStores,
-      selectedCategory,
-      storeFilter,
-    ]
-  );
-
-  // Get current user
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (!user) {
-        setLocationReady(true);
-        return;
-      }
-
-      const profileTrace = startCustomerPerformanceTrace("customer_home_profile");
-      try {
-        const profile = await customerProfileClientService.getProfile();
-        setUserName(
-          profile.displayName || user.email?.split("@")[0] || "Customer"
-        );
-        setDeliveryAddress(profile.defaultAddress);
-
-        const location = await userService.getDefaultLocation(user.uid);
-
-        if (location) {
-          setUserLocation(location);
-        } else {
-          setDistanceError(
-            "Add a verified delivery address to see driving distances and available delivery."
-          );
-        }
-        profileTrace.stop({status: "success"});
-      } catch (error) {
-        console.error("Unable to load the customer delivery location:", error);
-        setDistanceError(
-          "We could not load your delivery address. Please try again."
-        );
-        profileTrace.stop({status: "error"});
-      } finally {
-        setLocationReady(true);
-      }
-    });
-
-    return () => unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    const catalogTrace = startCustomerPerformanceTrace("customer_home_catalog");
-    void storeService.getStoresPage(null, 40)
-      .then((page) => {
-        if (!active) return;
-        setCatalogStores(page.stores);
-        setStoreCursor(page.nextCursor);
-        setHasMoreStores(page.hasMore);
-        catalogTrace.stop({
-          status: "success",
-          store_count: String(page.stores.length),
-        });
-      })
-      .catch((error) => {
-        console.error("Unable to load the store catalog:", error);
-        if (active) setDistanceError("We could not load stores. Please try again.");
-        catalogTrace.stop({status: "error"});
-      })
-      .finally(() => {
-        if (active) setCatalogReady(true);
-      });
-    return () => {
-      active = false;
-      catalogTrace.stop({status: "cancelled"});
-    };
-  }, []);
-
-  const loadMoreStores = async () => {
-    if (!storeCursor || !hasMoreStores || loadingMoreStores) return;
-    try {
-      setLoadingMoreStores(true);
-      const page = await storeService.getStoresPage(storeCursor, 40);
-      setCatalogStores((current) => {
-        const known = new Set(current.map((store) => store.id));
-        return [...current, ...page.stores.filter((store) => !known.has(store.id))];
-      });
-      setStoreCursor(page.nextCursor);
-      setHasMoreStores(page.hasMore);
-    } catch (error) {
-      console.error("Unable to load more stores:", error);
-      setDistanceError("We could not load more stores. Please try again.");
-    } finally {
-      setLoadingMoreStores(false);
+  const shows = (store: CustomerStore) => {
+    switch (view) {
+      case "groceries": return resolveStoreKind(store.storeKind) === "grocery";
+      case "restaurants": return resolveStoreKind(store.storeKind) === "restaurant";
+      case "saved": return savedIds.includes(store.id);
+      case "promotion": return promotionStores.includes(store.id);
+      default: return true;
     }
   };
+  const nearShown = near.filter(shows);
+  const farShown = far.filter(shows);
 
-  // Keep customer store discovery synchronized with newly activated stores.
-  useEffect(() => {
-    let isMounted = true;
+  const info = (store: CustomerStore) => ({
+    store,
+    delivery: known ? "ready" as const : settled ? "no-address" as const : "loading" as const,
+    mayPickUp: mayPickUp(store),
+    pickup,
+  });
 
-    const updateStores = async (storesData: Store[]) => {
-      if (!locationReady || !catalogReady) {
-        return;
-      }
+  const cards = (stores: CustomerStore[]) => (
+    <div className={grid}>
+      {stores.map((store) => (
+        <StoreCard key={store.id} {...info(store)} first={store === nearShown[0]} saved={savedIds.includes(store.id)} onSave={setFavorite} offer={offers.get(store.id)} />
+      ))}
+    </div>
+  );
+  const storeCards = nearShown.length > 0 && cards(nearShown);
+  const farther = farShown.length > 0 && (
+    <Section title="Farther away" note="Too far for delivery to you. Some of them offer pickup.">
+      {cards(farShown)}
+    </Section>
+  );
 
-      if (!userLocation) {
-        setNearbyStores([]);
-        setFarStores([]);
-        setLoading(false);
-        setDeliveryDetailsLoading(false);
-        return;
-      }
-
-      const homeTrace = startCustomerPerformanceTrace("customer_home_store_discovery");
-      try {
-        setLoading(false);
-        setDeliveryDetailsLoading(true);
-        if (storesData.length > 0) {
-          setDistanceError(null);
-        }
-        const storesWithCoordinates =
-          storesData.filter((store) =>
-            isStoreCustomerVisible(store) &&
-            hasValidRouteCoordinates({
-              latitude: store.latitude,
-              longitude: store.longitude,
-            })
-          );
-
-        if (storesWithCoordinates.length === 0) {
-          if (isMounted) {
-            setNearbyStores([]);
-            setFarStores([]);
-            hasLoadedStoresRef.current = true;
-          }
-          homeTrace.stop({store_count: "0"});
-          setDeliveryDetailsLoading(false);
-          return;
-        }
-
-        const bootstrap = await marketplacePricingClientService.getHomeBootstrap(
-          storesWithCoordinates.map((store) => store.id),
-        );
-        if (!isMounted) return;
-        setMarketplacePolicy(bootstrap.policy);
-
-        const mapRoutes = (
-          sourceStores: Store[],
-          routes: Awaited<ReturnType<typeof getCachedStoreDeliveryRoutes>>,
-        ): CustomerStore[] => {
-          const routeByStoreId = new Map(
-            routes.map((route) => [route.storeId, route.distanceMiles]),
-          );
-          return sourceStores.flatMap((store) => {
-            const distance = routeByStoreId.get(store.id);
-            if (distance === undefined) return [];
-            const applicable = bootstrap.byStoreId[store.id];
-            const storePolicy = applicable?.policy ?? bootstrap.policy;
-            const isOrderZone =
-              applicable?.decision?.zoneAccessType === "customer_order_zone";
-            const pricing = calculateDeliveryFee(
-              distance,
-              0,
-              storePolicy,
-              storePolicy.peakSurchargeEnabled,
-              !isOrderZone,
-            );
-            return [storeMapper.toCustomerStore(store, {
-              distance,
-              deliveryFee: pricing.deliveryFee,
-              deliveryFeeDisplay: getDeliveryFeeDisplay(
-                distance,
-                storePolicy,
-                !isOrderZone,
-              ),
-              estimatedPrepTime: getEstimatedTimeNumber(
-                distance,
-                bootstrap.orderDeliveryPolicy,
-              ),
-              estimatedDeliveryTime: getEstimatedTime(
-                distance,
-                bootstrap.orderDeliveryPolicy,
-              ),
-              categories: [],
-              promotions: [],
-              isFavorite: false,
-              maxDeliveryMiles: storePolicy.maxRadiusMiles,
-              zoneAccessAllowed: applicable?.decision?.allowed ?? true,
-              zoneAccessType:
-                applicable?.decision?.zoneAccessType ?? "default_pricing",
-              pickupZoneAccessAllowed:
-                applicable?.pickupDecision?.allowed ?? false,
-              storePickupEnabled:
-                applicable?.storePickupEnabled ?? store.pickupEnabled === true,
-            })];
-          });
-        };
-
-        const routeStores = async (sourceStores: Store[]) =>
-          sourceStores.length === 0
-            ? []
-            : getCachedStoreDeliveryRoutes(
-                sourceStores.map((store) => ({
-                  id: store.id,
-                  latitude: store.latitude,
-                  longitude: store.longitude,
-                })),
-                {latitude: userLocation.lat, longitude: userLocation.lng},
-              );
-
-        const preferredStores: Store[] = [];
-        const exploratoryStores: Store[] = [];
-        storesWithCoordinates.forEach((store) => {
-          if (bootstrap.byStoreId[store.id]?.decision?.allowed === false) {
-            exploratoryStores.push(store);
-          } else {
-            preferredStores.push(store);
-          }
-        });
-
-        const preferredRoutes = await routeStores(preferredStores);
-        if (!isMounted) return;
-        const preferredResults = mapRoutes(preferredStores, preferredRoutes)
-          .sort((first, second) => first.distance - second.distance);
-        const preferredNearby = preferredResults.filter((store) =>
-          store.zoneAccessAllowed &&
-          (store.zoneAccessType === "customer_order_zone" ||
-            store.distance <= store.maxDeliveryMiles)
-        );
-        const preferredFar = preferredResults.filter((store) =>
-          !preferredNearby.some((nearbyStore) => nearbyStore.id === store.id)
-        );
-
-        if (preferredStores.length > 0 && preferredResults.length !== preferredStores.length) {
-          setDistanceError(
-            "Some stores could not be shown because their delivery distance could not be calculated."
-          );
-        }
-        setNearbyStores(preferredNearby);
-        setFarStores(preferredFar);
-        hasLoadedStoresRef.current = true;
-        setDeliveryDetailsLoading(false);
-        if (preferredResults.length > 0 || exploratoryStores.length === 0) {
-          setLoading(false);
-          homeTrace.stop({
-            stage: "preferred",
-            store_count: String(preferredResults.length),
-          });
-        }
-
-        // Out-of-zone stores stay discoverable, but do not delay usable stores.
-        const exploratoryRoutes = await routeStores(exploratoryStores);
-        if (!isMounted) return;
-        const exploratoryResults = mapRoutes(exploratoryStores, exploratoryRoutes);
-        const allFar = [...preferredFar, ...exploratoryResults]
-          .sort((first, second) => first.distance - second.distance);
-        setFarStores(allFar);
-        if (exploratoryStores.length > 0 && exploratoryResults.length !== exploratoryStores.length) {
-          setDistanceError(
-            "Some stores could not be shown because their delivery distance could not be calculated."
-          );
-        }
-        setLoading(false);
-        setDeliveryDetailsLoading(false);
-        homeTrace.stop({
-          stage: "complete",
-          store_count: String(preferredResults.length + exploratoryResults.length),
-        });
-      } catch (error) {
-        console.error("Error fetching stores:", error);
-        homeTrace.stop({status: "error"});
-        if (isMounted) {
-          setDistanceError("We could not load delivery availability. Please try again.");
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-          setDeliveryDetailsLoading(false);
-        }
-      }
-    };
-
-    if (!locationReady || !userLocation) {
-      void updateStores([]);
-      return () => {
-        isMounted = false;
-      };
-    }
-
-    if (!catalogReady) {
-      return () => {
-        isMounted = false;
-      };
-    }
-
-    void updateStores(catalogStores);
-
-    return () => {
-      isMounted = false;
-    };
-  }, [catalogReady, catalogStores, locationReady, userLocation]);
-
-  // Handle store click
-  const handleStoreClick = (store: CustomerStore) => {
-    const distance = store.distance;
-    const maxRadius = store.maxDeliveryMiles || marketplacePolicy?.maxRadiusMiles || 0;
-    const deliveryUnavailable =
-      !store.zoneAccessAllowed ||
-      (store.zoneAccessType !== "customer_order_zone" && distance > maxRadius);
-
-    if (deliveryUnavailable) {
-      setSelectedStore(store);
-      setSelectedDistance(distance);
-      setShowDistanceWarning(true);
-    } else {
-      router.push(`/store/${store.id}`);
-    }
-  };
-
-  // Handle continue from warning modal
-  const handleContinueToStore = () => {
-    if (selectedStore) {
-      if (
-        marketplacePolicy?.pickupEnabled === true &&
-        selectedStore.pickupEnabled === true &&
-        isPickupLocationAllowed(
-          marketplacePolicy,
-          selectedStore.pickupZoneAccessAllowed,
-          selectedDistance,
-        )
-      ) {
-        setFulfillmentType("pickup");
-      }
-      setShowDistanceWarning(false);
-      const searchParams = new URLSearchParams({
-        distance: String(selectedStore.distance),
-        deliveryFee: String(selectedStore.deliveryFee),
-        estimatedTime: String(selectedStore.estimatedPrepTime),
-        skipDistanceWarning: "1",
-      });
-
-      router.push(`/store/${selectedStore.id}?${searchParams.toString()}`);
-    }
-  };
-
-  // Navigate to cart
-  const handleCartClick = () => {
-    router.push("/cart");
-  };
-
-  const handleDeliveryAddressChange = (
-    address: CustomerProfileAddress | null
-  ) => {
-    setDeliveryAddress(address);
-
-    if (address) {
-      setUserLocation({
-        lat: address.latitude,
-        lng: address.longitude,
-      });
-      setDistanceError(null);
-      return;
-    }
-
-    setUserLocation(null);
-    setDistanceError(
-      "Add a verified delivery address to see driving distances and available delivery."
+  let content: ReactNode;
+  if (categoryId) {
+    content = category ? (
+      <>
+        <PageTitle>{category.name}</PageTitle>
+        {category.stores.map(({store, category: {products}}) => {
+          const catalog = everyCatalog.find((entry) => entry.store.id === store.id);
+          return catalog && <StoreRow key={store.id} catalog={catalog} title={store.name.trim()} href={`/store/${store.id}?category=${encodeURIComponent(category.id)}`} products={products} far={tooFar.includes(store)} mayPickUp={mayPickUp(store)} />;
+        })}
+      </>
+    ) : <Loading />;
+  } else if (view === "sale") {
+    content = (
+      <>
+        <PageTitle>{VIEWS.sale.title}</PageTitle>
+        {sales.length > 0
+          ? <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">{sales.map((sale) => <SaleCard key={sale.store.id} {...sale} />)}</div>
+          : settled && catalogs.length >= Math.min(near.length, 1) ? <Empty text={VIEWS.sale.empty} /> : <Loading />}
+      </>
     );
-  };
-
-  /* Guests, and customers without an address, see every store, without distances and fees. */
-  const withoutAddress = locationReady && !userLocation;
-  const showProvisional = deliveryDetailsLoading || withoutAddress;
-
-  if (loading || (withoutAddress && !catalogReady)) {
-    return <CustomerPageSkeleton variant="home" />;
+  } else if (filtered) {
+    content = (
+      <>
+        <PageTitle>{VIEWS[view].title}</PageTitle>
+        {storeCards}
+        {farther}
+        {!storeCards && !farther && <Empty text={VIEWS[view].empty} />}
+      </>
+    );
+  } else {
+    content = (
+      <>
+        <TopCard
+          catalogs={catalogs}
+          loading={!contentReady || !settled || (near.length > 0 && catalogs.length === 0)}
+          off={offTopCard}
+          seconds={topCard.slideSeconds}
+          most={topCard.storesShown}
+        />
+        <PromotionRow promotions={promotions} />
+        {storeCards
+          ? <Section title={pickup ? "Pick up at a store" : known ? "Stores near you" : "Stores"}>{storeCards}</Section>
+          : !farther && <Empty text={pickup ? "No store near you offers pickup. Try delivery instead." : "Try another delivery address, or come back soon."} />}
+        {sales.length > 0 && (
+          <Row title="On sale now" href="/home?show=sale">
+            {sales.map((sale) => <SaleCard key={sale.store.id} {...sale} className="w-[86%] shrink-0 snap-start sm:w-[380px]" />)}
+          </Row>
+        )}
+        {catalogs.slice(0, STORES_WITH_PRODUCTS).map((catalog) => (
+          <StoreRow key={catalog.store.id} catalog={catalog} title={`From ${catalog.store.name.trim()}`} href={`/store/${catalog.store.id}`} products={mixedProducts(catalog.categories).slice(0, PRODUCTS_IN_ROW)} />
+        ))}
+        {farther}
+        {hasMore && (
+          <button type="button" onClick={() => void loadMore()} disabled={loadingMore} className="mx-auto block h-11 rounded-full bg-stone-100 px-6 text-sm font-semibold transition hover:bg-stone-200 disabled:opacity-50">
+            {loadingMore ? "Loading…" : "Show more stores"}
+          </button>
+        )}
+      </>
+    );
   }
 
   return (
-    <main className="min-h-screen bg-white pb-28 text-[#172217]">
-      {/* Top Navigation */}
-      <TopNavigation
-        deliveryAddress={deliveryAddress?.street}
-        onDeliveryAddressClick={() => user ? setShowAddresses(true) : router.push("/login")}
-      />
-
-      <section className="mx-auto max-w-2xl px-4 pb-3 pt-4">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-orange-50 via-amber-50 to-white px-5 py-5 shadow-[0_12px_35px_rgba(249,115,22,0.08)]">
-          <div className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-orange-200/35" />
-          <div className="pointer-events-none absolute -bottom-12 right-16 h-24 w-24 rounded-full bg-amber-100/70" />
-
-          <div className="relative flex items-center gap-4">
-            <div className="min-w-0 flex-1">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-orange-700 shadow-sm">
-                <Sparkles className="h-3 w-3" />
-                {user ? "Welcome back" : "Welcome to LIA"}
-              </span>
-              <h1 className="mt-2 text-balance text-xl font-extrabold tracking-tight text-slate-950">
-                {user ? userName : "Local stores, brought to your door"}
-              </h1>
-              <p className="mt-1 text-sm font-medium text-slate-600">
-                {user ? "Your neighborhood favorites are ready." : "Look around. Sign in when you’re ready to order."}
-              </p>
-            </div>
-
-            <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-orange-500 text-white shadow-[0_10px_24px_rgba(249,115,22,0.28)]">
-              <ShoppingBag className="h-7 w-7" strokeWidth={2.1} />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <MarketplaceCategoryNav
-        categories={storeCategories}
-        selectedCategory={selectedCategory}
-        onSelect={setSelectedCategory}
-      />
-
-      <div className="sticky top-[65px] z-30 border-b border-black/[0.03] bg-white/90 px-4 py-2.5 backdrop-blur-xl">
-        <div className="mx-auto max-w-2xl">
-          <SearchBar
-            onOpen={() => router.push("/search")}
-            placeholder="What are you shopping for?"
-          />
-        </div>
-      </div>
-
-      {/* Promo Carousel */}
-      <div className="mx-auto mt-4 max-w-2xl px-4">
-        <PromoCarousel />
-      </div>
-
-      {distanceError && (
-        <div className="mx-auto mt-4 max-w-[640px] rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
-          {distanceError}
-        </div>
+    <div className="mx-auto max-w-[1320px] space-y-8 px-4 pt-5 md:space-y-10 md:px-8 md:pt-6">
+      {!categoryId && !filtered && <HomeWelcome />}
+      {!categoryId && <HomeWayToOrder className="lg:hidden" />}
+      {categories.length > 0 && !filtered && (
+        <CategoryPills chosen={categoryId} pills={categories.filter((entry) => !isNamedAll(entry)).map(({id, name, stores}) => ({
+          id, name, iconUrl: stores[0].category.iconUrl,
+          href: id === categoryId ? "/home" : `/home?category=${encodeURIComponent(id)}`,
+        }))} />
       )}
-
-      {/* Store List */}
-      <section className="mx-auto mt-7 max-w-2xl px-4">
-        <div className="mb-5 flex items-end justify-between gap-3">
-          <div>
-            <p className="mb-1 text-[11px] font-extrabold uppercase tracking-[0.15em] text-orange-600">Shop local</p>
-            <h2 className="text-2xl font-black tracking-[-0.025em] text-[#172217]">
-              {storeFilter === "favorites"
-                ? "Saved stores"
-                : selectedCategory
-                  ? `${selectedCategory.replaceAll("_", " ")} stores`
-                  : withoutAddress ? "Stores" : "Stores near you"}
-            </h2>
-            <p className="mt-1 text-sm font-medium text-slate-500">
-              {storeFilter === "favorites"
-                ? `${displayedNearbyStores.length + displayedFarStores.length} saved`
-                : `${showProvisional ? displayedProvisionalStores.length : nearbyStores.length + farStores.length} stores`}
-            </p>
-          </div>
-
-          {user && <button
-            type="button"
-            onClick={() => setStoreFilter((current) =>
-              current === "all" ? "favorites" : "all"
-            )}
-            className={
-              "inline-flex items-center gap-1.5 rounded-xl border px-3 py-2.5 text-sm font-bold shadow-sm transition " +
-              (storeFilter === "favorites"
-                ? "border-orange-300 bg-orange-50 text-orange-700"
-                : "border-black/[0.06] bg-white text-slate-700 hover:border-orange-200")
-            }
-          >
-            <Heart className={
-              "h-4 w-4 " +
-              (storeFilter === "favorites"
-                ? "fill-orange-500 text-orange-500"
-                : "text-gray-500")
-            } />
-            Favorites
-          </button>}
-        </div>
-
-        {(showProvisional ? !deliveryDetailsLoading && displayedProvisionalStores.length === 0 : displayedNearbyStores.length === 0 && displayedFarStores.length === 0) ? (
-          <CustomerPageState
-            kind="empty"
-            title={
-              storeFilter === "favorites"
-                ? "No saved stores yet"
-                : "No stores available"
-            }
-            description={
-              storeFilter === "favorites"
-                ? "Tap the heart on a store to save it here for quick access."
-                : "Try changing your delivery address or check back soon."
-            }
-            compact
-          />
-        ) : (
-          <>
-            <div className="grid gap-8">
-              <AnimatePresence initial={false} mode="popLayout">
-                {(showProvisional ? displayedProvisionalStores : displayedNearbyStores).map((store, index) => (
-                <motion.div
-                  key={store.id}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
-                >
-                  <StoreCard
-                    store={store}
-                    onClick={() => showProvisional
-                      ? router.push(`/store/${store.id}`)
-                      : handleStoreClick(store)}
-                    onFavoriteChange={setFavorite}
-                    priority={index === 0}
-                    pricingLoading={deliveryDetailsLoading}
-                    withoutAddress={withoutAddress}
-                    pickupAvailable={marketplacePolicy?.pickupEnabled === true && store.pickupEnabled === true && isPickupLocationAllowed(marketplacePolicy, store.pickupZoneAccessAllowed, store.distance)}
-                  />
-                </motion.div>
-                ))}
-              </AnimatePresence>
-            </div>
-
-            {/* Divider between nearby and far stores */}
-            {displayedFarStores.length > 0 && (
-              <div className="mt-8 mb-6">
-                <div className="flex items-center gap-3">
-                  <div className="flex-1 h-px bg-gray-200" />
-                  <div className="flex items-center gap-2 text-xs text-gray-400 whitespace-nowrap">
-                    <span className="w-1.5 h-1.5 rounded-full bg-gray-300" />
-                    <span>
-                        More stores to explore
-                      </span>
-                    <span className="w-1.5 h-1.5 rounded-full bg-gray-300" />
-                  </div>
-                  <div className="flex-1 h-px bg-gray-200" />
-                </div>
-                <p className="text-xs text-gray-400 text-center mt-1.5">
-                  Browse stores outside your current zone or delivery distance
-                </p>
-              </div>
-            )}
-
-            {/* Far Stores Section */}
-            {displayedFarStores.length > 0 && (
-              <div className="mt-2 grid gap-8">
-                {displayedFarStores.map((store, index) => (
-                  <motion.div
-                    key={store.id}
-                    animate={{ opacity: 1, y: 0 }}
-                  >
-                    <StoreCard
-                      store={store}
-                      onClick={() => handleStoreClick(store)}
-                      onFavoriteChange={setFavorite}
-                      priority={displayedNearbyStores.length === 0 && index === 0}
-                      pickupAvailable={marketplacePolicy?.pickupEnabled === true && store.pickupEnabled === true && isPickupLocationAllowed(marketplacePolicy, store.pickupZoneAccessAllowed, store.distance)}
-                    />
-                  </motion.div>
-                ))}
-              </div>
-            )}
-
-            {hasMoreStores && storeFilter === "all" && selectedCategory === null && (
-              <button
-                type="button"
-                onClick={() => void loadMoreStores()}
-                disabled={loadingMoreStores}
-                className="mx-auto mt-8 block rounded-full border border-gray-200 bg-white px-6 py-3 text-sm font-bold text-gray-800 shadow-sm transition hover:bg-gray-50 disabled:opacity-50"
-              >
-                {loadingMoreStores ? "Loading…" : "Load more stores"}
-              </button>
-            )}
-
-            {/* End of List Indicator */}
-            {!loading && !hasMoreStores && (
-              <div ref={endOfListRef} className="mt-10 text-center">
-                <div className="flex items-center gap-3 justify-center">
-                  <div className="flex-1 max-w-12 h-px bg-gray-200" />
-                  <span className="text-xs text-gray-400">— You&apos;ve reached the end —</span>
-                  <div className="flex-1 max-w-12 h-px bg-gray-200" />
-                </div>
-                <p className="text-xs text-gray-300 mt-2">
-                  🛒 No more stores to show
-                </p>
-              </div>
-            )}
-          </>
-        )}
-      </section>
-
-      {/* ✅ Floating Cart Component */}
-      <FloatingCart
-        itemCount={itemCount}
-        totalPrice={totalPrice}
-        onClick={handleCartClick}
-      />
-
-      <CustomerBottomNavigation />
-
-      {/* Distance Warning Modal */}
-      <AnimatePresence>
-        {showDistanceWarning && selectedStore && (
-          <DistanceWarningModal
-            storeId={selectedStore.id}
-            storeCity={selectedStore.city}
-            distance={selectedDistance}
-            zoneAccessAllowed={selectedStore.zoneAccessAllowed}
-            pickupAvailable={marketplacePolicy?.pickupEnabled === true && selectedStore.pickupEnabled === true && isPickupLocationAllowed(marketplacePolicy, selectedStore.pickupZoneAccessAllowed, selectedDistance)}
-            storePickupEnabled={selectedStore.pickupEnabled === true}
-            onClose={() => setShowDistanceWarning(false)}
-            onContinue={handleContinueToStore}
-          />
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {showAddresses && (
-          <AddressesModal
-            onClose={() => setShowAddresses(false)}
-            onAddressChange={handleDeliveryAddressChange}
-          />
-        )}
-      </AnimatePresence>
-    </main>
+      {problem && <p role="status" className="rounded-2xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">{problem}</p>}
+      {ready ? content : <Loading />}
+    </div>
   );
 }
+
+function PageTitle({children}: {children: string}) {
+  return (
+    <div className="flex items-center gap-3">
+      <Link href="/home" aria-label="Back to all stores" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-stone-100 transition hover:bg-stone-200"><ArrowLeft className="h-5 w-5" /></Link>
+      <h1 className="text-2xl font-bold tracking-tight md:text-[32px] md:leading-10">{children}</h1>
+    </div>
+  );
+}
+
+const Empty = ({text}: {text: string}) => <CustomerPageState kind="empty" title="Nothing here yet" description={text} action={{label: "See all stores", href: "/home"}} compact />;

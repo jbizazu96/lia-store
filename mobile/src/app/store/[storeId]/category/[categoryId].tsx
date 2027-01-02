@@ -3,6 +3,7 @@ import {useRef, type ComponentRef} from "react";
 import {ScrollView, StyleSheet, View} from "react-native";
 import {CartBar} from "@/components/CartBar";
 import {Chip} from "@/components/Chip";
+import {FreshnessNote} from "@/components/FreshnessNote";
 import {ProductGrid} from "@/components/ProductGrid";
 import {TopBar} from "@/components/TopBar";
 import {useMarketplace} from "@/context/MarketplaceContext";
@@ -17,10 +18,11 @@ export default function CategoryScreen() {
   const {storeId, categoryId, name} =
     useLocalSearchParams<{storeId: string; categoryId: string; name?: string}>();
   const store = useMarketplace().stores?.find(({id}) => id === storeId);
-  /* Only for the names to switch between; the page works without them. */
+  /* For the names to switch between and the freshness note; the page works without them. */
   const categories = useLoad(`store ${storeId}`, () => getStorePreview(storeId)).data?.categories ?? [];
   const chips = useRef<ScrollViewRef>(null);
-  const title = categories.find(({id}) => id === categoryId)?.name || name || "Products";
+  const chosen = categories.find(({id}) => id === categoryId);
+  const title = chosen?.name || name || "Products";
   return (
     <View style={styles.screen}>
       <TopBar title={title} subtitle={store?.name}/>
@@ -54,6 +56,7 @@ export default function CategoryScreen() {
         key={`${storeId}/${categoryId}`}
         storeId={storeId}
         categoryId={categoryId}
+        header={chosen?.freshnessEligible ? <FreshnessNote/> : undefined}
         emptyMessage="Nothing here right now."
       />
       <CartBar/>

@@ -1,7 +1,9 @@
 import {onAuthStateChanged, type User} from "@react-native-firebase/auth";
 import {createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from "react";
+import {useBackOnline} from "@/hooks/useOnline";
 import {auth, callFunction} from "@/lib/firebase";
 import type {SavedCart} from "@/services/cart";
+import {saveRecentSearches} from "@/services/recentSearches";
 import {isVerified, loadAccount, signOutCustomer, type CustomerProfile} from "@/services/account";
 
 /*
@@ -38,15 +40,20 @@ export function AuthProvider({children}: {children: ReactNode}) {
   const [session, setSession] = useState<Session>({...SIGNED_OUT, status: "loading"});
   const [notice, setNotice] = useState("");
   const latest = useRef(0);
+  const wasSignedIn = useRef(false);
 
   const load = useCallback(async (user: User | null) => {
     /* Ignore an answer that arrives after a newer sign-in or sign-out. */
     const request = ++latest.current;
     /* Registration signs in briefly before the email is verified. */
     if (!user || !isVerified(user)) {
+      /* The next person on this phone must not see them. */
+      if (wasSignedIn.current) saveRecentSearches([]);
+      wasSignedIn.current = false;
       setSession(SIGNED_OUT);
       return;
     }
+    wasSignedIn.current = true;
     setNotice("");
     setSession((current) => current.user?.uid === user.uid && current.status !== "failed"
       ? current
@@ -74,6 +81,8 @@ export function AuthProvider({children}: {children: ReactNode}) {
   }, []);
 
   useEffect(() => onAuthStateChanged(auth, (user) => void load(user)), [load]);
+
+  useBackOnline(() => { if (session.status === "failed") void load(auth.currentUser); });
 
   const value = useMemo<AuthState>(() => ({
     ...session,

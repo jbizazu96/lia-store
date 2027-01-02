@@ -15,6 +15,7 @@
 */
 
 import * as admin from "firebase-admin";
+import {readWebsite} from "../common/website";
 import {
   FieldValue,
   getFirestore,
@@ -295,7 +296,7 @@ function mapDraft(storeId: string | null, ownerId: string, value?: Record<string
       photoIdSubmissionVersion: typeof owner.photoIdSubmissionVersion === "number" ? owner.photoIdSubmissionVersion : 0,
     },
     name: text(data.name), email: text(data.email), phone: text(data.phone),
-    description: text(data.description), address: text(data.address), city: text(data.city), state: text(data.state), zip: text(data.zip),
+    description: text(data.description), websiteUrl: text(data.websiteUrl), address: text(data.address), city: text(data.city), state: text(data.state), zip: text(data.zip),
     formattedAddress: text(data.formattedAddress), logoUrl: text(data.logoUrl) || undefined,
     logoReview: review(data.logoReview), logoSubmissionVersion: typeof data.logoSubmissionVersion === "number" ? data.logoSubmissionVersion : 0,
     bannerUrl: text(data.bannerUrl) || undefined,
@@ -514,6 +515,8 @@ export const saveStoreOnboardingStoreInformation = onCall({ region: "us-central1
   const input = requireRecord(request.data);
   const state = normalizeState(text(input.state));
   if (!text(input.name).trim() || !text(input.email).trim() || !text(input.phone).trim() || !text(input.description).trim() || !text(input.address).trim() || !text(input.city).trim() || !state || !text(input.zip).trim()) throw new HttpsError("invalid-argument", "Complete every required store field with a valid two-letter state.");
+  const websiteUrl = readWebsite(input.websiteUrl);
+  if (websiteUrl === null) throw new HttpsError("invalid-argument", "Enter a full website address, like www.example.com, or leave it empty.");
   const store = await requireOwnedStore(request.auth.uid);
   requireApplicationEditable(store);
   const data = store.data() ?? {};
@@ -532,7 +535,7 @@ export const saveStoreOnboardingStoreInformation = onCall({ region: "us-central1
   const logoChanged = input.logoUploaded === true;
   const bannerChanged = input.bannerUploaded === true;
   await store.ref.update({
-    name: text(input.name).trim(), email: text(input.email).trim(), phone: text(input.phone).trim(), description: text(input.description).trim(),
+    name: text(input.name).trim(), email: text(input.email).trim(), phone: text(input.phone).trim(), description: text(input.description).trim(), ...(input.websiteUrl === undefined ? {} : {websiteUrl}),
     address: upper(text(input.address)), city: upper(text(input.city)), state, zip: upper(text(input.zip)), country: "US",
     latitude: location.latitude, longitude: location.longitude, placeId: location.placeId, formattedAddress: upper(location.formattedAddress),
     homeZoneId: zone?.id ?? null, homeZoneName: zone?.name ?? null, zoneAssignmentSource: "automatic",

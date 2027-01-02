@@ -573,7 +573,7 @@ export const getAdminStoreApplication = onCall(
         address: [text(owner.formattedAddress) || text(owner.address), text(owner.city), text(owner.state), text(owner.zip)].filter(Boolean).join(", "),
       },
       store: {
-        name: text(data.name), email: text(data.email), phone: text(data.phone), description: text(data.description),
+        name: text(data.name), email: text(data.email), phone: text(data.phone), description: text(data.description), websiteUrl: text(data.websiteUrl),
         address: text(data.formattedAddress) || [text(data.address), text(data.city), text(data.state), text(data.zip)].filter(Boolean).join(", "),
         businessType: text(data.businessType), registeredName: text(data.registeredName), ein: text(data.ein), businessStructure: text(data.businessStructure),
         cuisineType: text(data.cuisineType),

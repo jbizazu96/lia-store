@@ -89,6 +89,8 @@ interface UseCustomerStoreResult {
 
   products: Product[];
 
+  onSale: Product[];
+
   loading: boolean;
 
   /* The store ID whose initial request has reached a terminal result. */
@@ -186,6 +188,9 @@ export function useCustomerStore({
   const [products, setProducts] =
     useState<Product[]>([]);
 
+  /* At most 20; the rest comes in pages. */
+  const [onSale, setOnSale] = useState<Product[]>([]);
+
   const [loading, setLoading] =
     useState(true);
 
@@ -237,10 +242,10 @@ export function useCustomerStore({
         |--------------------------------------------------------------------------
         */
 
-        const [domainStore, storeCategories, customerLocation, pricingBootstrap] =
+        const [domainStore, {categories: storeCategories, onSale: saleProducts}, customerLocation, pricingBootstrap] =
           await Promise.all([
             storeService.getStore(storeId),
-            productService.getStoreProductPreview(storeId),
+            productService.getStorePreview(storeId),
             customerLocationRequest,
             marketplacePricingClientService.getHomeBootstrap([storeId]),
           ]);
@@ -438,6 +443,7 @@ export function useCustomerStore({
         setApplicablePricing(currentPricing);
         setProducts(previewProducts);
         setCategories(storeCategories);
+        setOnSale(saleProducts);
         setResolvedStoreId(storeId);
 
         /*
@@ -503,8 +509,9 @@ export function useCustomerStore({
           if (document.visibilityState !== "visible" ||
               Date.now() - lastCatalogRefreshAt < 30_000) return;
           lastCatalogRefreshAt = Date.now();
-          void productService.getStoreProductPreview(storeId, true).then((updatedCategories) => {
+          void productService.getStorePreview(storeId, true).then(({categories: updatedCategories, onSale: updatedSale}) => {
             if (!isMounted) return;
+            setOnSale(updatedSale);
             const updatedProducts = updatedCategories.flatMap((category) => category.products);
             setCategories(updatedCategories);
             setProducts(updatedProducts);
@@ -604,6 +611,7 @@ export function useCustomerStore({
     store,
     categories,
     products,
+    onSale,
     loading,
     resolvedStoreId,
     error,

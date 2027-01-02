@@ -1,4 +1,5 @@
 import {getStoreScheduleValidationError, STORE_SCHEDULE_DAYS} from "@/services/store/storeScheduleValidation";
+import {readWebsite} from "@/utils/website";
 import type {StoreWorkspaceStore} from "@/services/store/storeWorkspaceClientService";
 
 export type SavableSettingsSection = "profile" | "business" | "schedule" | "fulfillment" | "notifications";
@@ -9,7 +10,7 @@ export const SAVABLE_SECTIONS: SavableSettingsSection[] = ["profile", "business"
 
 /* What the owner can edit in each section. */
 const EDITABLE_FIELDS: Record<SavableSettingsSection, Array<keyof StoreWorkspaceStore>> = {
-  profile: ["name", "email", "phone", "description", "address", "city", "state", "zip"],
+  profile: ["name", "email", "phone", "description", "websiteUrl", "address", "city", "state", "zip"],
   business: ["businessType", "registeredName", "ein", "businessStructure"],
   schedule: ["schedule"],
   fulfillment: ["pickupEnabled", "pickupPreparationMinutes", "pickupInstructions", "scheduledPickupEnabled", "scheduledDeliveryEnabled", "scheduledOrdersPerSlot", "fulfillmentTimezone"],
@@ -48,6 +49,7 @@ export function storeSettingsErrors(section: SavableSettingsSection, store: Stor
     need("name", "Enter a name.");
     need("phone", "Enter a phone number.");
     need("description", "Write a short description.");
+    if (readWebsite(store.websiteUrl) === null) errors.websiteUrl = "Enter a full address, like www.example.com, or leave it empty.";
     need("address", "Enter the street address.");
     need("city", "Enter the city.");
     need("state", "Choose a state.");
@@ -88,7 +90,7 @@ export function scheduleToSave(schedule: ScheduleDay[]): ScheduleDay[] {
 }
 
 const FIELD_LABELS: Record<string, string> = {
-  ein: "EIN", zip: "ZIP code", schedule: "Weekly hours", fulfillmentTimezone: "Time zone",
+  ein: "EIN", websiteUrl: "Website", zip: "ZIP code", schedule: "Weekly hours", fulfillmentTimezone: "Time zone",
   registeredName: "Registered name", scheduledOrdersPerSlot: "Orders per time slot", pickupPreparationMinutes: "Preparation time",
 };
 /* Values worked out from the address, not typed by anyone. */

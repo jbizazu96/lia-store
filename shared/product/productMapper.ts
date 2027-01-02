@@ -327,6 +327,7 @@ primaryImageId:
    */
   storeKind: data.storeKind === "restaurant" ? "restaurant" : data.storeKind === "grocery" ? "grocery" : undefined,
 
+  hasChoices: data.hasChoices === true || (Array.isArray(data.optionGroups) && data.optionGroups.length > 0),
   optionGroups: mapMenuOptionGroups(data.optionGroups),
 
   /* Missing means allowed, matching how the server saves menu items. */

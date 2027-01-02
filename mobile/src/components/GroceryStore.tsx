@@ -40,10 +40,10 @@ export function GroceryStore({store, categories, onSale, empty, refreshControl}:
   const [tilesEnd, setTilesEnd] = useState(Infinity);
   const [tabs, setTabs] = useState(false);
 
-  const filters: {title: string; categoryId?: string}[] = [
+  const filters: {title: string; categoryId?: string; fresh?: boolean}[] = [
     {title: "All"},
     ...(onSale.length ? [{title: "On sale"}] : []),
-    ...categories.map(({id, name}) => ({title: name, categoryId: id})),
+    ...categories.map(({id, name, freshnessEligible}) => ({title: name, categoryId: id, fresh: freshnessEligible})),
   ];
   /* 0 is everything. */
   const [chosen, setChosen] = useState(0);
@@ -102,7 +102,7 @@ export function GroceryStore({store, categories, onSale, empty, refreshControl}:
         scrollEventThrottle={16}
         refreshControl={refreshControl}
       />
-      {filter ? <StoreFilter storeId={store.id} categoryId={filter.categoryId} bottom={bottom}/> : null}
+      {filter ? <StoreFilter storeId={store.id} categoryId={filter.categoryId} fresh={filter.fresh} bottom={bottom}/> : null}
       <StoreSearchBar storeId={store.id}/>
     </View>
   );

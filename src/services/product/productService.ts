@@ -33,7 +33,7 @@ import {
 import type {
   Product,
 } from "@/types/product";
-import type {Category} from "@/types/category";
+import type {StoreCategory} from "../../../shared/store/storeCatalog";
 import {isCustomerVisibleProduct, mapProductDocument} from "../../../shared/product/productMapper";
 
 /** Firestore does not accept undefined values, including inside nested data. */
@@ -96,8 +96,9 @@ const PRODUCT_CHOICES_MS = 10 * 60_000;
  * Product service used throughout the application.
  */
 export const productService = {
-  async getStoreProductPreview(storeId: string, forceRefresh = false): Promise<Category[]> {
-    if (!storeId.trim()) return [];
+  /* Each category with a few products, and what is on sale. */
+  async getStorePreview(storeId: string, forceRefresh = false): Promise<{categories: StoreCategory[]; onSale: Product[]}> {
+    if (!storeId.trim()) return {categories: [], onSale: []};
 
     const cacheKey = `customer-store-product-preview:${storeId}`;
     const loadPreview = async () => {
@@ -112,24 +113,26 @@ export const productService = {
               productCount: number;
               products: Array<{id: string} & DocumentData>;
             }>;
+            onSale?: Array<{id: string} & DocumentData>;
           }
         >(functions, "getCustomerStoreProductPreview")({storeId});
+        const visible = (products: Array<{id: string} & DocumentData>) => products
+          .map((product) => mapProductDocument(product.id, product))
+          .filter(isCustomerVisibleProduct);
 
-        return result.data.categories.map((category) => ({
+        return {onSale: visible(result.data.onSale ?? []), categories: result.data.categories.map((category) => ({
           id: category.id,
           name: category.name,
           iconUrl: category.iconUrl,
           freshnessEligible: category.freshnessEligible,
           productCount: category.productCount,
-          products: category.products
-            .map((product) => mapProductDocument(product.id, product))
-            .filter(isCustomerVisibleProduct),
-        })).filter((category) => category.productCount > 0);
+          products: visible(category.products),
+        })).filter((category) => category.productCount > 0)};
     };
 
     if (forceRefresh) {
-      const categories = await loadPreview();
-      return writeCached(cacheKey, categories, {ttlMs: 30_000, scope: "public"});
+      const preview = await loadPreview();
+      return writeCached(cacheKey, preview, {ttlMs: 30_000, scope: "public"});
     }
 
     return loadCached(
@@ -146,6 +149,7 @@ export const productService = {
       pageSize?: number;
       categoryValues?: string[];
       searchTerm?: string;
+      onSale?: boolean;
     } = {},
   ): Promise<{
     products: Product[];
@@ -163,6 +167,7 @@ export const productService = {
         pageSize: number;
         categoryValues?: string[];
         searchTerm?: string;
+        onSale?: boolean;
       },
       {
         products: Array<{id: string} & DocumentData>;
@@ -179,6 +184,7 @@ export const productService = {
       ...(options.searchTerm?.trim()
         ? {searchTerm: options.searchTerm.trim()}
         : {}),
+      ...(options.onSale ? {onSale: true} : {}),
     });
 
     return {

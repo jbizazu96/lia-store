@@ -1,659 +1,276 @@
 "use client";
 
-/*
-|--------------------------------------------------------------------------
-| Customer Store Page
-|--------------------------------------------------------------------------
-|
-| Displays one store and its products to the customer.
-|
-| Data loading, delivery calculations, category grouping, and distance
-| warning state are handled by useCustomerStore.
-|
-| This page is responsible only for:
-| - Rendering the store UI
-| - Searching and filtering products
-| - Adding products to the cart
-| - Navigation
-|
-*/
-
-import {
-  use,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-
-import {
-  useRouter,
-  useSearchParams,
-} from "next/navigation";
-import Image from "next/image";
-
-import {
-  AnimatePresence,
-  motion,
-} from "framer-motion";
-import {
-  CircleCheckBig,
-  Info,
-} from "lucide-react";
-
-import { useCart } from "@/context/CartContext";
-import { useCustomerStore } from "@/hooks/useCustomerStore";
-import { useCustomerFavoriteStores } from "@/hooks/useCustomerFavoriteStores";
-import {useMarketplacePricingPolicy} from "@/hooks/useMarketplacePricingPolicy";
-import {isPickupLocationAllowed} from "@/services/pricing/pickupAvailability";
-import { promotionService } from "@/services/promotion/promotionService";
-
-import { BottomBar } from "@/components/customer/store/BottomBar";
-import { CategoryScroll } from "@/components/customer/store/CategoryScroll";
-import { DistanceWarningModal } from "@/components/customer/store/DistanceWarningModal";
-import { ProductSection } from "@/components/customer/store/ProductSection";
-import { PromoBanner } from "@/components/customer/store/PromoBanner";
-import { StoreHeader } from "@/components/customer/store/StoreHeader";
-import { StoreInfo } from "@/components/customer/store/StoreInfo";
+import {use, useEffect, useMemo, useRef, useState, type ReactNode} from "react";
+import {useSearchParams} from "next/navigation";
+import {AnimatePresence} from "framer-motion";
+import {CircleCheckBig, Search, X} from "lucide-react";
+import {CartCard} from "@/components/customer/cart/CartCard";
 import {CustomerFulfillmentSelector} from "@/components/customer/store/CustomerFulfillmentSelector";
-import { CustomerPageState } from "@/components/customer/ui/CustomerPageState";
-import type { Product } from "@/types/product";
+import {FarStoreDialog} from "@/components/customer/store/FarStoreDialog";
+import {ALL, groceryAisles, SALE, StoreAisles} from "@/components/customer/store/StoreAisles";
+import {OrderWayCard} from "@/components/customer/store/OrderWayCard";
+import {StoreProducts} from "@/components/customer/store/StoreProducts";
+import {StoreRatings} from "@/components/customer/store/StoreRatings";
+import {StoreSideInfo} from "@/components/customer/store/StoreSideInfo";
+import {StoreTop} from "@/components/customer/store/StoreTop";
+import {CustomerPageState} from "@/components/customer/ui/CustomerPageState";
+import {Row} from "@/components/customer/ui/Row";
+import {useCart} from "@/context/CartContext";
+import {useCustomerStore} from "@/hooks/useCustomerStore";
+import {useMarketplacePricingPolicy} from "@/hooks/useMarketplacePricingPolicy";
+import {useMenuPlace} from "@/hooks/useMenuPlace";
+import {useStoreCart} from "@/hooks/useStoreCart";
+import {useStoreProductList} from "@/hooks/useStoreProductList";
+import {useWayToOrder} from "@/hooks/useWayToOrder";
+import {isPickupLocationAllowed} from "@/services/pricing/pickupAvailability";
+import {isCustomerVisibleProduct} from "../../../../../shared/product/productMapper";
+import {productService} from "@/services/product/productService";
+import type {Product} from "@/types/product";
+import {restaurantMenu} from "../../../../../shared/store/restaurantMenu";
+import {isNamedAll} from "../../../../../shared/store/storeCatalog";
 
-/*
-|--------------------------------------------------------------------------
-| Page Props
-|--------------------------------------------------------------------------
-*/
+const SEARCH_FROM = 2;
+const TYPING_PAUSE_MS = 400;
+/* Stores someone was already told are too far. Coming back from a product doesn't say it again. */
+const toldTooFar = new Set<string>();
+const REVIEWS = "reviews";
 
-interface StorePageProps {
-  params: Promise<{
-    storeId: string;
-  }>;
+function LoadingProducts() {
+  return (
+    <div role="status" aria-label="Loading products" className="grid animate-pulse grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(160px,1fr))]">
+      {Array.from({length: 8}, (_, index) => <div key={index}><div className="aspect-square rounded-2xl bg-stone-100" /><div className="mt-2 h-4 w-1/3 rounded bg-stone-100" /><div className="mt-1.5 h-4 w-4/5 rounded bg-stone-100" /></div>)}
+    </div>
+  );
 }
 
-/*
-|--------------------------------------------------------------------------
-| Page Component
-|--------------------------------------------------------------------------
-*/
-
-export default function StorePage({
-  params,
-}: StorePageProps) {
-  const { storeId } = use(params);
-
-  const router = useRouter();
-  const searchParams = useSearchParams();
-
-  /*
-  |--------------------------------------------------------------------------
-  | Cart
-  |--------------------------------------------------------------------------
-  */
-
+export default function StorePage({params}: {params: Promise<{storeId: string}>}) {
+  const {storeId} = use(params);
+  const query = useSearchParams();
+  const {items, fulfillmentType, setFulfillmentType} = useCart();
+  const [wanted] = useWayToOrder();
+  const [told] = useState(() => toldTooFar.has(storeId));
   const {
-    addItem,
-    updateQuantity,
-    getItemQuantity,
-    getStoreItemCount,
-    getStoreTotalPrice,
-    fulfillmentType,
-    setFulfillmentType,
-  } = useCart();
-
-  /*
-  |--------------------------------------------------------------------------
-  | URL Delivery Values
-  |--------------------------------------------------------------------------
-  |
-  | The home page may pass delivery information through the URL.
-  | The hook recalculates missing values when necessary.
-  |
-  */
-
-  const distanceParam =
-    searchParams.get("distance");
-
-  const deliveryFeeParam =
-    searchParams.get("deliveryFee");
-
-  const estimatedTimeParam =
-    searchParams.get("estimatedTime");
-
-  const skipDistanceWarning =
-    searchParams.get("skipDistanceWarning") === "1";
-
-  /*
-  |--------------------------------------------------------------------------
-  | Store Data Hook
-  |--------------------------------------------------------------------------
-  */
-
-  const {
-    store,
-    categories,
-    loading,
-    resolvedStoreId,
-    error,
-    showDistanceWarning,
-    distanceValue,
-    closeDistanceWarning,
-    openDistanceWarning,
-    isOutsideDeliveryRadius,
+    store, categories, onSale, loading, resolvedStoreId, error,
+    showDistanceWarning, distanceValue, closeDistanceWarning, openDistanceWarning, isOutsideDeliveryRadius: tooFar,
   } = useCustomerStore({
     storeId,
-    distanceParam,
-    deliveryFeeParam,
-    estimatedTimeParam,
-    skipDistanceWarning,
+    distanceParam: query.get("distance"),
+    deliveryFeeParam: query.get("deliveryFee"),
+    estimatedTimeParam: query.get("estimatedTime"),
+    skipDistanceWarning: told || query.get("skipDistanceWarning") === "1",
   });
   const pickupPolicy = useMarketplacePricingPolicy();
-  const pickupLocationAllowed = Boolean(store && isPickupLocationAllowed(
-    pickupPolicy,
-    store.pickupZoneAccessAllowed,
-    store.distance,
-  ));
-  const initializedFulfillmentStoreId = useRef<string | null>(null);
+  const mayPickUp = Boolean(store?.pickupEnabled && isPickupLocationAllowed(pickupPolicy, store.pickupZoneAccessAllowed, store.distance));
 
+  /* A store starts with what it can do. What was chosen for the cart from this store stays. */
+  const startedFor = useRef("");
+  const cartStoreId = items[0]?.storeId;
   useEffect(() => {
-    if (
-      !store ||
-      resolvedStoreId !== storeId ||
-      initializedFulfillmentStoreId.current === storeId
-    ) {
-      return;
+    if (!store || resolvedStoreId !== storeId || startedFor.current === storeId) return;
+    if ((tooFar || wanted === "pickup") && !pickupPolicy) return;
+    if (tooFar) {
+      if (mayPickUp) setFulfillmentType("pickup");
+    } else if (cartStoreId !== storeId) {
+      setFulfillmentType(wanted === "pickup" && mayPickUp ? "pickup" : "delivery");
     }
+    startedFor.current = storeId;
+  }, [cartStoreId, mayPickUp, pickupPolicy, resolvedStoreId, setFulfillmentType, store, storeId, tooFar, wanted]);
 
-    if (!isOutsideDeliveryRadius) {
-      setFulfillmentType("delivery");
-      initializedFulfillmentStoreId.current = storeId;
-      return;
-    }
-
-    // Wait for the global pickup policy before classifying an out-of-delivery
-    // store. Once initialized, later customer clicks remain untouched.
-    if (!pickupPolicy) return;
-
-    if (store.pickupEnabled && pickupLocationAllowed) {
-      setFulfillmentType("pickup");
-    }
-    initializedFulfillmentStoreId.current = storeId;
-  }, [
-    isOutsideDeliveryRadius,
-    pickupLocationAllowed,
-    pickupPolicy,
-    resolvedStoreId,
-    setFulfillmentType,
-    store,
-    storeId,
-  ]);
-
-  const {
-    isFavorite,
-    setFavorite,
-  } = useCustomerFavoriteStores();
-  const [favoriteSaving, setFavoriteSaving] = useState(false);
-
-  /*
-  |--------------------------------------------------------------------------
-  | Cart Summary
-  |--------------------------------------------------------------------------
-  */
-
-  const storeItemCount =
-    getStoreItemCount(storeId);
-
-  const storeTotalPrice =
-    getStoreTotalPrice(storeId);
-
-  const sortedCategories = useMemo(
-    () => [...categories].sort((first, second) =>
-      first.name.localeCompare(second.name, undefined, {sensitivity: "base"})
-    ),
-    [categories]
-  );
-
-  const hasFreshCategories =
-    sortedCategories.some((category) => category.freshnessEligible);
-
-  /*
-  |--------------------------------------------------------------------------
-  | Add Product To Cart
-  |--------------------------------------------------------------------------
-  */
-
-  const handleAddToCart = (
-    product: Product
-  ) => {
-    if (!store) {
-      return;
-    }
-
-    if (isOutsideDeliveryRadius && !(fulfillmentType === "pickup" && store.pickupEnabled && pickupLocationAllowed)) {
-      openDistanceWarning();
-      return;
-    }
-
-    const currentQuantity =
-      getItemQuantity(product.id);
-
-    /*
-     * If the item already exists, increase its quantity.
-     */
-
-    if (currentQuantity > 0) {
-      updateQuantity(
-        product.id,
-        currentQuantity + 1
-      );
-
-      return;
-    }
-
-    /*
-     * Otherwise, create a new cart item.
-     */
-
-    const discountedPrice =
-      promotionService.getDiscountedPrice(
-        product.price,
-        product.promotion
-      );
-
-    void addItem({
-      id: product.id,
-      name: product.name,
-      price: discountedPrice,
-      originalPrice:
-        discountedPrice < product.price
-          ? product.price
-          : undefined,
-      buyOneGetOne: promotionService.isBuyOneGetOne(product.promotion),
-      imageUrl: product.imageUrl,
-
-      storeId: store.id,
-      storeName: store.name,
-      storeAddress: store.address,
-      storePhone: store.phone,
-      storeLatitude: store.latitude,
-      storeLongitude: store.longitude,
-
-      stock: product.stock,
-
-      size: product.size ?? undefined,
-    });
-  };
-
-  /*
-  |--------------------------------------------------------------------------
-  | Quantity Handler
-  |--------------------------------------------------------------------------
-  */
-
-  const handleQuantityChange = (
-    productId: string,
-    newQuantity: number
-  ) => {
-    if (
-      isOutsideDeliveryRadius &&
-      !(fulfillmentType === "pickup" && store?.pickupEnabled && pickupLocationAllowed) &&
-      newQuantity >
-      getItemQuantity(productId)
-    ) {
-      openDistanceWarning();
-      return;
-    }
-
-    updateQuantity(
-      productId,
-      Math.max(0, newQuantity)
-    );
-  };
-
-  /*
-  |--------------------------------------------------------------------------
-  | Distance Warning Handlers
-  |--------------------------------------------------------------------------
-  */
-
-  const handleContinueToStore = () => {
-    if (store?.pickupEnabled && pickupLocationAllowed && isOutsideDeliveryRadius) {
-      setFulfillmentType("pickup");
-    }
+  /* Someone who wants to pick up, and can, has nothing to be told. */
+  const warns = showDistanceWarning && pickupPolicy !== null && !(wanted === "pickup" && mayPickUp);
+  const stopWarning = () => {
+    toldTooFar.add(storeId);
     closeDistanceWarning();
   };
 
-  const handleGoBack = () => {
-    closeDistanceWarning();
-    router.push("/home");
+  const cart = useStoreCart(store, () => {
+    if (!tooFar || (fulfillmentType === "pickup" && mayPickUp)) return true;
+    openDistanceWarning();
+    return false;
+  });
+
+  /* What is chosen is in the address, so that it is still there after looking at a product. */
+  const chosen = query.get("show") === "sale" ? SALE : query.get("category") ?? ALL;
+  const [words, setWords] = useState("");
+  const [searched, setSearched] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setSearched(words.trim()), TYPING_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [words]);
+  const searching = words.trim().length >= SEARCH_FROM;
+
+  const products = useRef<HTMLDivElement>(null);
+  const choose = (id: string) => {
+    const next = new URLSearchParams(query);
+    next.delete("category");
+    next.delete("show");
+    if (id === SALE) next.set("show", "sale");
+    else if (id) next.set("category", id);
+    window.history.replaceState(null, "", `/store/${storeId}${next.size ? `?${next}` : ""}`);
+    setWords("");
+    setSearched("");
+    /* Back to the first product, if someone is further down. */
+    if (products.current && products.current.getBoundingClientRect().top < 0) products.current.scrollIntoView({block: "start"});
   };
 
-  const handleFavoriteChange = () => {
-    if (!store) {
-      return;
-    }
+  const sorted = useMemo(() => [...categories].sort((first, second) => Number(isNamedAll(second)) - Number(isNamedAll(first)) || first.name.localeCompare(second.name, undefined, {sensitivity: "base"})), [categories]);
+  const category = sorted.find(({id}) => id === chosen);
+  const list = useStoreProductList(storeId, loading ? null
+    : searching ? (searched.length >= SEARCH_FROM ? {searchTerm: searched} : null)
+      : chosen === SALE ? {onSale: true}
+        : chosen ? {categoryValues: [...new Set([chosen, category?.name].filter((value): value is string => Boolean(value)))]} : null);
 
-    setFavoriteSaving(true);
-    void setFavorite(store.id, !isFavorite(store.id))
-      .catch((favoriteError) => {
-        console.error("Unable to update saved store:", favoriteError);
-      })
-      .finally(() => {
-        setFavoriteSaving(false);
-      });
-  };
-
-  /*
-  |--------------------------------------------------------------------------
-  | Loading State
-  |--------------------------------------------------------------------------
-  */
+  /* A restaurant shows its whole menu. Until that is here, or if it doesn't come, the first dishes of each category. */
+  const restaurant = store?.storeKind === "restaurant";
+  const [menu, setMenu] = useState<{storeId: string; dishes: Product[]} | null>(null);
+  useEffect(() => {
+    if (!restaurant) return;
+    let active = true;
+    productService.getStoreProducts(storeId)
+      .then((dishes) => { if (active) setMenu({storeId, dishes: dishes.filter(isCustomerVisibleProduct)}); })
+      .catch((cause) => console.error("Unable to load the whole menu:", cause));
+    return () => { active = false; };
+  }, [restaurant, storeId]);
+  const parts = useMemo(() => !restaurant ? [] : restaurantMenu(menu?.storeId === storeId
+    ? menu.dishes
+    : [...new Map(categories.flatMap(({products: some}) => some).map((dish) => [dish.id, dish])).values()]), [categories, menu, restaurant, storeId]);
+  const wholeMenu = restaurant && !searching && chosen !== SALE;
+  const {place, goTo} = useMenuPlace(wholeMenu && !loading && parts.length ? [...parts.map(({id}) => id), REVIEWS] : []);
+  const [showsFees, setShowsFees] = useState(false);
+  const [showsInfo, setShowsInfo] = useState(query.get("info") === "1");
 
   if (loading || resolvedStoreId !== storeId) {
     return (
-      <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-gray-50">
-        <div className="pointer-events-none absolute right-0 top-0 h-[500px] w-[500px] rounded-full bg-yellow-400/5 blur-[120px]" />
-
-        <div className="pointer-events-none absolute bottom-0 left-0 h-[400px] w-[400px] rounded-full bg-blue-500/5 blur-[100px]" />
-
-        <motion.div
-          initial={{
-            opacity: 0,
-            scale: 0.9,
-          }}
-          animate={{
-            opacity: 1,
-            scale: 1,
-          }}
-          transition={{
-            duration: 0.5,
-          }}
-          className="relative z-10 flex flex-col items-center justify-center p-8"
-        >
-          <div className="relative mb-8 flex h-28 w-28 items-center justify-center">
-            <motion.div
-              animate={{
-                rotate: 360,
-              }}
-              transition={{
-                duration: 8,
-                repeat: Infinity,
-                ease: "linear",
-              }}
-              className="absolute inset-0 rounded-full border-2 border-dashed border-orange-400/30"
-            />
-
-            <motion.div
-              animate={{
-                rotate: -360,
-              }}
-              transition={{
-                duration: 4,
-                repeat: Infinity,
-                ease: "linear",
-              }}
-              className="absolute inset-2 rounded-full border border-orange-400/10"
-            />
-
-            <motion.div
-              animate={{
-                rotate: 360,
-              }}
-              transition={{
-                duration: 8,
-                repeat: Infinity,
-                ease: "linear",
-              }}
-              className="absolute inset-0"
-            >
-              <div className="absolute left-1/2 top-0 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-orange-400 shadow-[0_0_15px_rgba(251,146,60,0.8)]" />
-
-              <div className="absolute bottom-0 left-1/2 h-2 w-2 -translate-x-1/2 translate-y-1/2 rounded-full bg-orange-400/40" />
-
-              <div className="absolute left-0 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-orange-400/40" />
-
-              <div className="absolute right-0 top-1/2 h-2 w-2 translate-x-1/2 -translate-y-1/2 rounded-full bg-orange-400/40" />
-            </motion.div>
-
-            <div className="relative z-10 flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border-2 border-orange-400/50 bg-white/80 shadow-[0_0_30px_rgba(251,146,60,0.15)] backdrop-blur-md">
-              <Image
-                src="/icon/icon-192.png"
-                alt="LIA Store"
-                width={48}
-                height={48}
-                className="h-12 w-12 object-contain"
-              />
-            </div>
-          </div>
-
-          <motion.div
-            initial={{
-              opacity: 0,
-              y: 10,
-            }}
-            animate={{
-              opacity: 1,
-              y: 0,
-            }}
-            transition={{
-              duration: 0.4,
-              delay: 0.2,
-            }}
-            className="text-center"
-          >
-            <h3 className="mb-1 text-lg font-medium tracking-wide text-gray-600">
-              Loading store
-            </h3>
-
-            <div className="mt-2 flex items-center justify-center gap-1">
-              {[0, 0.3, 0.6].map(
-                (delay) => (
-                  <motion.span
-                    key={delay}
-                    animate={{
-                      opacity: [
-                        0.5,
-                        1,
-                        0.5,
-                      ],
-                    }}
-                    transition={{
-                      duration: 1.5,
-                      repeat: Infinity,
-                      delay,
-                    }}
-                    className="h-1.5 w-1.5 rounded-full bg-orange-400"
-                  />
-                )
-              )}
-            </div>
-          </motion.div>
-        </motion.div>
+      <div className="mx-auto max-w-[1440px] px-4 md:px-6 md:pt-5">
+        <div className="-mx-4 h-36 animate-pulse bg-stone-100 md:mx-0 md:h-52 md:rounded-3xl" />
+        <div className="mb-8 mt-10 h-9 w-64 animate-pulse rounded-lg bg-stone-100" />
+        <LoadingProducts />
       </div>
     );
   }
-
-  /*
-  |--------------------------------------------------------------------------
-  | Error State
-  |--------------------------------------------------------------------------
-  */
-
   if (error || !store) {
-    return (
-      <main className="min-h-screen bg-white">
-        <CustomerPageState
-          kind="error"
-          title="This store is unavailable"
-          description={error ?? "The store may no longer be available in your area."}
-          action={{
-            label: "Browse stores",
-            href: "/home",
-          }}
-        />
-      </main>
+    return <CustomerPageState kind="error" title="This store is unavailable" description={error ?? "The store may no longer be available in your area."} action={{label: "See other stores", href: "/home"}} />;
+  }
+
+  const titleOf = (entry: {name: string}) => isNamedAll(entry) ? "Products" : entry.name;
+  const noun = restaurant ? "dishes" : "products";
+  let content: ReactNode;
+  if (wholeMenu) {
+    content = parts.length === 0
+      ? <p className="py-12 text-center text-slate-600">This restaurant has no dishes yet.</p>
+      : (
+        <div className="space-y-9">
+          {parts.map(({id, title, dishes, row}) => (
+            <div key={id} id={`menu-${id}`} className="scroll-mt-32 md:scroll-mt-36 xl:scroll-mt-[85px]">
+              {row ? <Row title={title}><StoreProducts products={dishes} cart={cart} inRow /></Row> : (
+                <section><h2 className="mb-3.5 text-xl font-bold tracking-tight md:text-2xl">{title}</h2><StoreProducts products={dishes} cart={cart} /></section>
+              )}
+            </div>
+          ))}
+          <section id={`menu-${REVIEWS}`} className="scroll-mt-32 md:scroll-mt-36 xl:scroll-mt-[85px]">
+            <h2 className="mb-3.5 text-xl font-bold tracking-tight md:text-2xl">Reviews</h2>
+            <StoreRatings rating={store.rating} count={store.reviewCount} />
+          </section>
+        </div>
+      );
+  } else if (!searching && chosen === ALL) {
+    content = sorted.length === 0
+      ? <p className="py-12 text-center text-slate-600">This store has no {noun} yet.</p>
+      : (
+        <div className="space-y-9">
+          {sorted.map(({id, name, products: some, productCount = 0}) => some.length === 0 ? null : (
+            <Row key={id} title={titleOf({name})} onSeeAll={productCount > some.length || some.length > 4 ? () => choose(id) : undefined}><StoreProducts products={some} cart={cart} inRow /></Row>
+          ))}
+        </div>
+      );
+  } else {
+    content = (
+      <section aria-live="polite">
+        <h2 className="mb-4 text-xl font-bold tracking-tight md:text-2xl">{searching ? `“${words.trim()}”` : chosen === SALE ? "On sale" : category ? titleOf(category) : "Products"}</h2>
+        {list.failed ? <CustomerPageState kind="error" title="This didn't load" description="Check your internet, then try again." action={{label: "Try again", onClick: list.retry}} compact />
+          : !list.products ? <LoadingProducts />
+            : list.products.length === 0 ? <p className="py-12 text-center text-slate-600">{searching ? `No ${noun} found. Try another word.` : `No ${noun} here right now.`}</p>
+              : <StoreProducts products={list.products} cart={cart} />}
+        {list.hasMore && <button type="button" onClick={() => void list.loadMore()} disabled={list.loadingMore} className="mx-auto mt-8 block h-11 rounded-full bg-stone-100 px-6 text-sm font-semibold transition hover:bg-stone-200 disabled:opacity-50">{list.loadingMore ? "Loading…" : "Show more"}</button>}
+      </section>
     );
   }
 
-  /*
-  |--------------------------------------------------------------------------
-  | Store Page
-  |--------------------------------------------------------------------------
-  */
+  const search = (
+    <label className="relative block flex-1">
+      <span className="sr-only">Search {store.name.trim()}</span>
+      <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-600" aria-hidden="true" />
+      <input type="text" inputMode="search" enterKeyHint="search" value={words} onChange={(event) => setWords(event.target.value)} placeholder={restaurant ? `Search ${store.name.trim()}` : "Search this store"} className="h-11 w-full truncate rounded-full bg-stone-100 pl-11 pr-11 text-[15px] text-slate-900 outline-none transition placeholder:text-slate-600 focus:bg-white focus:ring-2 focus:ring-orange-600" />
+      {words && <button type="button" onClick={() => setWords("")} aria-label="Clear the search" className="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-stone-200"><X className="h-4 w-4" /></button>}
+    </label>
+  );
+  const wayChoice = (
+    <CustomerFulfillmentSelector
+      compact
+      plain={restaurant}
+      fulfillmentType={fulfillmentType}
+      onChange={setFulfillmentType}
+      storeId={store.id}
+      storePickupEnabled={store.pickupEnabled === true}
+      distanceMiles={store.distance}
+      deliveryAvailable={!tooFar}
+    />
+  );
+  /* On a menu a name leads to its part of the page; what is on sale is shown alone. */
+  const goToPart = (id: string) => {
+    if (id === SALE) return choose(SALE);
+    if (!wholeMenu) choose(ALL);
+    goTo(id);
+  };
 
   return (
-    <main className="min-h-screen bg-white pb-28 text-[#172217]">
-      <StoreHeader
-        bannerUrl={store.bannerUrl}
-        bannerImageVariants={store.bannerImageVariants}
-        name={store.name}
-        isFavorite={isFavorite(store.id)}
-        onBack={() =>
-          router.push("/home")
-        }
-        onFavoriteChange={handleFavoriteChange}
-        favoriteSaving={favoriteSaving}
-      />
-
-      <StoreInfo
-          storeId={store.id}
-          name={store.name}
-          address={store.address}
-          logoUrl={store.logoUrl}
-          logoImageVariants={store.logoImageVariants}
-          isOpen={store.isOpen}
-          distance={store.distance}
-          deliveryFee={store.deliveryFee}
-          estimatedPrepTime={
-            store.estimatedPrepTime
-          }
-          rating={store.rating ?? 0}
-          reviewCount={store.reviewCount}
-          schedule={store.schedule}
-          onViewMore={() =>
-            router.push(
-              `/store/${store.id}/info`
-            )
-          }
-        />
-
-      <CustomerFulfillmentSelector
-        fulfillmentType={fulfillmentType}
-        onChange={setFulfillmentType}
-        storeId={store.id}
-        storePickupEnabled={store.pickupEnabled === true}
-        distanceMiles={store.distance}
-        deliveryAvailable={!isOutsideDeliveryRadius}
-      />
-
-      {store.promotions.length > 0 && (
-        <div className="mx-auto mt-5 max-w-2xl px-4">
-          <PromoBanner
-            promotions={
-              store.promotions
-            }
-          />
-        </div>
-      )}
-
-      {sortedCategories.length > 0 && (
-        <div className="mx-auto mt-5 max-w-2xl px-4">
-          {hasFreshCategories && (
-            <div className="mb-5 flex items-center gap-2.5 rounded-2xl border border-emerald-100 bg-emerald-50/70 px-4 py-3.5 text-sm font-semibold text-emerald-900">
-              <CircleCheckBig className="h-5 w-5 shrink-0 text-emerald-600" />
-              <span className="flex-1">
-                Freshness guaranteed or your money back
-              </span>
-              <Info
-                className="h-5 w-5 shrink-0 text-emerald-700/70"
-                aria-hidden="true"
+    <div className="mx-auto max-w-[1440px] px-4 md:px-6 md:pt-5">
+      <StoreTop store={store} tooFar={tooFar} showsInfo={showsInfo} onInfo={setShowsInfo} search={restaurant ? search : undefined} showsFees={showsFees} onFees={setShowsFees} />
+      <div className="mt-5 grid grid-cols-1 gap-x-7 lg:grid-cols-[minmax(0,1fr)_330px] xl:mt-7 xl:grid-cols-[200px_minmax(0,1fr)_340px] xl:grid-rows-[auto_1fr]">
+        <div className="contents lg:max-xl:block lg:max-xl:min-w-0 xl:contents">
+          {restaurant && <div className="mb-3 xl:col-start-2 xl:row-start-1 xl:mb-7"><OrderWayCard store={store} way={fulfillmentType} tooFar={tooFar} choice={wayChoice} onFees={() => setShowsFees(true)} /></div>}
+          {restaurant ? (
+            <div className="contents xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:block">
+              <StoreSideInfo store={store} onMore={() => setShowsInfo(true)} />
+              <StoreAisles
+                label="Menu"
+                aisles={[...(onSale.length > 0 ? [{id: SALE, name: "On sale"}] : []), ...parts.map(({id, title}) => ({id, name: title})), {id: REVIEWS, name: "Reviews"}]}
+                chosen={searching ? "search:" : chosen === SALE ? SALE : place}
+                onChoose={goToPart}
               />
             </div>
+          ) : (
+            <StoreAisles
+              label="Categories"
+              aisles={groceryAisles(sorted.filter((entry) => !isNamedAll(entry)), onSale.length > 0)}
+              chosen={searching ? "search:" : category && isNamedAll(category) ? ALL : chosen}
+              onChoose={choose}
+            />
           )}
-
-          <div className="mb-3">
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.15em] text-orange-600">
-              Shop by category
-            </p>
-            <h2 className="mt-1 text-2xl font-black tracking-[-0.025em] text-[#172217]">
-              Browse the aisles
-            </h2>
+          <div ref={products} className="min-w-0 scroll-mt-32 pt-3 md:scroll-mt-36 xl:col-start-2 xl:row-start-2 xl:scroll-mt-[85px] xl:pt-0">
+            {!restaurant && <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">{search}{wayChoice}</div>}
+            {!restaurant && chosen === ALL && !searching && sorted.some(({freshnessEligible}) => freshnessEligible) && (
+              <p className="mb-6 flex items-center gap-2 text-sm font-medium text-emerald-800"><CircleCheckBig className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />Freshness guaranteed or your money back</p>
+            )}
+            {content}
           </div>
-
-          <CategoryScroll
-            categories={sortedCategories}
-            onCategoryClick={(categoryId) =>
-              router.push(
-                "/store/" +
-                  store.id +
-                  "/category/" +
-                  encodeURIComponent(categoryId)
-              )
-            }
-            onDealsClick={() =>
-              router.push(
-                "/store/" +
-                  store.id +
-                  "/category/deals"
-              )
-            }
-          />
         </div>
-      )}
-
-      {sortedCategories.map((category, categoryIndex) => (
-          <ProductSection
-            key={category.id}
-            category={category}
-            products={category.products}
-            onAddToCart={
-              handleAddToCart
-            }
-            onQuantityChange={
-              handleQuantityChange
-            }
-            getQuantity={
-              getItemQuantity
-            }
-            onViewAll={() =>
-              router.push(
-                "/store/" +
-                  store.id +
-                  "/category/" +
-                  encodeURIComponent(category.id)
-              )
-            }
-            preloadFirstImage={categoryIndex === 0}
-          />
-        ))}
-
-      <BottomBar
-        searchQuery=""
-        onSearchChange={() => undefined}
-        onSearchClick={() =>
-          router.push(
-            "/store/" + store.id + "/search"
-          )
-        }
-        itemCount={storeItemCount}
-        totalPrice={storeTotalPrice}
-        onCartClick={() =>
-          router.push("/cart")
-        }
-      />
-
+        <aside className="hidden lg:block xl:col-start-3 xl:row-span-2 xl:row-start-1"><CartCard besideStoreId={storeId} className="sticky top-[85px] max-h-[calc(100dvh-101px)]" /></aside>
+      </div>
       <AnimatePresence>
-        {showDistanceWarning && (
-          <DistanceWarningModal
+        {warns && (
+          <FarStoreDialog
             store={store}
             distance={distanceValue}
-            onClose={handleGoBack}
-            onContinue={
-              handleContinueToStore
-            }
+            mayPickUp={mayPickUp}
+            onPickUp={() => {
+              setFulfillmentType("pickup");
+              stopWarning();
+            }}
+            onClose={stopWarning}
           />
         )}
       </AnimatePresence>
-    </main>
+    </div>
   );
 }
