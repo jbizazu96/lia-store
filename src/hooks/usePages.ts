@@ -1,13 +1,13 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 
-export interface Page<Item> {
+export interface Page<Item, Cursor = string> {
   items: Item[];
   /* Where the next page starts. Null on the last one. */
-  next: string | null;
+  next: Cursor | null;
 }
 
 /** A long list, one page at a time, as in the app. Use it under a `key` that changes with what is asked. */
-export function usePages<Item>(load: (after: string | null) => Promise<Page<Item>>) {
+export function usePages<Item, Cursor = string>(load: (after: Cursor | null) => Promise<Page<Item, Cursor>>) {
   const latest = useRef(load);
   useEffect(() => { latest.current = load; });
   /* Null until the first page is here. */
@@ -15,7 +15,7 @@ export function usePages<Item>(load: (after: string | null) => Promise<Page<Item
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
-  const after = useRef<string | null>(null);
+  const after = useRef<Cursor | null>(null);
   const busy = useRef(false);
   const mounted = useRef(true);
 
@@ -23,7 +23,7 @@ export function usePages<Item>(load: (after: string | null) => Promise<Page<Item
     if (busy.current) return;
     busy.current = true;
     try {
-      let page: Page<Item>;
+      let page: Page<Item, Cursor>;
       do {
         page = await latest.current(after.current);
         if (!mounted.current) return;
@@ -53,5 +53,7 @@ export function usePages<Item>(load: (after: string | null) => Promise<Page<Item
     await ask();
     if (mounted.current) setLoading(false);
   };
-  return {items, failed, loading, hasMore, loadMore};
+  /* For what someone changes in the list. */
+  const change = (next: (items: Item[]) => Item[]) => setItems((current) => current && next(current));
+  return {items, failed, loading, hasMore, loadMore, change};
 }

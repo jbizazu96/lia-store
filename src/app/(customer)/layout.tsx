@@ -12,7 +12,9 @@ import {
 } from "@/context/CustomerOrdersContext";
 import { CustomerOfflineNotice } from "@/components/customer/ui/CustomerOfflineNotice";
 import {CustomerPushPermissionPrompt} from "@/components/customer/CustomerPushPermissionPrompt";
-import {CartSide, HasCartSide} from "@/components/customer/cart/CartSide";
+import {CartSide} from "@/components/customer/cart/CartSide";
+import {NotificationSide} from "@/components/customer/notifications/NotificationSide";
+import {HasSidePanels} from "@/components/customer/ui/SidePanel";
 import {CustomerShell} from "@/components/customer/shell/CustomerShell";
 import {CustomerTermsGate} from "@/components/customer/legal/CustomerTermsGate";
 import {BrandedLoader} from "@/components/ui/BrandedLoader";
@@ -38,10 +40,10 @@ export default function CustomerLayout({
       <CustomerPushPermissionPrompt />
       {/* Starts again for another account. */}
       <CustomerAddressProvider key={user?.uid ?? "guest"}>
-        <HasCartSide value>
+        <HasSidePanels value>
           {IN_SHELL.test(pathname) ? <CustomerShell>{children}</CustomerShell> : children}
-          <Suspense><CartSide /></Suspense>
-        </HasCartSide>
+          <Suspense><CartSide /><NotificationSide /></Suspense>
+        </HasSidePanels>
       </CustomerAddressProvider>
     </CustomerOrdersProvider>
   );

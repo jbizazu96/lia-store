@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteDoc,
   doc,
   limit,
   onSnapshot,
@@ -62,6 +63,10 @@ export function listenToUnread(uid: string, onCount: (count: number) => void): (
 
 export async function markRead(uid: string, notificationId: string): Promise<void> {
   await updateDoc(doc(db, "users", uid, "notifications", notificationId), {read: true});
+}
+
+export async function deleteNotification(uid: string, notificationId: string): Promise<void> {
+  await deleteDoc(doc(db, "users", uid, "notifications", notificationId));
 }
 
 /* The server works through a few hundred at a time. */

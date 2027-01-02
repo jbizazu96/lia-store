@@ -35,6 +35,10 @@ describe("pages a customer may be sent to", () => {
     expect(customerDestination("/search?q=rice#results")).toBe("/search?q=rice#results");
   });
 
+  it("opens the chat of a support reply", () => {
+    expect(customerDestination("/contact-support?chat=r1")).toBe("/contact-support?chat=r1");
+  });
+
   it("preserves Stripe return parameters on the payment-result route", () => {
     expect(customerDestination(
       "/checkout/payment-result?orderId=order-1&checkoutSessionId=session-1",

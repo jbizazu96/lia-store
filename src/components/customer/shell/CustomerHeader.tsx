@@ -10,7 +10,8 @@ import {SearchBox} from "@/components/customer/search/SearchBox";
 import {useAuth} from "@/context/AuthContext";
 import {useCart} from "@/context/CartContext";
 import {useCustomerAddress} from "@/context/CustomerAddressContext";
-import {useNotifications} from "@/context/NotificationContext";
+import {SideLink} from "@/components/customer/ui/SidePanel";
+import {useUnreadNotifications} from "@/hooks/useUnreadNotifications";
 import {signInLink} from "@/services/auth/nextPage";
 
 const ring = "outline-none focus-visible:ring-2 focus-visible:ring-orange-600";
@@ -21,7 +22,7 @@ export function CustomerHeader({inStore, choosesWay}: {inStore: boolean; chooses
   const router = useRouter();
   const {user} = useAuth();
   const {itemCount} = useCart();
-  const {unreadCount} = useNotifications();
+  const unreadCount = useUnreadNotifications();
   const {address, ready, change} = useCustomerAddress();
   const place = address?.street || (ready ? "Add your address" : "…");
 
@@ -47,10 +48,10 @@ export function CustomerHeader({inStore, choosesWay}: {inStore: boolean; chooses
         {addressButton("hidden h-11 max-w-60 shrink-0 bg-stone-200/70 px-4 text-sm transition hover:bg-stone-200 md:flex")}
         {choosesWay && <HomeWayToOrder className="hidden w-48 shrink-0 lg:grid" />}
         {user ? (
-          <Link href="/notifications" aria-label={unreadCount ? `Notifications, ${unreadCount} new` : "Notifications"} className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-stone-200/70 text-slate-900 transition hover:bg-stone-200 ${ring}`}>
+          <SideLink side="notifications" aria-label={unreadCount ? `Notifications, ${unreadCount} new` : "Notifications"} className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-stone-200/70 text-slate-900 transition hover:bg-stone-200 ${ring}`}>
             <Bell className="h-[22px] w-[22px]" aria-hidden="true" />
             {unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-orange-700 px-1 text-[11px] font-bold text-white ring-2 ring-white">{short(unreadCount)}</span>}
-          </Link>
+          </SideLink>
         ) : (
           <button type="button" onClick={() => router.push(signInLink())} className={`h-10 shrink-0 rounded-full bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-700 md:h-11 md:px-5 ${ring}`}>Sign in</button>
         )}

@@ -150,7 +150,8 @@ Mostly white, large pictures, plain words, and orange only for what is chosen, t
 - [x] **The order page** with its four stops on the road, help and support history, and **the list of orders** (2027-01-01)
 - [x] **Product pop-up, and the grocery page like a restaurant's** (2027-01-01)
 - [x] **Search** (2027-01-01)
-- [ ] **3. The other pages:** notifications, support, account. They still have the old design
+- [x] **Notifications** at the side of the page, like the cart (2027-01-01)
+- [ ] **3. The other pages:** support, account. They still have the old design
 
 - `CustomerShell` is the top, the left menu, the phone's floating menu and the footer. A redesigned page is added to `IN_SHELL` in `src/app/(customer)/layout.tsx` and draws none of these itself.
 - The address comes from `useCustomerAddress`; `change()` opens the form, or the sign-in page for a guest. Every page starts again when it changes.
@@ -170,6 +171,7 @@ Mostly white, large pictures, plain words, and orange only for what is chosen, t
 - An order page starts with its four stops on the road (`OrderRoad`). Help, a refund and the support history open in pop-ups on the same page (`OrderHelp`). The server takes no help requests for cancelled orders. Never show an arrival time that nobody gave.
 - What an order's status means in the customer's words, its stops and its refund steps are shared with the app in `shared/order/customerOrder.ts`. The admin has its own words (`src/utils/orderWords.ts`).
 - The tip isn't taxed, so the tax estimate is asked without it. The times and tips to choose from are shared with the app (`shared/delivery/orderTimes.ts`, `shared/utils/tip.ts`).
+- What opens at the right side is a `SidePanel` (`components/customer/ui`): the cart and the notifications (the owner's choice). Link to it with `SideLink`; `?notifications=open` is in the address and `/notifications` leads there. The bell counts by itself (`useUnreadNotifications`). Each notification shows the logo of the store its page is about (`useNotificationStores`), and LIA's logo for LIA's own news. Below the list are the stores with a sale, never products (the owner's choice), each with its logo filling a square; without sales, the stores near the customer (`NotificationDeals`). The app's `/notifications` has the same look. `belowTop` leaves the top of the page usable on a computer. A page that a notification may open must be in `customerRoutes.ts`, or it leads to Home.
 - Search is a panel under the field at the top of every page (`SearchBox`, `SearchPanel`), not a page of its own (the owner's choice, like DoorDash): the last 6 searches and the last 2 stores opened from a search, or what fits while typing. Enter leads to the results, `/search?q=`; `/search` without words opens the panel over Home. On the results the arrow in the field leads to Home (the owner's choice); elsewhere it closes the panel.
 - `SearchResults` shows stores, then the products found in each store, first where someone can order now. "See all" opens the store with the same search (`?search=`). `useMeasuredStores` works out the distances of just those stores. `StoreRow` and `OpenedProduct` (`StorePart`) are shared with Home. The old `/store/<id>/search` and `/store/<id>/category/<id>` lead to the store.
 - Recent searches and stores stay in the browser only, per account, and go at sign-out (`services/search/recentSearches.ts`), with the app's rules in `shared/utils/recentSearches.ts`.

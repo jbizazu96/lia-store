@@ -3,6 +3,7 @@
 import {useEffect, useRef, useState, type FormEvent, type KeyboardEvent} from "react";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
 import {ArrowLeft, Search, X} from "lucide-react";
+import {hideSides} from "@/components/customer/ui/SidePanel";
 import {useAuth} from "@/context/AuthContext";
 import {keepSearch} from "@/services/search/recentSearches";
 import {SearchPanel, searchAddress} from "./SearchPanel";
@@ -99,7 +100,7 @@ export function SearchBox({className}: {className: string}) {
           autoComplete="off"
           value={words}
           onChange={(event) => { setWords(event.target.value); setOpen(true); }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => { hideSides(); setOpen(true); }}
           onClick={() => setOpen(true)}
           aria-label="Search LIA"
           placeholder="Search stores, food and products"

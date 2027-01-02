@@ -5,7 +5,6 @@ import type {
 import "@fontsource-variable/inter";
 import "./globals.css";
 import {AuthProvider} from "@/context/AuthContext";
-import {NotificationProvider} from "@/context/NotificationContext";
 import {CartProvider} from "@/context/CartContext";
 import {ConfirmationProvider} from "@/context/ConfirmationContext";
 import {SuccessToastProvider} from "@/context/SuccessToastContext";
@@ -92,20 +91,18 @@ export default function RootLayout({
     <html lang="en">
       <body>
         <AuthProvider>
-          <NotificationProvider>
-            <ConfirmationProvider>
-              <SuccessToastProvider>
-                <CartProvider>
-                  <GlobalClientErrorReporter />
-                  <div className="min-h-screen flex flex-col">
-                    <main className="flex-1">
-                      {children}
-                    </main>
-                  </div>
-                </CartProvider>
-              </SuccessToastProvider>
-            </ConfirmationProvider>
-          </NotificationProvider>
+          <ConfirmationProvider>
+            <SuccessToastProvider>
+              <CartProvider>
+                <GlobalClientErrorReporter />
+                <div className="min-h-screen flex flex-col">
+                  <main className="flex-1">
+                    {children}
+                  </main>
+                </div>
+              </CartProvider>
+            </SuccessToastProvider>
+          </ConfirmationProvider>
         </AuthProvider>
       </body>
     </html>

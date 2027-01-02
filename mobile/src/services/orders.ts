@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
   limit,
   onSnapshot,
@@ -57,6 +58,12 @@ export function listenToOrder(
     const data = snapshot.data() as OrderDocument | undefined;
     onOrder(data && isPaidConfirmedOrder(data) ? mapOrderData(snapshot.id, data) : null);
   }, onError);
+}
+
+/* Which store an order is from, or "" when the order is gone. */
+export async function getOrderStoreId(orderId: string): Promise<string> {
+  const data = (await getDoc(doc(db, "orders", orderId))).data() as OrderDocument | undefined;
+  return data ? mapOrderData(orderId, data).store.id : "";
 }
 
 /* The server asks Shipday for news and saves it to the order. */

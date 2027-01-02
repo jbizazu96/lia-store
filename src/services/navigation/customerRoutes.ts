@@ -10,6 +10,7 @@ const exactCustomerPaths = new Set([
   "/cart",
   "/checkout",
   "/checkout/payment-result",
+  "/contact-support",
   "/help",
   "/home",
   "/legal",

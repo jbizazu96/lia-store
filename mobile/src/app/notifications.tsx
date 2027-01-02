@@ -3,9 +3,9 @@ import {useRouter} from "expo-router";
 import {useEffect, useState} from "react";
 import {Alert, Pressable, StyleSheet, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
-import {Chip} from "@/components/Chip";
-import {Icon} from "@/components/Icon";
 import {Message} from "@/components/Message";
+import {NotificationDeals} from "@/components/NotificationDeals";
+import {NotificationRow} from "@/components/NotificationRow";
 import {PageState} from "@/components/PageState";
 import {SignInPrompt} from "@/components/SignInPrompt";
 import {Text} from "@/components/Text";
@@ -14,33 +14,34 @@ import {useAuth} from "@/context/AuthContext";
 import {useSubmit} from "@/hooks/useSubmit";
 import {
   changeAllNotifications,
+  deleteNotification,
   listenToNotifications,
   markRead,
   type AppNotification,
 } from "@/services/notifications";
-import {colors, GUTTER, type} from "@/theme";
+import {colors, GUTTER} from "@/theme";
 import {linkTarget} from "@/utils/links";
-import {formatDateTime} from "@/utils/orders";
 
 export default function NotificationsScreen() {
   const {status, user} = useAuth();
   return (
     <View style={styles.screen}>
-      <TopBar title="Notifications"/>
       {status === "ready" && user
         ? <NotificationList key={user.uid} uid={user.uid}/>
-        : <SignInPrompt message="Sign in to see your notifications."/>}
+        : <><TopBar title="Notifications"/><SignInPrompt message="Sign in to see your notifications."/></>}
     </View>
   );
 }
 
-type Row = {heading: string} | AppNotification;
-
 function NotificationList({uid}: {uid: string}) {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
+  const {profile} = useAuth();
   const [notifications, setNotifications] = useState<AppNotification[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  /* The stores are asked for their deals only once someone gets there. */
+  const [atEnd, setAtEnd] = useState(false);
   const {loading, error, submit} = useSubmit();
 
   useEffect(() => listenToNotifications(
@@ -55,105 +56,82 @@ function NotificationList({uid}: {uid: string}) {
     },
   ), [uid, attempt]);
 
-  if (!notifications) {
-    return failed
-      ? <PageState message="We couldn't load your notifications." onRetry={() => setAttempt(attempt + 1)}/>
-      : <PageState/>;
-  }
-
   const changeAll = (action: "mark-read" | "clear") =>
     void submit(() => "", () => changeAllNotifications(action));
-  const clear = () => Alert.alert("Delete all notifications?", "This can't be undone.", [
+  const clear = () => Alert.alert("Delete all notifications?", "This can't be undone. Your orders stay.", [
     {text: "Keep them", style: "cancel"},
     {text: "Delete all", style: "destructive", onPress: () => changeAll("clear")},
   ]);
+  const open = ({id, read}: AppNotification, target: ReturnType<typeof linkTarget>) => {
+    if (!read) markRead(uid, id).catch((reason) => console.warn("Unable to mark as read", reason));
+    if (target) router.navigate(target);
+  };
 
-  const unread = notifications.filter(({read}) => !read);
-  const earlier = notifications.filter(({read}) => read);
-  const rows: Row[] = [
-    ...(unread.length ? [{heading: "New"}, ...unread] : []),
-    ...(earlier.length ? [{heading: "Earlier"}, ...earlier] : []),
-  ];
+  const firstName = profile?.displayName.trim().split(/\s+/)[0];
+  const actions = notifications?.length ? (
+    <View style={[styles.actions, loading && styles.busy]}>
+      {notifications.some(({read}) => !read) ? <Action title="Mark all as read" disabled={loading} onPress={() => changeAll("mark-read")}/> : null}
+      <Action title="Delete all" disabled={loading} onPress={clear}/>
+    </View>
+  ) : null;
 
   return (
-    <FlashList
-      data={rows}
-      keyExtractor={(row) => "heading" in row ? row.heading : row.id}
-      getItemType={(row) => "heading" in row ? "heading" : "notification"}
-      renderItem={({item}) => "heading" in item
-        ? <Text accessibilityRole="header" style={styles.heading}>{item.heading}</Text>
-        : <NotificationCard uid={uid} notification={item}/>}
-      contentContainerStyle={{paddingHorizontal: GUTTER, paddingBottom: insets.bottom + 24}}
-      ListEmptyComponent={<PageState icon="bell" message="No notifications yet. Order updates will show here."/>}
-      ListHeaderComponent={notifications.length ? (
-        <View style={[styles.header, loading && styles.busy]}>
-          <View style={styles.actions}>
-            {unread.length ? <Chip title="Mark all as read" onPress={() => changeAll("mark-read")}/> : null}
-            <Chip title="Delete all" onPress={clear}/>
-          </View>
-          <Message text={error}/>
-        </View>
-      ) : null}
-    />
+    <>
+      <TopBar right={actions}><View/></TopBar>
+      {!notifications ? failed
+        ? <PageState message="We couldn't load your notifications." onRetry={() => setAttempt(attempt + 1)}/>
+        : <PageState/> : (
+        <FlashList
+          data={notifications}
+          keyExtractor={({id}) => id}
+          renderItem={({item}) => {
+            const target = linkTarget(item.link, item.orderId);
+            return (
+              <NotificationRow
+                notification={item}
+                path={typeof target === "string" ? target : ""}
+                onOpen={() => open(item, target)}
+                onDelete={() => void submit(() => "", () => deleteNotification(uid, item.id))}
+              />
+            );
+          }}
+          contentContainerStyle={{paddingBottom: insets.bottom + 24}}
+          onEndReached={() => setAtEnd(true)}
+          onEndReachedThreshold={0.5}
+          ListHeaderComponent={(
+            <View style={styles.header}>
+              <Text accessibilityRole="header" style={styles.hello} numberOfLines={1}>{firstName ? `Hello, ${firstName}` : "Hello"}</Text>
+              <Message text={error}/>
+            </View>
+          )}
+          ListEmptyComponent={<PageState icon="bell" message="No notifications yet. Order updates will show here."/>}
+          ListFooterComponent={(
+            <>
+              {notifications.length ? <Text style={styles.end}>You&apos;re all caught up</Text> : null}
+              {atEnd || !notifications.length ? <NotificationDeals/> : null}
+            </>
+          )}
+        />
+      )}
+    </>
   );
 }
 
-function NotificationCard({uid, notification}: {uid: string; notification: AppNotification}) {
-  const router = useRouter();
-  const {id, title, body, read, createdAt} = notification;
-  const target = linkTarget(notification.link, notification.orderId);
-
-  function open() {
-    if (!read) {
-      markRead(uid, id).catch((error) => console.warn("Unable to mark as read", error));
-    }
-    if (target) router.navigate(target);
-  }
-
+function Action({title, disabled, onPress}: {title: string; disabled: boolean; onPress: () => void}) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${read ? "" : "New. "}${title}. ${body}`}
-      onPress={open}
-      style={({pressed}) => [styles.card, !read && styles.unread, pressed && styles.pressed]}
-    >
-      <View style={[styles.circle, !read && styles.newCircle]}>
-        <Icon name={notification.orderId ? "shopping-bag" : "bell"} size={21} color={read ? colors.muted : colors.primary}/>
-      </View>
-      <View style={styles.words}>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.body}>{body}</Text>
-        <Text style={styles.time}>{formatDateTime(createdAt)}</Text>
-      </View>
-      {read ? null : <View style={styles.dot}/>}
+    <Pressable accessibilityRole="button" disabled={disabled} hitSlop={{top: 12, bottom: 12, left: 6, right: 6}} onPress={onPress} style={({pressed}) => pressed && styles.pressed}>
+      <Text style={styles.action}>{title}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {flex: 1, backgroundColor: colors.surface},
-  header: {gap: 10, paddingTop: 4},
+  actions: {flexDirection: "row", gap: 20},
   busy: {opacity: 0.5},
-  actions: {flexDirection: "row", gap: 8},
-  heading: {...type.heading, paddingTop: 18, paddingBottom: 10},
-  card: {
-    flexDirection: "row",
-    gap: 12,
-    marginBottom: 10,
-    padding: 14,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  unread: {borderColor: colors.primarySoft, backgroundColor: colors.primarySoft},
   pressed: {opacity: 0.6},
-  circle: {width: 42, height: 42, alignItems: "center", justifyContent: "center", borderRadius: 21, backgroundColor: colors.fill},
-  newCircle: {backgroundColor: colors.surface},
-  words: {flex: 1, gap: 2},
-  title: {fontSize: 16, lineHeight: 21, fontWeight: "700", color: colors.text},
-  body: {fontSize: 15, lineHeight: 21, color: colors.text},
-  time: {fontSize: 13, lineHeight: 18, color: colors.muted},
-  /* Not read yet. */
-  dot: {width: 10, height: 10, marginTop: 6, borderRadius: 5, backgroundColor: colors.bright},
+  action: {fontSize: 15, lineHeight: 20, fontWeight: "700", color: colors.text},
+  header: {gap: 10, paddingHorizontal: GUTTER, paddingBottom: 16, borderBottomWidth: 1, borderColor: colors.border},
+  hello: {fontSize: 30, lineHeight: 37, fontWeight: "800", letterSpacing: -0.6, color: colors.text},
+  end: {paddingVertical: 32, fontSize: 16, lineHeight: 21, fontWeight: "700", textAlign: "center", color: colors.muted, backgroundColor: colors.fill},
 });

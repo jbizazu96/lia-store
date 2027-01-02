@@ -13,7 +13,8 @@ export function useDialogKeys(panelRef: RefObject<HTMLElement | null>, onClose: 
 
   useEffect(() => {
     const previous = document.activeElement;
-    if (!panelRef.current?.contains(previous)) panelRef.current?.focus();
+    const panel = panelRef.current;
+    if (!panel?.contains(previous)) panel?.focus();
     open.push(panelRef);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && open.at(-1) === panelRef) close.current();
@@ -22,7 +23,10 @@ export function useDialogKeys(panelRef: RefObject<HTMLElement | null>, onClose: 
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       open.splice(open.indexOf(panelRef), 1);
-      if (previous instanceof HTMLElement) previous.focus();
+      /* Unless it closed because something else is used now, such as the search. */
+      const active = document.activeElement;
+      const elsewhere = active && active !== document.body && !panel?.contains(active);
+      if (!elsewhere && previous instanceof HTMLElement) previous.focus();
     };
   }, [panelRef]);
 }
