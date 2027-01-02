@@ -1,7 +1,7 @@
 "use client";
 
 import {useMemo, type ReactNode} from "react";
-import {Info} from "lucide-react";
+import {House, Info} from "lucide-react";
 import {StreetMap} from "@/components/customer/ui/StreetMap";
 import {useAuth} from "@/context/AuthContext";
 import {useCustomerAddress} from "@/context/CustomerAddressContext";
@@ -28,7 +28,7 @@ function Fact({value, children}: {value: string; children: ReactNode}) {
 /** What the chosen way means: how far, how long and the fee for delivery; where and when for pickup. */
 export function OrderWayCard({store, way, tooFar, choice, onFees}: OrderWayCardProps) {
   const {user} = useAuth();
-  const {change} = useCustomerAddress();
+  const {address, change} = useCustomerAddress();
   const status = getOrderStatus(store);
   const pickup = way === "pickup";
   const known = store.distance > 0;
@@ -37,7 +37,7 @@ export function OrderWayCard({store, way, tooFar, choice, onFees}: OrderWayCardP
   const closed = !status.isOpen && <Fact value="Closed">{status.isScheduleSet ? status.message : "No orders right now"}</Fact>;
 
   return (
-    <section aria-label={pickup ? "Pickup" : "Delivery"} className="rounded-2xl border border-slate-200 p-4 sm:p-5">
+    <section aria-label={pickup ? "Pickup" : "Delivery"} className="flex h-full flex-col justify-center rounded-2xl border border-slate-200 p-4 sm:p-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="empty:hidden sm:w-60">{choice}</div>
         <div className="flex divide-x divide-slate-200">
@@ -61,6 +61,13 @@ export function OrderWayCard({store, way, tooFar, choice, onFees}: OrderWayCardP
             )}
         </div>
       </div>
+      {!pickup && address && known && (
+        <div className="mt-4 flex items-center gap-3 border-t border-slate-200 pt-4 text-[15px] leading-5">
+          <House className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <p className="min-w-0 flex-1"><span className="text-slate-600">{tooFar ? "Your address" : "Delivered to"}</span><b className="block truncate font-semibold">{address.street}</b></p>
+          <button type="button" onClick={change} className="shrink-0 rounded font-semibold underline decoration-slate-300 underline-offset-4 outline-none hover:decoration-slate-900 focus-visible:ring-2 focus-visible:ring-orange-600">Change</button>
+        </div>
+      )}
       {pickup && (
         <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,200px)_minmax(0,1fr)]">
           <div className="text-[15px] leading-6">

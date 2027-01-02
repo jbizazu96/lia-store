@@ -76,36 +76,6 @@ export function getStoreMapsUrl(
 
 /*
 |--------------------------------------------------------------------------
-| Google Static Map Link
-|--------------------------------------------------------------------------
-*/
-
-export function getStoreStaticMapUrl(
-  store: StoreLinkData,
-  apiKey?: string
-): string {
-  const fullAddress =
-    buildStoreAddress(store);
-
-  if (!fullAddress || !apiKey) {
-    return "";
-  }
-
-  const encodedAddress =
-    encodeURIComponent(fullAddress);
-
-  return (
-    "https://maps.googleapis.com/maps/api/staticmap" +
-    `?center=${encodedAddress}` +
-    "&zoom=15" +
-    "&size=600x300" +
-    `&markers=color:red%7C${encodedAddress}` +
-    `&key=${encodeURIComponent(apiKey)}`
-  );
-}
-
-/*
-|--------------------------------------------------------------------------
 | Phone Link
 |--------------------------------------------------------------------------
 */

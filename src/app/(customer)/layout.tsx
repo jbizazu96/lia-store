@@ -1,5 +1,6 @@
 "use client";
 
+import {Suspense} from "react";
 import {usePathname} from "next/navigation";
 import {
   RoleGuard,
@@ -11,6 +12,7 @@ import {
 } from "@/context/CustomerOrdersContext";
 import { CustomerOfflineNotice } from "@/components/customer/ui/CustomerOfflineNotice";
 import {CustomerPushPermissionPrompt} from "@/components/customer/CustomerPushPermissionPrompt";
+import {CartSide, HasCartSide} from "@/components/customer/cart/CartSide";
 import {CustomerShell} from "@/components/customer/shell/CustomerShell";
 import {CustomerTermsGate} from "@/components/customer/legal/CustomerTermsGate";
 import {BrandedLoader} from "@/components/ui/BrandedLoader";
@@ -19,7 +21,7 @@ import {BrandedLoader} from "@/components/ui/BrandedLoader";
 const OPEN_PAGES = /^\/(home|search|store|product|cart)(\/|$)/;
 
 /* The redesigned pages (step 10). The others still draw their own top and bottom. */
-const IN_SHELL = /^\/(home|cart|store\/[^/]+)$/;
+const IN_SHELL = /^\/(home|cart|store\/[^/]+|product\/[^/]+)$/;
 
 export default function CustomerLayout({
   children,
@@ -36,7 +38,10 @@ export default function CustomerLayout({
       <CustomerPushPermissionPrompt />
       {/* Starts again for another account. */}
       <CustomerAddressProvider key={user?.uid ?? "guest"}>
-        {IN_SHELL.test(pathname) ? <CustomerShell>{children}</CustomerShell> : children}
+        <HasCartSide value>
+          {IN_SHELL.test(pathname) ? <CustomerShell>{children}</CustomerShell> : children}
+          <Suspense><CartSide /></Suspense>
+        </HasCartSide>
       </CustomerAddressProvider>
     </CustomerOrdersProvider>
   );

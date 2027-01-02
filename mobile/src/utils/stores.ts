@@ -39,9 +39,4 @@ export function splitStores(stores: Store[], deliveries: Map<string, StoreDelive
   return {near: stores.filter((store) => !isFar(store)), far: stores.filter(isFar)};
 }
 
-/* The same limits as the website. Nothing to say between a few and many. */
-export function stockNote(stock: number): {text: string; low: boolean} | null {
-  if (stock <= 0) return null;
-  if (stock <= 5) return {text: `Only ${stock} left`, low: true};
-  return stock > 20 ? {text: "Many in stock", low: false} : null;
-}
+export {stockNote} from "@shared/product/stockNote";

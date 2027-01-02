@@ -30,6 +30,7 @@ import {
   AnimatePresence,
 } from "framer-motion";
 
+import {openCart} from "@/components/customer/cart/CartSide";
 import {
   useCart,
 } from "@/context/CartContext";
@@ -437,7 +438,7 @@ export default function StoreSearchPage({
         showSearch={false}
         itemCount={getStoreItemCount(storeId)}
         totalPrice={getStoreTotalPrice(storeId)}
-        onCartClick={() => router.push("/cart")}
+        onCartClick={openCart}
       />
 
       <AnimatePresence>

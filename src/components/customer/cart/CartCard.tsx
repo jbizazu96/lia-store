@@ -1,13 +1,10 @@
 "use client";
 
-import {useState} from "react";
-import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import {AnimatePresence} from "framer-motion";
-import {Check, Info, ShoppingBasket} from "lucide-react";
+import {Check, ShoppingBasket} from "lucide-react";
 import {CartLineChoices} from "@/components/customer/cart/CartLineChoices";
-import type {FeeInfoType} from "@/components/customer/cart/FeeInfoSheet";
+import {FeeInfo} from "@/components/customer/cart/FeeInfo";
 import {Stepper} from "@/components/customer/ui/ProductTile";
 import {useCart} from "@/context/CartContext";
 import {useCustomerAddress} from "@/context/CustomerAddressContext";
@@ -17,11 +14,6 @@ import {cartLineKey, type CartItem} from "@/types/cart";
 import type {FulfillmentType} from "@/types/fulfillment";
 import {formatProductName} from "@/utils/productDisplay";
 import {lineTotalCents, usualLineTotalCents} from "../../../../shared/product/lineTotal";
-
-const FeeInfoSheet = dynamic(
-  () => import("@/components/customer/cart/FeeInfoSheet").then((module) => module.FeeInfoSheet),
-  {ssr: false},
-);
 
 const money = (dollars: number) => `$${dollars.toFixed(2)}`;
 
@@ -82,7 +74,7 @@ function FreeDelivery({missing, subtotal, done}: {missing: number; subtotal: num
 }
 
 interface CartCardProps {
-  /* The store on the page, which then has the delivery or pickup choice itself. */
+  /* The store on the page, which then has the delivery or pickup choice itself. Without it, the cart is at the side (`CartSide`). */
   besideStoreId?: string;
   className?: string;
 }
@@ -92,14 +84,14 @@ export function CartCard({besideStoreId, className = ""}: CartCardProps) {
   const {items, itemCount, updateQuantity, fulfillmentType, setFulfillmentType} = useCart();
   const {address, ready, change} = useCustomerAddress();
   const checkout = useCartCheckout();
-  const [explained, setExplained] = useState<FeeInfoType | null>(null);
   const {guest, storeId, pricesReady, subtotal, hasFreeDelivery} = checkout;
   const beside = storeId === besideStoreId;
   const needsAddress = !guest && ready && !address;
+  const frame = besideStoreId ? "rounded-3xl ring-1 ring-slate-200" : "";
 
   if (items.length === 0) {
     return (
-      <section aria-label="Cart" className={`flex flex-col items-center justify-center rounded-3xl bg-white px-6 py-12 text-center ring-1 ring-slate-200 ${className}`}>
+      <section aria-label="Cart" className={`flex flex-col items-center justify-center bg-white px-6 py-12 text-center ${frame} ${className}`}>
         <span className="flex h-16 w-16 items-center justify-center rounded-full bg-orange-50 text-orange-700"><ShoppingBasket className="h-8 w-8" strokeWidth={1.8} aria-hidden="true" /></span>
         <h2 className="mt-4 text-lg font-bold text-slate-900">{checkout.loading ? "Opening your cart…" : "Your cart is empty"}</h2>
         {!checkout.loading && (besideStoreId
@@ -109,18 +101,17 @@ export function CartCard({besideStoreId, className = ""}: CartCardProps) {
     );
   }
 
-  /* On a phone the cart page has its button floating at the bottom. */
-  const button = `h-12 rounded-full text-[15px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-orange-600 focus-visible:ring-offset-2 ${besideStoreId ? "w-full" : "w-full max-md:fixed max-md:inset-x-4 max-md:bottom-[max(1rem,env(safe-area-inset-bottom))] max-md:z-40 max-md:h-14 max-md:w-auto max-md:shadow-xl max-md:shadow-slate-900/20"}`;
+  const button = `h-12 w-full rounded-full text-[15px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-orange-600 focus-visible:ring-offset-2`;
   const fee = (dollars: number) => pricesReady && !needsAddress ? money(dollars) : "–";
-  const explain = (type: FeeInfoType, label: string) => (
-    <button type="button" onClick={() => setExplained(type)} className="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900">{label}<Info className="h-3.5 w-3.5" aria-hidden="true" /></button>
-  );
 
   return (
-    <section aria-label="Cart" className={`flex flex-col rounded-3xl bg-white ring-1 ring-slate-200 ${className}`}>
-      <div className="space-y-3 px-5 pb-1 pt-5">
+    <section aria-label="Cart" className={`flex flex-col bg-white ${frame} ${className}`}>
+      <div className={`space-y-3 px-5 pb-1 ${besideStoreId ? "pt-5" : "pt-2"}`}>
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="min-w-0 truncate text-lg font-bold text-slate-900">{beside ? "Your cart" : <Link href={`/store/${storeId}`} className="hover:underline">{items[0].storeName}</Link>}</h2>
+          <div className="min-w-0">
+            {!beside && <p className="text-sm text-slate-600">Your cart from</p>}
+            <h2 className={`truncate font-bold text-slate-900 ${besideStoreId ? "text-lg" : "text-xl"}`}>{beside ? "Your cart" : <Link href={`/store/${storeId}`} className="hover:underline">{items[0].storeName}</Link>}</h2>
+          </div>
           <p className="shrink-0 text-sm text-slate-600">{itemCount} {itemCount === 1 ? "item" : "items"}</p>
         </div>
         {!beside && <FulfillmentSwitch chosen={fulfillmentType} onChoose={setFulfillmentType} mayDeliver={!checkout.pickupOnly} mayPickUp={checkout.mayPickUp} />}
@@ -135,9 +126,9 @@ export function CartCard({besideStoreId, className = ""}: CartCardProps) {
           <div><dt className="text-slate-600">Items</dt><dd>{money(subtotal)}</dd></div>
           {!guest && <>
             {fulfillmentType === "delivery"
-              ? <div><dt>{explain("delivery", "Delivery fee")}</dt><dd>{hasFreeDelivery && pricesReady && !needsAddress ? <><s className="mr-1.5 text-slate-500">{money(checkout.originalDeliveryFee)}</s>Free</> : fee(checkout.deliveryFee)}</dd></div>
+              ? <div><dt><FeeInfo type="delivery" label="Delivery fee" /></dt><dd>{hasFreeDelivery && pricesReady && !needsAddress ? <><s className="mr-1.5 text-slate-500">{money(checkout.originalDeliveryFee)}</s>Free</> : fee(checkout.deliveryFee)}</dd></div>
               : <div><dt className="text-slate-600">Pickup</dt><dd>Free</dd></div>}
-            <div><dt>{explain("service", "Service fee")}</dt><dd>{fee(checkout.serviceFee)}</dd></div>
+            <div><dt><FeeInfo type="service" label="Service fee" /></dt><dd>{fee(checkout.serviceFee)}</dd></div>
           </>}
         </dl>
         {guest && <p className="text-sm leading-5 text-slate-600">Sign in to order. You see every fee and the total before you pay.</p>}
@@ -152,7 +143,6 @@ export function CartCard({besideStoreId, className = ""}: CartCardProps) {
           </>}
         {!guest && <p className="text-center text-xs text-slate-500">{needsAddress ? "We need it for the fees and the time." : "Tax is added at checkout."}</p>}
       </div>
-      <AnimatePresence>{explained && <FeeInfoSheet type={explained} estimatedTax={0} onClose={() => setExplained(null)} />}</AnimatePresence>
     </section>
   );
 }

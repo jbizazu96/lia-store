@@ -1,21 +1,16 @@
 "use client";
 
 import {freeQuantity, lineTotalCents, usualLineTotalCents} from "@/services/product/lineTotal";
-import {useState} from "react";
-import {AnimatePresence} from "framer-motion";
 import {CartLineChoices} from "@/components/customer/cart/CartLineChoices";
 import Image from "next/image";
-import {Info, Store} from "lucide-react";
+import {Store} from "lucide-react";
 import {
   ProductPrice,
 } from "@/components/ui/ProductPrice";
 import {
   formatProductName,
 } from "@/utils/productDisplay";
-import {
-  FeeInfoSheet,
-  type FeeInfoType,
-} from "@/components/customer/cart/FeeInfoSheet";
+import {FeeInfo} from "@/components/customer/cart/FeeInfo";
 import type {
   CheckoutItem,
   CheckoutTotals,
@@ -41,7 +36,6 @@ export function OrderSummary({
   taxEstimateLoading = false,
   taxEstimateError = null,
 }: OrderSummaryProps) {
-  const [feeInfoType, setFeeInfoType] = useState<FeeInfoType | null>(null);
   const hasFreeDelivery =
     totals.deliveryFee === 0 && totals.originalDeliveryFee > 0;
   const estimatedTotalBeforeTip = Math.max(0, totals.total - totals.tip);
@@ -127,15 +121,7 @@ export function OrderSummary({
           {fulfillmentType === "pickup" ? (
             <span className="text-gray-500">Pickup fee</span>
           ) : (
-            <button
-              type="button"
-              onClick={() => setFeeInfoType("delivery")}
-              className="inline-flex items-center gap-1 text-gray-500 transition hover:text-gray-800"
-              aria-label="Learn about the delivery fee"
-            >
-              Delivery Fee
-              <Info className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            <FeeInfo type="delivery" label="Delivery Fee" className="text-gray-500 hover:text-gray-800" />
           )}
 
           {hasFreeDelivery ? (
@@ -153,30 +139,14 @@ export function OrderSummary({
         </div>
 
         <div className="flex items-center justify-between gap-4 text-sm">
-          <button
-            type="button"
-            onClick={() => setFeeInfoType("service")}
-            className="inline-flex items-center gap-1 text-gray-500 transition hover:text-gray-800"
-            aria-label="Learn about the service fee"
-          >
-            Service Fee
-            <Info className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+          <FeeInfo type="service" label="Service Fee" className="text-gray-500 hover:text-gray-800" />
           <span className="text-gray-800">
             ${totals.serviceFee.toFixed(2)}
           </span>
         </div>
         
         <div className="flex items-center justify-between gap-4 text-sm">
-          <button
-            type="button"
-            onClick={() => setFeeInfoType("tax")}
-            className="inline-flex items-center gap-1 text-gray-500 transition hover:text-gray-800"
-            aria-label="Learn how sales tax is calculated"
-          >
-            Estimated Tax
-            <Info className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+          <FeeInfo type="tax" label="Estimated Tax" amount={taxEstimateLoading || taxEstimateError ? undefined : `$${totals.tax.toFixed(2)}`} className="text-gray-500 hover:text-gray-800" />
           <span className="text-gray-800">
             {taxEstimateLoading
               ? "Calculating…"
@@ -197,16 +167,6 @@ export function OrderSummary({
           </span>
         </div>
       </div>
-
-      <AnimatePresence>
-        {feeInfoType && (
-          <FeeInfoSheet
-            type={feeInfoType}
-            estimatedTax={totals.tax}
-            onClose={() => setFeeInfoType(null)}
-          />
-        )}
-      </AnimatePresence>
       </section>
     </>
   );

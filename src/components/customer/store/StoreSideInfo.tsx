@@ -4,7 +4,7 @@ import {getOrderStatus} from "@/services/store/storeSchedule";
 import type {CustomerStore} from "@/types/view-models/customerStore";
 import {storeTypeLabel} from "../../../../shared/config/storeKinds";
 
-/** What a restaurant is, beside its delivery and pickup card on a wide screen. */
+/** What a store is, beside its delivery and pickup card on a wide screen. */
 export function StoreSideInfo({store, onMore}: {store: CustomerStore; onMore: () => void}) {
   const status = getOrderStatus(store);
   const facts = [
@@ -12,7 +12,7 @@ export function StoreSideInfo({store, onMore}: {store: CustomerStore; onMore: ()
     store.distance > 0 && formatDistance(store.distance),
   ].filter(Boolean).join(" • ");
   return (
-    <section aria-label="Store info" className="mb-5 hidden border-b border-slate-200 pb-5 text-[15px] leading-6 text-slate-700 xl:block">
+    <section aria-label="Store info" className="hidden text-[15px] leading-6 text-slate-700 xl:block">
       <h2 className="mb-2 text-lg font-bold tracking-tight text-slate-900">Store info</h2>
       <p className={`flex items-center gap-2 font-semibold ${status.isOpen ? "text-emerald-700" : "text-red-700"}`}><Clock className="h-[18px] w-[18px] shrink-0 text-slate-600" aria-hidden="true" />{status.statusText}</p>
       {status.isScheduleSet && <p>{status.isOpen ? `Orders until ${status.closingTime}` : status.message}</p>}

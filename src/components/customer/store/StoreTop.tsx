@@ -4,11 +4,8 @@ import {useState, type ReactNode} from "react";
 import Image from "next/image";
 import {AnimatePresence} from "framer-motion";
 import {Heart} from "lucide-react";
-import {useAuth} from "@/context/AuthContext";
-import {useCustomerAddress} from "@/context/CustomerAddressContext";
 import {useCustomerFavoriteStores} from "@/hooks/useCustomerFavoriteStores";
 import {useApplicableMarketplacePricing} from "@/hooks/useMarketplacePricingPolicy";
-import {formatDistance} from "@/services/delivery/distance";
 import {getOrderStatus} from "@/services/store/storeSchedule";
 import type {CustomerStore} from "@/types/view-models/customerStore";
 import {StoreInfoDialog} from "./StoreInfoDialog";
@@ -21,17 +18,15 @@ interface StoreTopProps {
   tooFar: boolean;
   showsInfo: boolean;
   onInfo: (shows: boolean) => void;
-  /* Beside the name, for a restaurant. Its OrderWayCard then says the distance, time and fee, and on a wide screen StoreSideInfo the rest. */
-  search?: ReactNode;
+  /* Beside the name. */
+  search: ReactNode;
   showsFees: boolean;
   onFees: (shows: boolean) => void;
 }
 
-/** The store's banner, its name, and what delivery takes and costs. */
+/** The store's banner, its name and the search. OrderWayCard says the distance, time and fee, and on a wide screen StoreSideInfo the rest. */
 export function StoreTop({store, tooFar, showsInfo, onInfo, search, showsFees, onFees}: StoreTopProps) {
   const {isFavorite, setFavorite} = useCustomerFavoriteStores();
-  const {user} = useAuth();
-  const {change} = useCustomerAddress();
   const [saving, setSaving] = useState(false);
   const policy = useApplicableMarketplacePricing(store.id)?.policy ?? null;
   const name = store.name.trim();
@@ -40,12 +35,7 @@ export function StoreTop({store, tooFar, showsInfo, onInfo, search, showsFees, o
   const banner = store.bannerImageVariants?.large || store.bannerUrl;
   const logo = store.logoImageVariants?.medium || store.logoUrl;
   const known = store.distance > 0;
-  const facts = [
-    store.reviewCount > 0 && `${(store.rating ?? 0).toFixed(1)}★ (${store.reviewCount})`,
-    !search && known && formatDistance(store.distance),
-    !search && known && !tooFar && store.estimatedDeliveryTime,
-    !search && known && !tooFar && (store.deliveryFee === 0 ? "Free delivery" : `$${store.deliveryFee.toFixed(2)} delivery`),
-  ].filter(Boolean).join(" • ");
+  const rating = store.reviewCount > 0 && `${(store.rating ?? 0).toFixed(1)}★ (${store.reviewCount})`;
 
   const save = () => {
     setSaving(true);
@@ -68,18 +58,16 @@ export function StoreTop({store, tooFar, showsInfo, onInfo, search, showsFees, o
       <div className="mt-10 flex flex-col gap-4 md:mt-9 md:pl-2 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
         <div className="min-w-0 space-y-1.5">
           <h1 className="text-balance text-[26px] font-bold leading-8 tracking-tight text-slate-900 md:text-[34px] md:leading-10">{name}</h1>
-          <p className={`text-[15px] text-slate-600 ${search ? "xl:hidden" : ""}`}>
+          <p className="text-[15px] text-slate-600 xl:hidden">
             <span className={`font-semibold ${status.isOpen ? "text-emerald-700" : "text-red-700"}`}>{status.statusText}</span>
-            {status.isScheduleSet && ` • ${status.isOpen ? `Orders until ${status.closingTime}` : status.message}`}{facts && ` • ${facts}`}
+            {status.isScheduleSet && ` • ${status.isOpen ? `Orders until ${status.closingTime}` : status.message}`}{rating && ` • ${rating}`}
           </p>
-          {!search && !known && <p className="text-[15px] text-slate-600"><button type="button" onClick={change} className={quiet}>{user ? "Add your address" : "Sign in"}</button> to see the delivery time and price.</p>}
-          {!search && tooFar && <p className="text-[15px] font-medium text-amber-900">This store can&apos;t deliver to your address.</p>}
-          <p className={`flex gap-5 pt-0.5 text-sm ${search ? "xl:hidden" : ""}`}>
+          <p className="flex gap-5 pt-0.5 text-sm xl:hidden">
             <button type="button" onClick={() => onInfo(true)} className={quiet}>Hours and address</button>
             <button type="button" onClick={() => onFees(true)} className={quiet}>Pricing and fees</button>
           </p>
         </div>
-        {search && <div className="w-full shrink-0 lg:w-[340px]">{search}</div>}
+        <div className="w-full shrink-0 lg:w-[340px]">{search}</div>
       </div>
       <PricingFeesModal open={showsFees} onClose={() => onFees(false)} deliveryFee={store.deliveryFee} known={known && !tooFar} policy={policy} />
       <AnimatePresence>{showsInfo && <StoreInfoDialog store={store} onClose={() => onInfo(false)} />}</AnimatePresence>

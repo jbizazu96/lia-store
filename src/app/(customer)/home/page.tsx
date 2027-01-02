@@ -1,9 +1,9 @@
 "use client";
 
-import {useCallback, useMemo, useState, type ReactNode} from "react";
+import {useCallback, useEffect, useMemo, useState, type ReactNode} from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import {useSearchParams} from "next/navigation";
+import {useRouter, useSearchParams} from "next/navigation";
 import {AnimatePresence} from "framer-motion";
 import {ArrowLeft} from "lucide-react";
 import {CategoryPills} from "@/components/customer/home/CategoryPills";
@@ -13,6 +13,8 @@ import {PromotionRow} from "@/components/customer/home/PromotionRow";
 import {SaleCard} from "@/components/customer/home/SaleCard";
 import {StoreCard} from "@/components/customer/home/StoreCard";
 import {TopCard} from "@/components/customer/home/TopCard";
+import {ProductDialog} from "@/components/customer/product/ProductDialog";
+import {OpenProduct} from "@/components/customer/product/ProductLink";
 import {CustomerPageState} from "@/components/customer/ui/CustomerPageState";
 import {StoreProducts} from "@/components/customer/store/StoreProducts";
 import {Row} from "@/components/customer/ui/Row";
@@ -20,6 +22,7 @@ import {useCustomerFavoriteStores} from "@/hooks/useCustomerFavoriteStores";
 import {useCart} from "@/context/CartContext";
 import {useHomeContent} from "@/hooks/useHomeContent";
 import {useHomeStores} from "@/hooks/useHomeStores";
+import {useOpenedProduct} from "@/hooks/useOpenedProduct";
 import {useStoreCart} from "@/hooks/useStoreCart";
 import {useStoreCatalogs, type CustomerStoreCatalog} from "@/hooks/useStoreCatalogs";
 import {useWayToOrder} from "@/hooks/useWayToOrder";
@@ -49,17 +52,14 @@ const VIEWS: Record<string, {title: string; empty: string}> = {
   promotion: {title: "Stores with this offer", empty: "These stores aren't available near you."},
 };
 
-interface StoreRowProps {
+interface StorePartProps {
   catalog: CustomerStoreCatalog;
-  title: string;
-  href: string;
-  products: Product[];
   /* A store that can't deliver here says so before anything goes in the cart. */
   far?: boolean;
   mayPickUp?: boolean;
 }
 
-function StoreRow({catalog: {store}, title, href, products, far = false, mayPickUp = false}: StoreRowProps) {
+function useCartWithWarning({catalog: {store}, far = false, mayPickUp = false}: StorePartProps) {
   const {fulfillmentType, setFulfillmentType} = useCart();
   const [warns, setWarns] = useState(false);
   const cart = useStoreCart(store, () => {
@@ -67,24 +67,43 @@ function StoreRow({catalog: {store}, title, href, products, far = false, mayPick
     setWarns(true);
     return false;
   });
+  const warning = (
+    <AnimatePresence>
+      {warns && (
+        <FarStoreDialog
+          store={store}
+          distance={store.distance}
+          mayPickUp={mayPickUp}
+          onPickUp={() => {
+            setFulfillmentType("pickup");
+            setWarns(false);
+          }}
+          onClose={() => setWarns(false)}
+        />
+      )}
+    </AnimatePresence>
+  );
+  return {cart, warning};
+}
+
+function StoreRow({title, href, products, ...part}: StorePartProps & {title: string; href: string; products: Product[]}) {
+  const {cart, warning} = useCartWithWarning(part);
+  const {catalog: {store}, far, mayPickUp} = part;
   if (products.length === 0) return null;
   return (
     <>
       <Row title={title} note={far ? `${formatDistance(store.distance)} • ${mayPickUp ? "Pickup only" : "Too far to deliver to you"}` : undefined} href={href}><StoreProducts products={products} cart={cart} inRow /></Row>
-      <AnimatePresence>
-        {warns && (
-          <FarStoreDialog
-            store={store}
-            distance={store.distance}
-            mayPickUp={mayPickUp}
-            onPickUp={() => {
-              setFulfillmentType("pickup");
-              setWarns(false);
-            }}
-            onClose={() => setWarns(false)}
-          />
-        )}
-      </AnimatePresence>
+      {warning}
+    </>
+  );
+}
+
+function OpenedProduct({opened: {id, known, close}, ...part}: StorePartProps & {opened: ReturnType<typeof useOpenedProduct>}) {
+  const {cart, warning} = useCartWithWarning(part);
+  return (
+    <>
+      <ProductDialog productId={id} known={known} catalog={part.catalog} cart={cart} showsStore onClose={close} />
+      {warning}
     </>
   );
 }
@@ -137,6 +156,15 @@ export default function CustomerHomePage() {
   const categories = useMemo(() => homeCategories(everyCatalog), [everyCatalog]);
   const sales = useMemo(() => salesNear(catalogs), [catalogs]);
   const offers = new Map(salesNear(everyCatalog).map(({store, offer}) => [store.id, offer]));
+
+  /* A link to a product that this page doesn't know opens at its store. */
+  const router = useRouter();
+  const opened = useOpenedProduct();
+  const openedCatalog = everyCatalog.find(({store}) => store.id === opened.known?.storeId);
+  const unknownId = opened.id && !opened.known ? opened.id : "";
+  useEffect(() => {
+    if (unknownId) router.replace(`/product/${encodeURIComponent(unknownId)}`);
+  }, [router, unknownId]);
 
   const categoryId = params.get("category");
   const category = categories.find(({id}) => id === categoryId);
@@ -240,18 +268,23 @@ export default function CustomerHomePage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1320px] space-y-8 px-4 pt-5 md:space-y-10 md:px-8 md:pt-6">
-      {!categoryId && !filtered && <HomeWelcome />}
-      {!categoryId && <HomeWayToOrder className="lg:hidden" />}
-      {categories.length > 0 && !filtered && (
-        <CategoryPills chosen={categoryId} pills={categories.filter((entry) => !isNamedAll(entry)).map(({id, name, stores}) => ({
-          id, name, iconUrl: stores[0].category.iconUrl,
-          href: id === categoryId ? "/home" : `/home?category=${encodeURIComponent(id)}`,
-        }))} />
-      )}
-      {problem && <p role="status" className="rounded-2xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">{problem}</p>}
-      {ready ? content : <Loading />}
-    </div>
+    <OpenProduct value={opened.open}>
+      <div className="mx-auto max-w-[1320px] space-y-8 px-4 pt-5 md:space-y-10 md:px-8 md:pt-6">
+        {!categoryId && !filtered && <HomeWelcome />}
+        {!categoryId && <HomeWayToOrder className="lg:hidden" />}
+        {categories.length > 0 && !filtered && (
+          <CategoryPills chosen={categoryId} pills={categories.filter((entry) => !isNamedAll(entry)).map(({id, name, stores}) => ({
+            id, name, iconUrl: stores[0].category.iconUrl,
+            href: id === categoryId ? "/home" : `/home?category=${encodeURIComponent(id)}`,
+          }))} />
+        )}
+        {problem && <p role="status" className="rounded-2xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">{problem}</p>}
+        {ready ? content : <Loading />}
+      </div>
+      <AnimatePresence>
+        {opened.id && openedCatalog && <OpenedProduct key="product" opened={opened} catalog={openedCatalog} far={tooFar.includes(openedCatalog.store)} mayPickUp={mayPickUp(openedCatalog.store)} />}
+      </AnimatePresence>
+    </OpenProduct>
   );
 }
 

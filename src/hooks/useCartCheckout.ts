@@ -11,8 +11,8 @@ import {signInLink} from "@/services/auth/nextPage";
 import {isPickupLocationAllowed} from "@/services/pricing/pickupAvailability";
 
 /**
- * What the cart costs and whether it can be ordered, for the cart page and the
- * cart beside a store. Checkout asks the server again with trusted prices.
+ * What the cart costs and whether it can be ordered, for the cart at the
+ * side and the cart beside a store. Checkout asks the server again with trusted prices.
  */
 export function useCartCheckout() {
   const router = useRouter();

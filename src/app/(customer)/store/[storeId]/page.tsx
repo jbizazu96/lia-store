@@ -4,11 +4,14 @@ import {use, useEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import {useSearchParams} from "next/navigation";
 import {AnimatePresence} from "framer-motion";
 import {CircleCheckBig, Search, X} from "lucide-react";
+import {ProductDialog} from "@/components/customer/product/ProductDialog";
+import {OpenProduct} from "@/components/customer/product/ProductLink";
 import {CartCard} from "@/components/customer/cart/CartCard";
 import {CustomerFulfillmentSelector} from "@/components/customer/store/CustomerFulfillmentSelector";
 import {FarStoreDialog} from "@/components/customer/store/FarStoreDialog";
-import {ALL, groceryAisles, SALE, StoreAisles} from "@/components/customer/store/StoreAisles";
+import {ALL, SALE, StoreAisles} from "@/components/customer/store/StoreAisles";
 import {OrderWayCard} from "@/components/customer/store/OrderWayCard";
+import {StoreCategories} from "@/components/customer/store/StoreCategories";
 import {StoreProducts} from "@/components/customer/store/StoreProducts";
 import {StoreRatings} from "@/components/customer/store/StoreRatings";
 import {StoreSideInfo} from "@/components/customer/store/StoreSideInfo";
@@ -18,6 +21,7 @@ import {Row} from "@/components/customer/ui/Row";
 import {useCart} from "@/context/CartContext";
 import {useCustomerStore} from "@/hooks/useCustomerStore";
 import {useMarketplacePricingPolicy} from "@/hooks/useMarketplacePricingPolicy";
+import {useOpenedProduct} from "@/hooks/useOpenedProduct";
 import {useMenuPlace} from "@/hooks/useMenuPlace";
 import {useStoreCart} from "@/hooks/useStoreCart";
 import {useStoreProductList} from "@/hooks/useStoreProductList";
@@ -88,6 +92,8 @@ export default function StorePage({params}: {params: Promise<{storeId: string}>}
     openDistanceWarning();
     return false;
   });
+
+  const opened = useOpenedProduct();
 
   /* What is chosen is in the address, so that it is still there after looking at a product. */
   const chosen = query.get("show") === "sale" ? SALE : query.get("category") ?? ALL;
@@ -200,14 +206,14 @@ export default function StorePage({params}: {params: Promise<{storeId: string}>}
     <label className="relative block flex-1">
       <span className="sr-only">Search {store.name.trim()}</span>
       <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-600" aria-hidden="true" />
-      <input type="text" inputMode="search" enterKeyHint="search" value={words} onChange={(event) => setWords(event.target.value)} placeholder={restaurant ? `Search ${store.name.trim()}` : "Search this store"} className="h-11 w-full truncate rounded-full bg-stone-100 pl-11 pr-11 text-[15px] text-slate-900 outline-none transition placeholder:text-slate-600 focus:bg-white focus:ring-2 focus:ring-orange-600" />
+      <input type="text" inputMode="search" enterKeyHint="search" value={words} onChange={(event) => setWords(event.target.value)} placeholder={`Search ${store.name.trim()}`} className="h-11 w-full truncate rounded-full bg-stone-100 pl-11 pr-11 text-[15px] text-slate-900 outline-none transition placeholder:text-slate-600 focus:bg-white focus:ring-2 focus:ring-orange-600" />
       {words && <button type="button" onClick={() => setWords("")} aria-label="Clear the search" className="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-stone-200"><X className="h-4 w-4" /></button>}
     </label>
   );
   const wayChoice = (
     <CustomerFulfillmentSelector
       compact
-      plain={restaurant}
+      plain
       fulfillmentType={fulfillmentType}
       onChange={setFulfillmentType}
       storeId={store.id}
@@ -223,54 +229,65 @@ export default function StorePage({params}: {params: Promise<{storeId: string}>}
     goTo(id);
   };
 
+  const way = <OrderWayCard store={store} way={fulfillmentType} tooFar={tooFar} choice={wayChoice} onFees={() => setShowsFees(true)} />;
+  const sideInfo = <StoreSideInfo store={store} onMore={() => setShowsInfo(true)} />;
+
   return (
-    <div className="mx-auto max-w-[1440px] px-4 md:px-6 md:pt-5">
-      <StoreTop store={store} tooFar={tooFar} showsInfo={showsInfo} onInfo={setShowsInfo} search={restaurant ? search : undefined} showsFees={showsFees} onFees={setShowsFees} />
-      <div className="mt-5 grid grid-cols-1 gap-x-7 lg:grid-cols-[minmax(0,1fr)_330px] xl:mt-7 xl:grid-cols-[200px_minmax(0,1fr)_340px] xl:grid-rows-[auto_1fr]">
-        <div className="contents lg:max-xl:block lg:max-xl:min-w-0 xl:contents">
-          {restaurant && <div className="mb-3 xl:col-start-2 xl:row-start-1 xl:mb-7"><OrderWayCard store={store} way={fulfillmentType} tooFar={tooFar} choice={wayChoice} onFees={() => setShowsFees(true)} /></div>}
-          {restaurant ? (
-            <div className="contents xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:block">
-              <StoreSideInfo store={store} onMore={() => setShowsInfo(true)} />
-              <StoreAisles
-                label="Menu"
-                aisles={[...(onSale.length > 0 ? [{id: SALE, name: "On sale"}] : []), ...parts.map(({id, title}) => ({id, name: title})), {id: REVIEWS, name: "Reviews"}]}
-                chosen={searching ? "search:" : chosen === SALE ? SALE : place}
-                onChoose={goToPart}
-              />
+    <OpenProduct value={opened.open}>
+      <div className="mx-auto max-w-[1440px] px-4 md:px-6 md:pt-5">
+        <StoreTop store={store} tooFar={tooFar} showsInfo={showsInfo} onInfo={setShowsInfo} search={search} showsFees={showsFees} onFees={setShowsFees} />
+        {/* A restaurant's menu stands beside its dishes. A grocery's categories go across, above everything it sells. */}
+        <div className="mt-5 grid grid-cols-1 gap-x-7 lg:grid-cols-[minmax(0,1fr)_330px] xl:mt-7 xl:grid-cols-[200px_minmax(0,1fr)_340px] xl:grid-rows-[auto_1fr]">
+          <div className="contents lg:max-xl:block lg:max-xl:min-w-0 xl:contents">
+            <div className={`min-w-0 xl:col-start-2 xl:row-start-1 ${restaurant ? "mb-3 xl:mb-7" : "mb-6 xl:mb-8"}`}>{way}</div>
+            {restaurant ? (
+              <div className="contents xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:block">
+                <div className="hidden border-b border-slate-200 pb-5 xl:mb-5 xl:block">{sideInfo}</div>
+                <StoreAisles
+                  label="Menu"
+                  aisles={[...(onSale.length > 0 ? [{id: SALE, name: "On sale"}] : []), ...parts.map(({id, title}) => ({id, name: title})), {id: REVIEWS, name: "Reviews"}]}
+                  chosen={searching ? "search:" : chosen === SALE ? SALE : place}
+                  onChoose={goToPart}
+                />
+              </div>
+            ) : <div className="hidden xl:col-start-1 xl:row-start-1 xl:mb-8 xl:block">{sideInfo}</div>}
+            <div ref={products} className={`min-w-0 scroll-mt-32 md:scroll-mt-36 xl:row-start-2 ${restaurant ? "pt-3 xl:col-start-2 xl:scroll-mt-[85px] xl:pt-0" : "xl:col-span-2 xl:col-start-1"}`}>
+              {!restaurant && (
+                <StoreCategories
+                  categories={sorted.filter((entry) => !isNamedAll(entry))}
+                  hasSale={onSale.length > 0}
+                  chosen={searching ? "search:" : category && isNamedAll(category) ? ALL : chosen}
+                  onChoose={choose}
+                />
+              )}
+              <div className={restaurant ? "" : "pt-7"}>
+                {!restaurant && chosen === ALL && !searching && sorted.some(({freshnessEligible}) => freshnessEligible) && (
+                  <p className="mb-6 flex items-center gap-2 text-sm font-medium text-emerald-800"><CircleCheckBig className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />Freshness guaranteed or your money back</p>
+                )}
+                {content}
+              </div>
             </div>
-          ) : (
-            <StoreAisles
-              label="Categories"
-              aisles={groceryAisles(sorted.filter((entry) => !isNamedAll(entry)), onSale.length > 0)}
-              chosen={searching ? "search:" : category && isNamedAll(category) ? ALL : chosen}
-              onChoose={choose}
+          </div>
+          <aside className="hidden lg:block xl:col-start-3 xl:row-span-2 xl:row-start-1"><CartCard besideStoreId={storeId} className="sticky top-[85px] max-h-[calc(100dvh-101px)]" /></aside>
+        </div>
+        <AnimatePresence>
+          {opened.id && <ProductDialog key="product" productId={opened.id} known={opened.known} catalog={{store, categories, onSale}} cart={cart} onClose={opened.close} />}
+        </AnimatePresence>
+        <AnimatePresence>
+          {warns && (
+            <FarStoreDialog
+              store={store}
+              distance={distanceValue}
+              mayPickUp={mayPickUp}
+              onPickUp={() => {
+                setFulfillmentType("pickup");
+                stopWarning();
+              }}
+              onClose={stopWarning}
             />
           )}
-          <div ref={products} className="min-w-0 scroll-mt-32 pt-3 md:scroll-mt-36 xl:col-start-2 xl:row-start-2 xl:scroll-mt-[85px] xl:pt-0">
-            {!restaurant && <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">{search}{wayChoice}</div>}
-            {!restaurant && chosen === ALL && !searching && sorted.some(({freshnessEligible}) => freshnessEligible) && (
-              <p className="mb-6 flex items-center gap-2 text-sm font-medium text-emerald-800"><CircleCheckBig className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />Freshness guaranteed or your money back</p>
-            )}
-            {content}
-          </div>
-        </div>
-        <aside className="hidden lg:block xl:col-start-3 xl:row-span-2 xl:row-start-1"><CartCard besideStoreId={storeId} className="sticky top-[85px] max-h-[calc(100dvh-101px)]" /></aside>
+        </AnimatePresence>
       </div>
-      <AnimatePresence>
-        {warns && (
-          <FarStoreDialog
-            store={store}
-            distance={distanceValue}
-            mayPickUp={mayPickUp}
-            onPickUp={() => {
-              setFulfillmentType("pickup");
-              stopWarning();
-            }}
-            onClose={stopWarning}
-          />
-        )}
-      </AnimatePresence>
-    </div>
+    </OpenProduct>
   );
 }

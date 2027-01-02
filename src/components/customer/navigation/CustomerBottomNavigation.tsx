@@ -22,6 +22,7 @@ import {
 import {
   usePathname,
 } from "next/navigation";
+import {CartLink} from "@/components/customer/cart/CartSide";
 import {useCart} from "@/context/CartContext";
 import {
   useCustomerOrdersContext,
@@ -101,11 +102,11 @@ export function CustomerBottomNavigation({phoneOnly = false}: {phoneOnly?: boole
       </div>
     </nav>
     {/* Apart from the menu, and only once there is something in it, as in the app. */}
-    {itemCount > 0 && pathname !== "/cart" && (
-      <Link href="/cart" aria-label={`Cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`} className="relative flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-orange-700 text-white shadow-[0_16px_40px_rgba(15,23,42,0.28)] transition hover:bg-orange-800">
+    {itemCount > 0 && (
+      <CartLink aria-label={`Cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`} className="relative flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-orange-700 text-white shadow-[0_16px_40px_rgba(15,23,42,0.28)] transition hover:bg-orange-800">
         <ShoppingCart className="h-6 w-6" aria-hidden="true" />
         <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-white px-1 text-xs font-bold text-orange-800 shadow-md">{itemCount > 99 ? "99+" : itemCount}</span>
-      </Link>
+      </CartLink>
     )}
     </div>
   );

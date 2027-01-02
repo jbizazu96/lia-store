@@ -5,6 +5,7 @@
   ✅ Real-time updates using Firestore onSnapshot
 */
 
+import {openCart} from "@/components/customer/cart/CartSide";
 import {orderLineTotal} from "@/services/product/lineTotal";
 import {
   formatOrderDate,
@@ -204,7 +205,7 @@ export default function OrderDetailPage({params}: OrderPageProps) {
           ? `Your cart was updated. Unavailable: ${skipped.join(", ")}.`
           : "Your cart is ready for another order.",
       );
-      router.push("/cart");
+      openCart();
     } catch (cause) {
       setRepeatOrderError(
         cause instanceof Error

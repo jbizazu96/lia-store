@@ -52,7 +52,7 @@ import {
 } from "@/services/delivery/deliveryPricing";
 import {marketplacePricingClientService, type ApplicableMarketplacePricing} from "@/services/pricing/marketplacePricingClientService";
 
-import type { Category } from "@/types/category";
+import type {StoreCategory} from "../../shared/store/storeCatalog";
 import type { Product } from "@/types/product";
 import type { CustomerStore } from "@/types/view-models/customerStore";
 import type { Promotion } from "@/types/promotion";
@@ -85,7 +85,7 @@ interface UseCustomerStoreParams {
 interface UseCustomerStoreResult {
   store: CustomerStore | null;
 
-  categories: Category[];
+  categories: StoreCategory[];
 
   products: Product[];
 
@@ -183,7 +183,7 @@ export function useCustomerStore({
     useState<CustomerStore | null>(null);
 
   const [categories, setCategories] =
-    useState<Category[]>([]);
+    useState<StoreCategory[]>([]);
 
   const [products, setProducts] =
     useState<Product[]>([]);

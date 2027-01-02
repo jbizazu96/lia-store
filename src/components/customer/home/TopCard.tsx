@@ -2,8 +2,8 @@
 
 import {useEffect, useMemo, useState} from "react";
 import Image from "next/image";
-import Link from "next/link";
 import {useReducedMotion} from "framer-motion";
+import {ProductLink} from "@/components/customer/product/ProductLink";
 import {SaleBadge} from "@/components/customer/ui/ProductTile";
 import type {CustomerStoreCatalog} from "@/hooks/useStoreCatalogs";
 import {promotionService} from "@/services/promotion/promotionService";
@@ -42,7 +42,7 @@ function Slide({store, product, shown}: {store: CustomerStore; product: Product;
   const logo = store.logoImageVariants?.small || store.logoUrl;
   return (
     /* One is gone before the next one comes, so that their words never mix. */
-    <Link href={`/product/${product.id}`} inert={!shown} className={`group absolute inset-0 flex items-stretch text-white outline-none transition-opacity duration-300 focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-white ${shown ? "delay-300" : "opacity-0"}`}>
+    <ProductLink product={product} inert={!shown} className={`group absolute inset-0 flex items-stretch text-white outline-none transition-opacity duration-300 focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-white ${shown ? "delay-300" : "opacity-0"}`}>
       <span className="relative block w-[44%] shrink-0 overflow-hidden bg-stone-100">
         <Image src={getProductImageUrl(product, "details") ?? ""} alt="" fill sizes="(max-width: 640px) 45vw, 480px" className={dish ? "object-cover" : "object-contain p-4 mix-blend-multiply sm:p-6"} />
       </span>
@@ -59,7 +59,7 @@ function Slide({store, product, shown}: {store: CustomerStore; product: Product;
         </span>
         <span className="mt-3 inline-flex h-10 items-center rounded-full bg-white px-5 text-sm font-semibold text-orange-800 transition group-hover:bg-orange-50 sm:mt-4 sm:h-11 sm:px-6 sm:text-[15px]">{isOpen ? "Order now" : "Take a look"}</span>
       </span>
-    </Link>
+    </ProductLink>
   );
 }
 

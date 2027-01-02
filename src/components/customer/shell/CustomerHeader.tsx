@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {Bell, ChevronDown, MapPin, Search, ShoppingCart} from "lucide-react";
+import {CartLink} from "@/components/customer/cart/CartSide";
 import {HomeWayToOrder} from "@/components/customer/home/HomeWayToOrder";
 import {useAuth} from "@/context/AuthContext";
 import {useCart} from "@/context/CartContext";
@@ -65,10 +66,10 @@ export function CustomerHeader({inStore, onHome}: {inStore: boolean; onHome: boo
         ) : (
           <button type="button" onClick={() => router.push(signInLink())} className={`h-10 shrink-0 rounded-full bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-700 md:h-11 md:px-5 ${ring}`}>Sign in</button>
         )}
-        <Link href="/cart" aria-label={`Cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`} className={`hidden h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-bold transition md:flex ${ring} ${itemCount ? "bg-orange-700 text-white hover:bg-orange-800" : "bg-stone-200/70 text-slate-900 hover:bg-stone-200"}`}>
+        <CartLink aria-label={`Cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`} className={`hidden h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-bold transition md:flex ${ring} ${itemCount ? "bg-orange-700 text-white hover:bg-orange-800" : "bg-stone-200/70 text-slate-900 hover:bg-stone-200"}`}>
           <ShoppingCart className="h-5 w-5" aria-hidden="true" />
           {short(itemCount)}
-        </Link>
+        </CartLink>
       </div>
       {!inStore && <SearchBox className="mx-4 mb-3 md:hidden" />}
     </header>

@@ -1,8 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import {ImageOff, Minus, Plus, Trash2} from "lucide-react";
+import {ProductLink} from "@/components/customer/product/ProductLink";
 import {ProductPrice} from "@/components/ui/ProductPrice";
 import {promotionService} from "@/services/promotion/promotionService";
 import type {Product} from "@/types/product";
@@ -66,7 +66,7 @@ export function ProductTile({product, quantity, onAdd, onQuantity, className = "
   const offer = promotionService.getOffer(product);
   return (
     <article className={`relative ${className}`}>
-      <Link href={`/product/${product.id}`} className="group block rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-orange-600 focus-visible:ring-offset-2">
+      <ProductLink product={product} className="group block rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-orange-600 focus-visible:ring-offset-2">
         <div className="relative aspect-square overflow-hidden rounded-2xl border border-slate-200 bg-white transition group-hover:border-slate-300 group-hover:shadow-md">
           {image
             ? <Image src={image} alt="" fill sizes="(max-width: 640px) 45vw, 220px" className="object-contain p-3 mix-blend-multiply transition duration-300 group-hover:scale-[1.03]" />
@@ -78,7 +78,7 @@ export function ProductTile({product, quantity, onAdd, onQuantity, className = "
           {Boolean(product.size?.value) && <p className="text-xs text-slate-500">{product.size?.value} {product.size?.unit}</p>}
           {offer && <SaleBadge>{offer}</SaleBadge>}
         </div>
-      </Link>
+      </ProductLink>
       {/* As high as the picture, so that the button sits in its corner. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex aspect-square items-end justify-end p-2">
         {isPurchasable(product)
@@ -89,12 +89,12 @@ export function ProductTile({product, quantity, onAdd, onQuantity, className = "
   );
 }
 
-/** A restaurant's dish. It may need choices, so it always opens its own page. */
+/** A restaurant's dish. It may need choices, so it always opens first. */
 export function DishTile({product, className = ""}: {product: Product; className?: string}) {
   const image = getProductImageUrl(product, "card");
   const offer = promotionService.getOffer(product);
   return (
-    <Link href={`/product/${product.id}`} className={`group flex min-h-32 overflow-hidden rounded-2xl border border-slate-200 bg-white outline-none transition hover:border-slate-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-orange-600 ${className}`}>
+    <ProductLink product={product} className={`group flex min-h-32 overflow-hidden rounded-2xl border border-slate-200 bg-white outline-none transition hover:border-slate-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-orange-600 ${className}`}>
       <div className="min-w-0 flex-1 space-y-1 p-4">
         <h3 className="line-clamp-2 font-semibold leading-5 text-slate-900">{formatProductName(product.name)}</h3>
         {product.description && <p className="line-clamp-2 text-sm leading-5 text-slate-600">{product.description}</p>}
@@ -105,6 +105,6 @@ export function DishTile({product, className = ""}: {product: Product; className
         {image && <Image src={image} alt="" fill sizes="128px" className="object-cover" />}
         {isPurchasable(product) && <span aria-hidden="true" className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-white text-slate-900 shadow-md ring-1 ring-black/5 group-hover:text-orange-700"><Plus className="h-5 w-5" /></span>}
       </div>
-    </Link>
+    </ProductLink>
   );
 }

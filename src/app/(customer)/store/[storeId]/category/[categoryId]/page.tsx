@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence } from "framer-motion";
 
+import {openCart} from "@/components/customer/cart/CartSide";
 import { useCart } from "@/context/CartContext";
 import { useCustomerStore } from "@/hooks/useCustomerStore";
 import { promotionService } from "@/services/promotion/promotionService";
@@ -358,7 +359,7 @@ export default function StoreCategoryPage({
         onSearchClick={() => router.push(`/store/${storeId}/search`)}
         itemCount={storeItemCount}
         totalPrice={storeTotalPrice}
-        onCartClick={() => router.push("/cart")}
+        onCartClick={openCart}
       />
 
       <AnimatePresence>
